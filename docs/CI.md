@@ -14,7 +14,7 @@ event and how a release is cut and promoted. All workflows live in `.github/work
 | Push to `feature/**`, `fix/**` (no PR yet) | `ci.yml` (`quick` profile) | Fast feedback: lint + all unit tests, no Docker, no emulator | ~6–8 min |
 | Pull request → `main` | `ci.yml` (`full` profile) | Everything that must be green before merge (required checks) | ~15–20 min |
 | Push to `main` (merge) | `ci.yml` (`full`) + `roll-staging` + `play-internal` jobs | Full validation, then publish `edge` image, roll staging, and upload the signed AAB to the Play **internal testing** track | ~22 min |
-| Push to `main` or `feature/alpha-app` | `android-alpha.yml` | Signed APK for the alpha test as an artifact, until the Play track exists | ~20 min |
+| Push to `main` or `feature/alpha-app` | `android-alpha.yml` | Signed APK and Play bundle (AAB) for the alpha test as artifacts, until the automatic Play upload exists | ~20 min |
 | Tag `v*.*.*` | `release.yml` | Versioned image + APK, GitHub Release, staging rollout, prod promotion PR | ~25 min |
 | Nightly 03:00 UTC | `nightly.yml` | Slow/flaky-prone jobs: Android emulator suite, full compose integration, dependency audit | ~30 min |
 | Manual | `workflow_dispatch` on any of the above | Re-run with chosen profile | |
@@ -174,11 +174,12 @@ jobs:
   (e.g. `v0.3.0-14-gabc123` on main, exactly `1.2.0` on a release tag). Both come from the
   `versioning.gradle.kts` convention plugin; the same commit always yields the same numbers,
   and a release tagged on `main` naturally gets a higher code than every earlier internal build.
-- **Alpha test:** until the Play app exists, `android-alpha.yml` builds a signed APK in the same `play-internal`
-  environment, after the full build including the emulator tests. It has the same key and the same numbers, so each
-  build updates the one before and keeps its data. Android refuses a lower `versionCode`: merge the alpha branch with a
-  merge commit, because a squash merge makes the commit count of `main` smaller than that of the branch. When the Play
-  app is created, enrol this key as its app signing key; otherwise Play builds cannot update the alpha app.
+- **Alpha test:** until this job exists, `android-alpha.yml` builds a signed APK and a signed AAB in the same
+  `play-internal` environment, after the full build including the emulator tests. Both have the same key and the same
+  numbers, so each build updates the one before and keeps its data. Android refuses a lower `versionCode`: merge the alpha branch with a
+  merge commit, because a squash merge makes the commit count of `main` smaller than that of the branch. The AAB
+  is for uploading to the Play Console by hand. Enrol this key as the app signing key before the first upload;
+  otherwise Play builds cannot update the alpha app.
 - **Runs after** the `full` build succeeded, in parallel with `roll-staging`. It builds
   `bundleRelease` again with release signing rather than reusing the debug APK from CI.
 - **Internal track only.** Testers on the internal list get the build within minutes with no
