@@ -34,7 +34,8 @@ Principles:
 
 ## 2. Jobs in `_build.yml`
 
-Inputs: `profile: quick | full`, `publish_image: boolean`, `image_tags: string`.
+Inputs: `profile: quick | full`, `force_emulator: boolean`. Publishing the image is not part of this
+workflow, so that only one job in `ci.yml` needs write access to packages (§3).
 
 | Job | Runs on | quick | full | What it does |
 |---|---|---|---|---|
@@ -45,7 +46,7 @@ Inputs: `profile: quick | full`, `publish_image: boolean`, `image_tags: string`.
 | `build-android` | ubuntu | – | ✓ | `./gradlew :app:android:assembleDebug :app:android:lintDebug`; uploads the debug APK as artifact (14 days) |
 | `build-web` | ubuntu | – | ✓ | `./gradlew :app:web:wasmJsBrowserDistribution`; fails if the wasm bundle exceeds the budget in `app/web/bundle-budget.json` (initial: 12 MB uncompressed); uploads the distribution |
 | `build-server` | ubuntu | – | ✓ | `./gradlew :server:installDist` (depends on `build-web`, copies the web distribution into the server's static resources); uploads the distribution |
-| `image` | ubuntu | – | ✓ | `docker/build-push-action`: multi-stage `server/Dockerfile` copying the `installDist` output and the pinned OTel agent jar; `linux/amd64` on PRs, `linux/amd64,linux/arm64` on `main` and tags; pushes only when `publish_image` (PRs load the image locally for the next job) |
+| `image` | ubuntu | – | ✓ | Packs the results of `build-server` and `build-web` with `server/Dockerfile` (`linux/amd64`, not pushed) and runs `scripts/ci/smoke-test-image.sh`: the image starts with an empty Postgres, answers on `/healthz`, contains the web app, does not run as root and stops cleanly. The Dockerfile only copies files, so the arm64 image needs no emulation. The OTel agent jar is added with the observability work |
 | `integration-compose` | ubuntu | – | ✓ | Starts `deploy/compose` with profile `ci` (Traefik, Keycloak with realm import, oauth2-proxy, Valkey, Postgres, otel-lgtm, and the just-built server image), adds `gear.localhost`/`auth.localhost` to `/etc/hosts`, waits for `/healthz`, then runs `./gradlew :server:test -PincludeTags=integration`: registers a user through Keycloak's admin API, asserts that a page request without a session is redirected to the Keycloak login (302, not 401), walks the browser login (HTTP client with cookie jar), asserts that `/api/v1/me` with the session cookie returns the user's roles (proves that the access token and not the ID token reaches the server), asserts 401 on `/api/v1/me` without session, 200 with an Android-style bearer token, does one `/sync/push` + `/sync/pull`, checks that the Keycloak login page offers Google and that the button redirects to `accounts.google.com` with the right redirect URI (dummy credentials, `GOOGLE_IDP_ENABLED=true` in profile `ci`; the redirect is not followed), then queries Tempo and Loki inside otel-lgtm for the trace and a log line with the same `trace_id`. Uploads compose logs on failure |
 | `test-android-instrumented` | ubuntu (KVM) | – | PR: only when `app/android/**` or `client/src/androidMain/**` changed (`dorny/paths-filter`); main: always | `reactivecircus/android-emulator-runner` (API 34, x86_64) running `connectedDebugAndroidTest`: launch smoke test, scanner pipeline test with the synthetic bitmap |
 
@@ -96,11 +97,13 @@ jobs:
     uses: ./.github/workflows/_build.yml
     with:
       profile: ${{ inputs.profile || ((github.event_name == 'pull_request' || github.ref == 'refs/heads/main') && 'full') || 'quick' }}
-      publish_image: ${{ github.ref == 'refs/heads/main' && github.event_name == 'push' }}
-      image_tags: |
-        ghcr.io/${{ github.repository }}/server:edge
-        ghcr.io/${{ github.repository }}/server:main-${{ github.sha }}
-    permissions: { contents: read, packages: write, checks: write, pull-requests: write }
+    permissions: { contents: read, checks: write, pull-requests: read }
+
+  publish-image:                       # packs the same build results for amd64 and arm64 and pushes them
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    permissions: { contents: read, packages: write }
+    # tags: ghcr.io/${{ github.repository }}/server:edge and :main-${{ github.sha }}
 
   roll-staging:
     needs: build
@@ -211,7 +214,7 @@ Jobs, in order:
 1. **`validate`** – tag is on `main`'s history (`git merge-base --is-ancestor`), `CHANGELOG.md`
    has a `## [1.2.0]` section, the tag's commit has a successful `CI` run (queried via
    `gh run list --commit`). Fails fast otherwise; nothing is published.
-2. **`build`** – `_build.yml` with `profile: full`, `publish_image: true`, tags
+2. **`build`** – `_build.yml` with `profile: full`, then a publish job as in §3 with the tags
    `server:v1.2.0`, `server:1.2`, and `server:latest` (the `latest` and `1.2` moving tags only
    for non-rc releases). Gradle gets `-Pversion=1.2.0`; the version is baked into
    `service.version` for OTLP resource attributes, the `/healthz` payload and the web app's

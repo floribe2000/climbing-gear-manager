@@ -124,6 +124,18 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  image:
+    if: inputs.profile == 'full'
+    needs: [build-server, build-web]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: ./.github/actions/server-image-files
+      - run: docker build --file server/Dockerfile --tag gear-server:test .
+      - run: scripts/ci/smoke-test-image.sh gear-server:test
+
   android-changes:
     if: inputs.profile == 'full'
     runs-on: ubuntu-latest

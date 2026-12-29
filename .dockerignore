@@ -1,0 +1,4 @@
+# Everything stays out except the two build results that server/Dockerfile copies.
+*
+!server/build/install/server/lib
+!app/web/build/dist/wasmJs/productionExecutable
