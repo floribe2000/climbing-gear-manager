@@ -14,6 +14,7 @@ event and how a release is cut and promoted. All workflows live in `.github/work
 | Push to `feature/**`, `fix/**` (no PR yet) | `ci.yml` (`quick` profile) | Fast feedback: lint + all unit tests, no Docker, no emulator | ~6–8 min |
 | Pull request → `main` | `ci.yml` (`full` profile) | Everything that must be green before merge (required checks) | ~15–20 min |
 | Push to `main` (merge) | `ci.yml` (`full`) + `roll-staging` + `play-internal` jobs | Full validation, then publish `edge` image, roll staging, and upload the signed AAB to the Play **internal testing** track | ~22 min |
+| Push to `main` or `feature/alpha-app` | `android-alpha.yml` | Signed APK for the alpha test as an artifact, until the Play track exists | ~20 min |
 | Tag `v*.*.*` | `release.yml` | Versioned image + APK, GitHub Release, staging rollout, prod promotion PR | ~25 min |
 | Nightly 03:00 UTC | `nightly.yml` | Slow/flaky-prone jobs: Android emulator suite, full compose integration, dependency audit | ~30 min |
 | Manual | `workflow_dispatch` on any of the above | Re-run with chosen profile | |
@@ -26,8 +27,8 @@ Principles:
   keystore and a bot token for opening the prod promotion PR.
 - The repository only allows actions from GitHub and `gradle/actions/*`. A workflow that uses any
   other action does not start at all (`startup_failure`), so test reports, the emulator and the
-  check for Android changes are scripts in `scripts/ci/`. The `image`, `play-internal` and release
-  jobs below need the actions of Docker, Google and others: allow them in the repository settings
+  check for Android changes are scripts in `scripts/ci/`, and so is publishing the image. The
+  `play-internal` and release jobs below need the actions of Google and others: allow them in the repository settings
   when those jobs are added, or replace them with scripts.
 - Actions are pinned to a commit SHA (Renovate updates the pins); the snippets below
   show version tags for readability. Write permissions go to the single job that needs them, not
@@ -35,14 +36,16 @@ Principles:
 - `concurrency: { group: ci-${{ github.ref }}, cancel-in-progress: true }` for branches and
   PRs; never cancel on `main` or tags.
 - Every job has `timeout-minutes`; Gradle uses `gradle/actions/setup-gradle` with the
-  read-only cache on PRs and write on `main`; Docker builds use `cache-from/to: type=gha`.
+  read-only cache on PRs and write on `main`; the image build needs no
+  cache, because it only copies files.
 - Tests publish JUnit XML; `scripts/ci/report-tests.py` turns failures into annotations on the PR
   and a job summary. Kover coverage XML is uploaded as an artifact and summarised
   in the job summary; no external coverage service.
 
 ## 2. Jobs in `_build.yml`
 
-Inputs: `profile: quick | full`, `force_emulator: boolean`, and from M2 `publish_image: boolean`, `image_tags: string`.
+Inputs: `profile: quick | full`, `force_emulator: boolean`. Publishing the image is not part of this
+workflow, so that only one job in `ci.yml` needs write access to packages (§3).
 
 | Job | Runs on | quick | full | What it does |
 |---|---|---|---|---|
@@ -51,9 +54,9 @@ Inputs: `profile: quick | full`, `force_emulator: boolean`, and from M2 `publish
 | `test-wasm` | ubuntu | ✓ | ✓ | `./gradlew :core:wasmJsTest :contract:wasmJsTest :client:wasmJsTest` in headless Chromium (Kotlin's Karma setup) |
 | `test-android-unit` | ubuntu | ✓ | ✓ | `./gradlew :core:testAndroidHostTest :contract:testAndroidHostTest :client:testAndroidHostTest :app:android:testDebugUnitTest` |
 | `build-android` | ubuntu | – | ✓ | `./gradlew :app:android:assembleDebug :app:android:lintDebug`; uploads the debug APK as artifact (14 days) |
-| `build-web` | ubuntu | – | ✓ | `./gradlew :app:web:wasmJsBrowserDistribution`; fails if the wasm bundle exceeds the budget in `app/web/bundle-budget.json` (initial: 12 MB uncompressed); uploads the distribution |
-| `build-server` | ubuntu | – | ✓ | `./gradlew :server:installDist` (from M2 it depends on `build-web` and copies the web distribution into the server's static resources); uploads the distribution |
-| `image` | ubuntu | – | ✓ | `docker/build-push-action`: multi-stage `server/Dockerfile` copying the `installDist` output and the pinned OTel agent jar; `linux/amd64` on PRs, `linux/amd64,linux/arm64` on `main` and tags; pushes only when `publish_image` (PRs load the image locally for the next job) |
+| `build-web` | ubuntu | – | ✓ | `./gradlew :app:web:wasmJsBrowserDistribution`; fails if the wasm bundle exceeds the budget in `app/web/bundle-budget.json` (15.5 MB uncompressed, about 5.5 MB as a compressed download); uploads the distribution |
+| `build-server` | ubuntu | – | ✓ | `./gradlew :server:installDist`; uploads the distribution. The web app is not part of it, the image adds it |
+| `image` | ubuntu | – | ✓ | Packs the results of `build-server` and `build-web` with `server/Dockerfile` (`linux/amd64`, not pushed) and runs `scripts/ci/smoke-test-image.sh`: the image starts with an empty Postgres, answers on `/healthz` and `/readyz`, serves the web app under `/app/`, does not run as root and stops cleanly. The Dockerfile only copies files, so the arm64 image needs no emulation. The OTel agent jar is added with the observability work |
 | `integration-compose` | ubuntu | – | ✓ | Starts `deploy/compose` with profile `ci` (Traefik, Keycloak with realm import, oauth2-proxy, Valkey, Postgres, otel-lgtm, and the just-built server image), adds `gear.localhost`/`auth.localhost` to `/etc/hosts`, waits for `/healthz`, then runs `./gradlew :server:test -PincludeTags=integration`: registers a user through Keycloak's admin API, asserts that a page request without a session is redirected to the Keycloak login (302, not 401), walks the browser login (HTTP client with cookie jar), asserts that `/api/v1/me` with the session cookie returns the user's roles (proves that the access token and not the ID token reaches the server), asserts 401 on `/api/v1/me` without session, 200 with an Android-style bearer token, does one `/sync/push` + `/sync/pull`, checks that the Keycloak login page offers Google and that the button redirects to `accounts.google.com` with the right redirect URI (dummy credentials, `GOOGLE_IDP_ENABLED=true` in profile `ci`; the redirect is not followed), then queries Tempo and Loki inside otel-lgtm for the trace and a log line with the same `trace_id`. Uploads compose logs on failure |
 | `test-android-instrumented` | ubuntu (KVM) | – | PR: only when Android code, the database schema, the library versions or the build logic changed (`scripts/ci/android-changed.sh`); main: always | `scripts/ci/emulator-tests.sh` (API 34, x86_64) running `connectedDebugAndroidTest`: launch smoke test, scanner pipeline test with the synthetic bitmap |
 
@@ -105,14 +108,16 @@ jobs:
     uses: ./.github/workflows/_build.yml
     with:
       profile: ${{ inputs.profile || ((github.event_name == 'pull_request' || github.ref == 'refs/heads/main') && 'full') || 'quick' }}
-      publish_image: ${{ github.ref == 'refs/heads/main' && github.event_name == 'push' }}
-      image_tags: |
-        ghcr.io/${{ github.repository }}/server:edge
-        ghcr.io/${{ github.repository }}/server:main-${{ github.sha }}
+    permissions: { contents: read }
+
+  publish-image:                       # scripts/ci/publish-image.sh packs the same build results for amd64 and arm64 and pushes them
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     permissions: { contents: read, packages: write }
+    # tags: ghcr.io/${{ github.repository }}/server:edge and :main-${{ github.sha }}
 
   roll-staging:
-    needs: build
+    needs: publish-image
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions: { contents: write }
@@ -150,8 +155,6 @@ jobs:
         env:
           ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/upload.jks
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
           # GOOGLE_APPLICATION_CREDENTIALS is exported by the auth step; GPP picks it up as ADC
 ```
 
@@ -171,6 +174,11 @@ jobs:
   (e.g. `v0.3.0-14-gabc123` on main, exactly `1.2.0` on a release tag). Both come from the
   `versioning.gradle.kts` convention plugin; the same commit always yields the same numbers,
   and a release tagged on `main` naturally gets a higher code than every earlier internal build.
+- **Alpha test:** until the Play app exists, `android-alpha.yml` builds a signed APK in the same `play-internal`
+  environment, after the full build including the emulator tests. It has the same key and the same numbers, so each
+  build updates the one before and keeps its data. Android refuses a lower `versionCode`: merge the alpha branch with a
+  merge commit, because a squash merge makes the commit count of `main` smaller than that of the branch. When the Play
+  app is created, enrol this key as its app signing key; otherwise Play builds cannot update the alpha app.
 - **Runs after** the `full` build succeeded, in parallel with `roll-staging`. It builds
   `bundleRelease` again with release signing rather than reusing the debug APK from CI.
 - **Internal track only.** Testers on the internal list get the build within minutes with no
@@ -195,8 +203,8 @@ Behaviour per event:
   every unit-test target, roughly 6–8 minutes. No image, no emulator, no compose. A second push
   cancels the running one. Once a PR is open, the `gate` job skips the push run so each commit
   is tested exactly once (by the PR run).
-- **Pull request to `main`**: `full` profile. Everything in §2. The image is built and loaded
-  locally for the compose job but not pushed. The debug APK and web distribution are
+- **Pull request to `main`**: `full` profile. Everything in §2. The image is built and
+  tested but not pushed; the compose job will build it again from the same artifacts. The debug APK and web distribution are
   attached as artifacts so a reviewer can install/try the branch. Emulator tests only when
   Android code changed.
 - **Push to `main`** (merge commit): `full` profile again on the merge commit (the PR ran on
@@ -221,14 +229,13 @@ Jobs, in order:
    `gh run list --commit`). It also fails if the commit already
    has another release tag: both would get the same `versionCode`, so a release needs a commit after its last release
    candidate (the changelog entry provides one). Fails fast otherwise; nothing is published.
-2. **`build`** – `_build.yml` with `profile: full`, `publish_image: true`, tags
+2. **`build`** – `_build.yml` with `profile: full`, then a publish job as in §3 with the tags
    `server:v1.2.0`, `server:1.2`, and `server:latest` (the `latest` and `1.2` moving tags only
    for non-rc releases). Gradle gets `-Pversion=1.2.0`; the version is baked into
    `service.version` for OTLP resource attributes, the `/healthz` payload and the web app's
    about screen.
 3. **`android-release`** – `./gradlew :app:android:assembleRelease :app:android:publishBundle --track internal`
-   with the upload keystore from secrets (`ANDROID_KEYSTORE_B64`, `ANDROID_KEYSTORE_PASSWORD`,
-   `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`) and the same workload-identity auth step as
+   with the upload keystore from secrets (`ANDROID_KEYSTORE_B64`, `ANDROID_KEYSTORE_PASSWORD`) and the same workload-identity auth step as
    `play-internal`. `versionName = 1.2.0` (from the tag via `git describe`),
    `versionCode = 2 × commit count + 1` (see the versioning note in §3). Produces
    `climbing-gear-1.2.0.apk` (attached to the GitHub Release) and the AAB, which is uploaded to
@@ -272,8 +279,8 @@ Runs at 03:00 UTC on `main` and on `workflow_dispatch`:
   to GitHub so Dependabot alerts cover the JVM/KMP dependencies (free for public repos);
   CodeQL (Kotlin) as a separate weekly `codeql.yml`, also free on public repos, follows once it supports the Kotlin
   version in use.
-- Docker base image freshness: rebuilds the `edge` image so OS patches in the base image
-  reach staging even without code changes.
+- Docker base image freshness (later): the base image is pinned by digest. Renovate raises the
+  digest, and merging that change publishes an image with the OS patches.
 
 Dependency updates themselves come from **Renovate** (`renovate.json` in the repo, GitHub
 app), grouped: Kotlin/Compose/KSP as one group, AndroidX as one, OpenTelemetry as one,
@@ -285,7 +292,7 @@ Renovate PRs run the normal PR profile.
 | Secret | Used by | Notes |
 |---|---|---|
 | `GITHUB_TOKEN` (automatic) | all | GHCR push, release creation, artifacts, check annotations |
-| `ANDROID_KEYSTORE_B64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` | `play-internal`, `android-release` | Upload keystore (Play App Signing holds the app signing key); generated once, backed up outside GitHub; stored in the `play-internal` environment |
+| `ANDROID_KEYSTORE_B64`, `ANDROID_KEYSTORE_PASSWORD` | `android-alpha`, `play-internal`, `android-release` | PKCS12 keystore with one key, alias `upload`, same password for both; also the app signing key of the alpha builds; generated once, backed up outside GitHub; stored in the `play-internal` environment |
 | `GCP_WIF_PROVIDER`, `PLAY_PUBLISHER_SA` (repository **variables**, not secrets) | `play-internal`, `android-release` | Workload identity provider resource name and the service account to impersonate; the job's OIDC token (`id-token: write`) is exchanged at runtime, no key material |
 | `RELEASE_BOT_TOKEN` | `promote-prod` | Fine-grained PAT (contents + pull-requests on this repo) so the promotion PR triggers CI |
 | `CACHE_ENCRYPTION_KEY` | all build jobs | Encrypts Gradle's configuration cache; without it only that part is not cached. Passed to `_build.yml` by name, so later secrets do not reach the build jobs |
@@ -304,7 +311,7 @@ repository is **public** (open source). Everything below is free for public repo
 |---|---|---|---|
 | GitHub Actions, standard hosted runners (`ubuntu-latest`, `ubuntu-24.04-arm`) | all jobs | Unlimited minutes | 2 000 min/month, then paid |
 | KVM on Linux hosted runners | Android emulator job | Free (nested virtualisation is enabled on standard runners) | same |
-| GitHub arm64 hosted runners | native arm64 image build (no QEMU) | Free for public repos | paid |
+| GitHub arm64 hosted runners | not used yet; the arm64 image is only packed, not run | Free for public repos | paid |
 | GitHub Container Registry (GHCR) | server images | Free storage + bandwidth for public packages | 500 MB / 1 GB quota, then paid |
 | Actions artifacts + cache | APKs, distributions, Gradle/Docker cache | Free for public repos; cache capped at 10 GB per repo (eviction, not billing) | storage quota |
 | `gradle/actions` v6 caching | Gradle cache | Free for public repos (closed-source component; `cache-provider: basic` is the open-source option) | Free preview; `basic` stays free |
@@ -329,7 +336,8 @@ Rules that keep it free:
   no limit); (2) for anything only on Docker Hub (`grafana/otel-lgtm`), log in with a free
   Docker Hub account through `docker/login-action` using `DOCKERHUB_USERNAME`/`DOCKERHUB_TOKEN`
   secrets, which lifts the limit to the authenticated free tier. Testcontainers reads the
-  same login from `~/.docker/config.json`.
+  same login from `~/.docker/config.json`. Exception: `docker buildx create` pulls BuildKit
+  from Docker Hub once for each publish.
 - **No third-party SaaS with metered tiers** (no Codecov, no Sonar, no Sentry in CI, no
   Grafana Cloud). Coverage and test reports stay in job summaries and artifacts.
 - **Artifact retention** is 14 days for PR artifacts and 90 days for release artifacts, so
@@ -352,6 +360,7 @@ Everything CI runs is a Gradle task or a script under `scripts/` so it can be ru
 ./gradlew check                      # lint + JVM + wasm + Android unit tests (= quick profile)
 ./gradlew fullCheck                   # + assembleDebug, lint, wasm distribution, installDist (= full minus Docker/compose)
 scripts/ci/integration-compose.sh     # builds the image, starts deploy/compose --profile ci, runs the integration tag
+scripts/ci/smoke-test-image.sh IMAGE  # starts a built server image with an empty database
 scripts/ci/validate-manifests.sh      # kustomize build + kubeconform for all overlays
 ```
 

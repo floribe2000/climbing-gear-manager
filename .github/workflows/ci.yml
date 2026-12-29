@@ -54,3 +54,21 @@ jobs:
     secrets:
       CACHE_ENCRYPTION_KEY: ${{ secrets.CACHE_ENCRYPTION_KEY }}
     permissions: { contents: read }
+
+  publish-image:
+    # The only job that can write packages. It runs after everything else on main is green.
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions: { contents: read, packages: write }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: ./.github/actions/server-image-files
+      - name: Sign in to the registry
+        env: { TOKEN: "${{ github.token }}" }
+        run: echo "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+      # The default builder cannot build for two platforms at once.
+      - run: docker buildx create --use
+      - run: scripts/ci/publish-image.sh "ghcr.io/$GITHUB_REPOSITORY/server"

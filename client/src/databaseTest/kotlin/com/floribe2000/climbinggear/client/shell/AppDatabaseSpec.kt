@@ -1,0 +1,146 @@
+package com.floribe2000.climbinggear.client.shell
+
+import com.floribe2000.climbinggear.client.core.database.OutboxEntity
+import com.floribe2000.climbinggear.client.core.database.SyncStateEntity
+import com.floribe2000.climbinggear.client.gearItem
+import com.floribe2000.climbinggear.client.inspections.toEntity
+import com.floribe2000.climbinggear.client.inspections.toInspection
+import com.floribe2000.climbinggear.client.inventory.toEntity
+import com.floribe2000.climbinggear.client.inventory.toItem
+import com.floribe2000.climbinggear.client.testDay
+import com.floribe2000.climbinggear.client.testTime
+import com.floribe2000.climbinggear.client.testUser
+import com.floribe2000.climbinggear.contract.inspections.Inspection
+import com.floribe2000.climbinggear.contract.inspections.InspectionAnswer
+import com.floribe2000.climbinggear.contract.inspections.InspectionOutcome
+import com.floribe2000.climbinggear.contract.inventory.Condition
+import com.floribe2000.climbinggear.core.ownership.OwnerRef
+import com.floribe2000.climbinggear.core.sync.MutationOp
+import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.core.spec.style.FunSpec
+import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.shouldBe
+import kotlinx.datetime.LocalDate
+
+/** Runs on the JVM and in the browser, where it proves that Room works on the in-memory worker database. */
+class AppDatabaseSpec :
+    FunSpec({
+        suspend fun withDatabase(test: suspend (AppDatabase) -> Unit) {
+            val database = openDatabase()
+            try {
+                test(database)
+            } finally {
+                database.close()
+            }
+        }
+
+        fun mutation(id: String) =
+            OutboxEntity(
+                mutationId = id,
+                entity = "item",
+                op = MutationOp.UPDATE,
+                recordId = "i1",
+                payloadJson = """{"notes":"Ümläut"}""",
+                baseUpdatedAt = testTime,
+                createdAt = testTime,
+            )
+
+        test("the outbox keeps its order and all values") {
+            withDatabase { database ->
+                val dao = database.syncDao()
+
+                dao.enqueue(mutation("b"))
+                dao.enqueue(mutation("a"))
+                dao.enqueue(mutation("c"))
+                dao.remove("a")
+
+                dao.mutationsAfter(position = 0, limit = 10) shouldContainExactly
+                    listOf(mutation("b").copy(position = 1), mutation("c").copy(position = 3))
+                dao.mutationsAfter(position = 1, limit = 10).map { it.mutationId } shouldContainExactly listOf("c")
+            }
+        }
+
+        test("the cursor is replaced, not added") {
+            withDatabase { database ->
+                val dao = database.syncDao()
+                dao.state() shouldBe null
+
+                dao.saveState(SyncStateEntity(cursor = 7, appVersion = "1"))
+                val newest = SyncStateEntity(cursor = 9_007_199_254_740_991, appVersion = "1", syncedAt = testTime)
+                dao.saveState(newest)
+
+                dao.state() shouldBe newest
+            }
+        }
+
+        test("an item keeps all values") {
+            withDatabase { database ->
+                val item =
+                    gearItem("i1", condition = Condition.RETIRED).copy(
+                        brand = "Petzl",
+                        attributes = mapOf("ropeLengthMeters" to "60"),
+                        manufactureDate = testDay,
+                        retiredAt = testDay,
+                        lastInspectionDate = testDay,
+                    )
+
+                database.gearItemDao().save(item.toEntity(serverUpdatedAt = testTime))
+
+                database.gearItemDao().find("i1")?.toItem(lastInspectionDate = testDay) shouldBe item
+            }
+        }
+
+        test("an inspection keeps all values, and the newest one counts") {
+            withDatabase { database ->
+                val inspection =
+                    Inspection(
+                        id = "n1",
+                        owner = OwnerRef.user(testUser.id),
+                        itemId = "i1",
+                        inspectedAt = testDay,
+                        inspectorId = testUser.id,
+                        outcome = InspectionOutcome.PASS,
+                        resultingCondition = Condition.GOOD,
+                        notes = "ok",
+                        answers = listOf(InspectionAnswer("q1", "All stitches intact?", valueBool = true)),
+                        createdAt = testTime,
+                        updatedAt = testTime,
+                    )
+                val dao = database.inspectionDao()
+
+                dao.save(inspection.toEntity(serverUpdatedAt = testTime))
+                dao.save(
+                    inspection.copy(id = "n2", inspectedAt = LocalDate(2020, 1, 1)).toEntity(serverUpdatedAt = null),
+                )
+
+                dao.find("n1")?.toInspection() shouldBe inspection
+                dao.lastInspectionDate("i1") shouldBe testDay
+                dao.lastInspectionDate("i2") shouldBe null
+            }
+        }
+
+        test("a failed transaction leaves nothing behind") {
+            withDatabase { database ->
+                shouldThrow<IllegalStateException> {
+                    database.write {
+                        database.syncDao().enqueue(mutation("a"))
+                        database.write { database.syncDao().enqueue(mutation("b")) }
+                        error("something went wrong")
+                    }
+                }
+
+                database.syncDao().mutationsAfter(position = 0, limit = 10).shouldBeEmpty()
+            }
+        }
+
+        test("two databases do not share data") {
+            withDatabase { first ->
+                withDatabase { second ->
+                    first.syncDao().enqueue(mutation("a"))
+
+                    second.syncDao().mutationsAfter(position = 0, limit = 10).shouldBeEmpty()
+                }
+            }
+        }
+    })

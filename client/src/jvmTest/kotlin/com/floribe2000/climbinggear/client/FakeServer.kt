@@ -1,0 +1,190 @@
+package com.floribe2000.climbinggear.client
+
+import com.floribe2000.climbinggear.client.core.net.ApiClient
+import com.floribe2000.climbinggear.client.core.net.ApiSession
+import com.floribe2000.climbinggear.contract.account.AccountApi
+import com.floribe2000.climbinggear.contract.account.MeResponse
+import com.floribe2000.climbinggear.contract.inspections.Inspection
+import com.floribe2000.climbinggear.contract.inspections.InspectionRules
+import com.floribe2000.climbinggear.contract.inventory.GearItem
+import com.floribe2000.climbinggear.core.GearJson
+import com.floribe2000.climbinggear.core.sync.Change
+import com.floribe2000.climbinggear.core.sync.Mutation
+import com.floribe2000.climbinggear.core.sync.MutationOp
+import com.floribe2000.climbinggear.core.sync.MutationResult
+import com.floribe2000.climbinggear.core.sync.MutationStatus
+import com.floribe2000.climbinggear.core.sync.PullResponse
+import com.floribe2000.climbinggear.core.sync.PushRequest
+import com.floribe2000.climbinggear.core.sync.PushResponse
+import com.floribe2000.climbinggear.core.sync.RecordPatch
+import com.floribe2000.climbinggear.core.sync.RejectionReason
+import com.floribe2000.climbinggear.core.sync.SyncApi
+import com.floribe2000.climbinggear.core.sync.SyncEntity
+import com.floribe2000.climbinggear.core.sync.SyncRecord
+import com.floribe2000.climbinggear.core.sync.Tombstone
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.client.engine.mock.toByteArray
+import kotlinx.io.IOException
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
+
+/** A small stand-in for the server that follows the documented rules of the sync messages. */
+class FakeServer {
+    private val entities = listOf(GearItem.ENTITY, Inspection.ENTITY).associateBy { it.name }
+    private val changes = mutableMapOf<Pair<String, String>, Change>()
+    private var sequence = 0L
+
+    val pushed = mutableListOf<List<Mutation>>()
+    val pulledSince = mutableListOf<Long>()
+    var pageSize = SyncApi.PULL_LIMIT
+    var isOnline = true
+    var resyncOnce = false
+
+    /** Called with the path of the request, after pushed changes were stored and before the answer is sent. */
+    var beforeAnswer: suspend (path: String) -> Unit = {}
+
+    /** Reasons for refusing mutations, by record id. */
+    val refusals = mutableMapOf<String, RejectionReason>()
+
+    val api =
+        ApiClient(
+            HttpClient(
+                MockEngine { request ->
+                    if (!isOnline) throw IOException("offline")
+                    val path = request.url.encodedPath
+                    val since = request.url.parameters[SyncApi.SINCE_PARAMETER]
+                    val answer =
+                        when (path) {
+                            AccountApi.ME_PATH -> {
+                                GearJson.encodeToString(MeResponse(testUser, minClientVersion = 0))
+                            }
+
+                            SyncApi.PULL_PATH -> {
+                                GearJson.encodeToString(pull(since!!.toLong()))
+                            }
+
+                            else -> {
+                                val body = request.body.toByteArray().decodeToString()
+                                GearJson.encodeToString(push(GearJson.decodeFromString<PushRequest>(body)))
+                            }
+                        }
+                    beforeAnswer(path)
+                    respond(answer)
+                },
+            ),
+            baseUrl = "https://gear.example.org",
+            session = NoTokens,
+        )
+
+    fun <T : SyncRecord> put(
+        entity: SyncEntity,
+        serializer: KSerializer<T>,
+        record: T,
+    ) = store(entity.name, record.id, GearJson.encodeToJsonElement(serializer, record).jsonObject)
+
+    fun put(item: GearItem) = put(GearItem.ENTITY, GearItem.serializer(), item)
+
+    /** A record without any of the fields that the app expects. */
+    fun putRaw(
+        entity: SyncEntity,
+        id: String,
+    ) = store(entity.name, id, JsonObject(mapOf("id" to JsonPrimitive(id))))
+
+    fun item(id: String): GearItem? =
+        changes[GearItem.ENTITY.name to id]?.record?.let { GearJson.decodeFromJsonElement(GearItem.serializer(), it) }
+
+    /** As if the record had never existed, for example after losing access to it. */
+    fun forget(
+        entity: SyncEntity,
+        id: String,
+    ) = changes.remove(entity.name to id)
+
+    fun delete(
+        entity: String,
+        id: String,
+    ) {
+        changes[entity to id] = Change(entity, ++sequence, tombstone = Tombstone(id, now()))
+    }
+
+    private fun now() = testTime + sequence.seconds
+
+    private fun store(
+        entity: String,
+        id: String,
+        record: JsonObject,
+    ) {
+        changes[entity to id] = Change(entity, ++sequence, record = record)
+    }
+
+    private fun pull(since: Long): PullResponse {
+        pulledSince += since
+        if (resyncOnce && since != SyncApi.INITIAL_CURSOR) {
+            resyncOnce = false
+            return PullResponse(emptyList(), next = since, hasMore = false, resync = true)
+        }
+        val news = changes.values.filter { it.serverSeq > since }.sortedBy { it.serverSeq }
+        val page = news.take(pageSize)
+        return PullResponse(page, next = page.lastOrNull()?.serverSeq ?: since, hasMore = page.size < news.size)
+    }
+
+    private fun push(request: PushRequest): PushResponse {
+        pushed += request.mutations
+        return PushResponse(request.mutations.map(::answer))
+    }
+
+    private fun answer(mutation: Mutation): MutationResult {
+        val entity = entities.getValue(mutation.entity)
+        val current = changes[mutation.entity to mutation.recordId]
+        val refusal =
+            refusals[mutation.recordId]
+                ?: RejectionReason.NOT_FOUND.takeIf { mutation.op == MutationOp.UPDATE && current?.record == null }
+        if (refusal != null) {
+            return MutationResult(
+                mutation.mutationId,
+                MutationStatus.REJECTED,
+                reason = refusal,
+                current = current,
+            )
+        }
+        val updatedAt = testTime + (sequence + 1).seconds
+        when (mutation.op) {
+            MutationOp.CREATE -> {
+                store(entity.name, mutation.recordId, RecordPatch.create(entity, mutation.payload, updatedAt))
+                if (entity == Inspection.ENTITY) applyInspection(mutation.payload, updatedAt.toString())
+            }
+
+            MutationOp.UPDATE -> {
+                val updated = RecordPatch.apply(entity, current!!.record!!, mutation.payload)
+                store(entity.name, mutation.recordId, RecordPatch.create(entity, updated, updatedAt))
+            }
+
+            MutationOp.DELETE -> {
+                delete(entity.name, mutation.recordId)
+            }
+        }
+        return MutationResult(mutation.mutationId, MutationStatus.APPLIED, updatedAt = updatedAt)
+    }
+
+    private fun applyInspection(
+        payload: JsonObject,
+        updatedAt: String,
+    ) {
+        val record = RecordPatch.create(Inspection.ENTITY, payload, Instant.parse(updatedAt))
+        val inspection = GearJson.decodeFromJsonElement(Inspection.serializer(), record)
+        item(inspection.itemId)?.let { put(InspectionRules.apply(it, inspection, others = emptyList())) }
+    }
+
+    private object NoTokens : ApiSession {
+        override suspend fun accessToken(): String? = null
+
+        override suspend fun renewAccessToken(rejected: String): String? = null
+
+        override suspend fun onUnauthorized() = Unit
+    }
+}

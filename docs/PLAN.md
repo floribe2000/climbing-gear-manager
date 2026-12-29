@@ -415,7 +415,7 @@ slices in `Application.module()`.
   - `GET /export` → JSON of the user's full data (same schema as client-side export).
   - `DELETE /me` → account deletion: hard-deletes the user's records, tombstones and `users` row. The Keycloak account is removed by the admin.
   - `GET /healthz`, `GET /readyz`.
-- Serves the `app/web` distribution as static files under `/app/` (single container), with `/`
+- Serves the `app/web` distribution from the directory in `WEB_ROOT` as static files under `/app/` (single container), with `/`
   redirecting to `/app/` until a landing page exists. CORS only needed for local dev.
 - Config via env vars: `DATABASE_URL` (JDBC URL including the login), `OIDC_ISSUER`, `OIDC_AUDIENCE`, `PORT`, `LOG_LEVEL`, `WEB_ROOT` (directory of the built web app; without it only the API is served),
   plus the standard `OTEL_*` variables read by the agent.
@@ -474,12 +474,12 @@ slices in `Application.module()`.
 
 Each slice declares its own Room entities and DAOs in its `client.<slice>` package (§4 tables
 1:1). `client.shell` owns `AppDatabase` (`@Database` listing every slice's entities); `client.core` owns the
-`sync_state(cursor, appVersion)`, `outbox(position, mutationId, entity, op, recordId, payloadJson, baseUpdatedAt, createdAt,
-attempts, lastError)` and dead-letter tables, drivers (`BundledSQLiteDriver` on Android/JVM, `WebWorkerSQLiteDriver` with
+`sync_state(cursor, appVersion)`, `outbox(position, mutationId, entity, op, recordId, payloadJson, baseUpdatedAt, createdAt)` and dead-letter tables, drivers (`BundledSQLiteDriver` on Android/JVM, `WebWorkerSQLiteDriver` with
 an in-memory database on wasmJs), schema export and migrations (one schema, versioned centrally; each migration
 names the slice it serves). Migrations are tested with `MigrationTestHelper` (JVM). DAOs expose
 `Flow` for lists and `suspend` for writes. Derived status is computed by the contract rules
-at read time (never stored).
+at read time (never stored), and so is `lastInspectionDate`, from the local inspections. Deleted records are removed
+locally; only the server keeps tombstones.
 
 **Web is online only.** The browser keeps no data. The wasmJs database is in memory, a full pull
 fills it at every start, and writes go through the same outbox and are pushed at once. Without a
@@ -493,13 +493,14 @@ proves that the worker driver opens an in-memory database.
 - Each slice has one repository (`InventoryRepository`, `InspectionRepository`,
   `GearConfigRepository`) that writes locally first, enqueues an outbox mutation and returns
   immediately (UI is always optimistic). Repositories are slice-private; other slices use the
-  slice's `api` sub-package (read-only query interfaces such as `InventoryQueries`).
+  slice's `api` sub-package (query interfaces, and a write only where two slices change something in one transaction:
+  `Inventory.applyInspection`).
 - Each slice contributes a `SyncHandler` (entity name, serializer, upsert/tombstone into its
   DAO) to the registry in `client.core`; the `SyncEngine` knows no slice by name.
 - `SyncEngine.sync()`: (1) push outbox in order, remove applied, keep failed with backoff;
   (2) pull since cursor, upsert/tombstone locally, advance cursor. Runs on app start, on
-  network regain, debounced 5 s after a local write, and on pull-to-refresh. Single-flight
-  (mutex). Reports `SyncStatus` (idle / syncing / offline / error) to the UI.
+  network regain, debounced 5 s after a local write, when the app comes to the front or leaves it, and on pull-to-refresh or
+  "Synchronise now". Single-flight. Reports `SyncStatus` (idle / syncing / offline / error) to the UI.
 - Conflict rule: last write wins **per field**, by arrival on the server. An `UPDATE` mutation
   carries only the fields the user changed, so a stale device cannot revert fields it did not
   touch (for example an inspection result recorded on another device), and an older app version
@@ -521,25 +522,25 @@ proves that the worker driver opens an in-memory database.
 
 ### 6.3 Auth session (`client.account`)
 
-`AuthSession` (expect/actual) exposes `state: StateFlow<SignedOut | SignedIn(user, roles)>`,
-`login()`, `logout()`, `currentUser()` and is published through `client.account.api`. Every
+`AuthSession` (an interface with one implementation per platform) exposes
+`state: StateFlow<Starting | SignedOut(problem) | SignedIn(user, sessionExpired)>`, `login()`, `logout()` and is published through `client.account.api`. Every
 other slice and `client.core` only see this interface.
 
 - **Android actual:** `kotlin-multiplatform-oidc`, Auth Code + PKCE with discovery against
   Keycloak client `gear-app`, custom-scheme redirect `climbinggear://auth`, tokens in
   the library's token store or DataStore encrypted with a Keystore key (`EncryptedSharedPreferences` is
-  deprecated); the Ktor client installs a bearer provider that refreshes on 401. A refresh that fails
+  deprecated); the Ktor client adds the token and refreshes it once on 401. A refresh that fails
   for lack of network never signs the user out; only an `invalid_grant` answer does, and local data stays.
   Google login needs no app code or Google SDK: the button is on Keycloak's login page, which
   opens in a Custom Tab. Google rejects logins from an embedded WebView, and the library falls
   back to one when no Custom Tabs browser is installed; password login is the way in there.
 - **Web actual (proxy-enforced):** no OIDC code and no tokens in the browser. The whole site
-  is behind oauth2-proxy, so if the app is running the user is signed in. `currentUser()` calls
-  `GET /api/v1/me`; `login()` navigates to `/oauth2/start?rd=<current url>`; `logout()`
+  is behind oauth2-proxy, so if the app is running the user is signed in. The app calls
+  `GET /api/v1/me` at the start and before every sync, because another user may sign in from another tab; `login()` navigates to `/oauth2/start?rd=<current url>`; `logout()`
   navigates to `/oauth2/sign_out?rd=<keycloak end-session url>`. The Ktor client sends no
   auth header; the browser attaches the proxy's session cookie automatically (same origin).
   A 401 from `/api/*` (expired session, proxy returns 401 for API routes instead of redirecting)
-  flips `state` to `SignedOut`; the UI shows a "session expired, sign in again" banner and
+  sets `sessionExpired`; the UI shows a "session expired, sign in again" banner and
   blocks edits until the user has signed in again (the web app is online only, §6.1).
 
 ### 6.4 UI (Compose Multiplatform, per slice)
@@ -550,7 +551,8 @@ Navigation Compose (multiplatform) with type-safe routes, each slice exposing it
 objects in `api` and a `NavGraphBuilder.<slice>Graph()` extension that the app shell calls;
 every route has a stable deep link (`https://gear.floribe2000.com/app/items/<id>`,
 `/app/dashboard?status=OVERDUE`, Android intent filter for the same paths plus
-`climbinggear://…`) so future notifications and shared links can open a screen directly;
+`climbinggear://…`) so future notifications and shared links can open a screen directly. Until notifications need
+them, only the web app has addresses for its screens, as `/app/#item/<id>`;
 Material 3 adaptive layouts (list-detail on wide screens, single pane on phone) from the
 design system in `client.core`.
 
@@ -585,7 +587,7 @@ resources; dates via `kotlinx-datetime` + platform formatter.
 
 ### 6.5 Client logging and request correlation
 
-- Kermit in `client.core`: one `Logger.withTag("<slice>")` per slice exposed through Koin;
+- Kermit: one `Logger.withTag("<slice>")` per slice;
   Logcat writer on Android, console writer on wasmJs. Release builds set min severity `Warn`;
   debug builds `Debug`. Same PII rule as the server: log ids and counts, never notes,
   e-mail addresses or tokens.
@@ -703,7 +705,7 @@ in from the internet; there is no direct path to Traefik or to any host.
   `session_store_type=redis` with `redis_connection_url=redis://valkey:6379` (oauth2-proxy speaks the Redis protocol; Valkey is a drop-in), `upstreams=static://202`, header injection that builds `Authorization: Bearer` from the **`access_token`** claim (not `set_authorization_header`: it sends the ID token, which has the wrong audience and no roles), `skip_jwt_bearer_tokens=true`
   with `extra_jwt_issuers=<keycloak issuer>=gear-api`, `api_routes=^/api/`,
   `skip_auth_routes=^/healthz$`, `cookie_refresh` shorter than the access-token lifetime
-  (transparent refresh), `whitelist_domains` limited to the app host. oauth2-proxy refuses users whose `email_verified`
+  (transparent refresh), `whitelist_domains` limited to the app host and the Keycloak host (for the redirect after signing out). oauth2-proxy refuses users whose `email_verified`
   claim is false, so every account needs a verified address (the invite mail provides it). Dev and CI
   use a Mailpit container as SMTP server and never set `insecure_oidc_allow_unverified_email`.
 - **Valkey 9** for oauth2-proxy sessions (no persistence; a restart only signs web users out). Chosen over Redis for its BSD-3 license; wire-compatible, so the oauth2-proxy config is unchanged except the hostname.
@@ -942,7 +944,7 @@ Each milestone is shippable and ends with green CI. Estimated sizes are relative
   materials/questions), Exposed tables, REST routes, sync handlers.
 - Logging (Kermit + `Slf4jLogWriter`, Logback JSON, CallId/CallLogging MDC) and telemetry (OTel agent in
   the image, custom sync spans/metrics, `OTEL_*` config) per §5 and §8.6.
-- Docker image (`server/Dockerfile`, jlink or distroless JRE, agent jar at `/otel/`);
+- Docker image (`server/Dockerfile`, Temurin JRE, non-root, agent jar at `/otel/`);
   `deploy/compose` dev stack (Traefik forwardAuth + oauth2-proxy + Valkey + Keycloak with
   realm import incl. the optional Google identity provider + Postgres, `observability` profile
   with otel-lgtm);
