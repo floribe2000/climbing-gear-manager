@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Starts a server image with an empty database, and checks that it answers and does not run as root.
+# Starts a server image with an empty database, and checks that it answers, serves the web app and does not run as root.
 # Usage: scripts/ci/smoke-test-image.sh IMAGE
 set -euo pipefail
 
@@ -55,6 +55,14 @@ if [ "${healthy:-false}" != true ]; then
     echo "The server does not answer on /healthz." >&2
     exit 1
 fi
+
+# Fails if the migrations did not run, or if the web app is missing.
+for path in /readyz /app/; do
+    if ! curl --noproxy 127.0.0.1 --fail --silent --show-error --max-time 5 --output /dev/null "http://$address$path"; then
+        echo "The server does not answer on $path." >&2
+        exit 1
+    fi
+done
 
 if [ "$(docker exec "$name-server" id -u)" = 0 ]; then
     echo "The server runs as root." >&2

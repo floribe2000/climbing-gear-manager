@@ -1,0 +1,44 @@
+package com.floribe2000.climbinggear.server.gearconfig
+
+import com.floribe2000.climbinggear.contract.gearconfig.Material
+import com.floribe2000.climbinggear.core.ownership.OwnerRef
+import com.floribe2000.climbinggear.server.core.sync.SyncHandler
+import com.floribe2000.climbinggear.server.core.sync.SyncTable
+import com.floribe2000.climbinggear.server.gearconfig.api.Materials
+import org.jetbrains.exposed.v1.core.Op
+import org.jetbrains.exposed.v1.core.ResultRow
+
+internal object MaterialsTable : SyncTable<Material>("materials") {
+    private val name = text("name")
+    private val description = text("description").nullable()
+    private val checkIntervalDays = integer("check_interval_days")
+    private val wornCheckIntervalDays = integer("worn_check_interval_days").nullable()
+    private val maxLifetimeFromManufactureDays = integer("max_lifetime_from_manufacture_days").nullable()
+    private val maxLifetimeFromFirstUseDays = integer("max_lifetime_from_first_use_days").nullable()
+    private val sortOrder = integer("sort_order")
+    private val archived = bool("archived")
+
+    override fun visibleTo(owners: Set<OwnerRef>): Op<Boolean> = Op.TRUE
+
+    override fun toRecord(row: ResultRow) =
+        Material(
+            id = row[id].toString(),
+            name = row[name],
+            description = row[description],
+            checkIntervalDays = row[checkIntervalDays],
+            wornCheckIntervalDays = row[wornCheckIntervalDays],
+            maxLifetimeFromManufactureDays = row[maxLifetimeFromManufactureDays],
+            maxLifetimeFromFirstUseDays = row[maxLifetimeFromFirstUseDays],
+            sortOrder = row[sortOrder],
+            archived = row[archived],
+            updatedAt = row[updatedAt],
+            deletedAt = row[deletedAt],
+        )
+}
+
+/** Materials are the same for everybody and can only be read. The first ones come with the database schema. */
+class MaterialSync :
+    SyncHandler<Material>(Material.ENTITY, Material.serializer(), MaterialsTable),
+    Materials {
+    override fun exists(materialId: String): Boolean = table.find(materialId) != null
+}
