@@ -1,22 +1,263 @@
 package com.floribe2000.climbinggear.client.shell
 
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.isEnabled
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.v2.runComposeUiTest
-import androidx.compose.ui.test.waitUntilExactlyOneExists
+import androidx.compose.ui.test.waitUntilAtLeastOneExists
+import androidx.compose.ui.test.waitUntilDoesNotExist
+import com.floribe2000.climbinggear.client.FakeServer
+import com.floribe2000.climbinggear.client.account.UserUpdates
+import com.floribe2000.climbinggear.client.account.api.AuthSession
+import com.floribe2000.climbinggear.client.account.api.AuthState
+import com.floribe2000.climbinggear.client.core.sync.SyncPolicy
+import com.floribe2000.climbinggear.client.core.ui.formatDate
+import com.floribe2000.climbinggear.client.gearItem
+import com.floribe2000.climbinggear.client.material
+import com.floribe2000.climbinggear.client.resources.Res
+import com.floribe2000.climbinggear.client.resources.account_login
+import com.floribe2000.climbinggear.client.resources.account_logout
+import com.floribe2000.climbinggear.client.resources.account_title
+import com.floribe2000.climbinggear.client.resources.core_back
+import com.floribe2000.climbinggear.client.resources.core_save
+import com.floribe2000.climbinggear.client.resources.inspections_check_action
+import com.floribe2000.climbinggear.client.resources.inspections_outcome_pass
+import com.floribe2000.climbinggear.client.resources.inventory_add
+import com.floribe2000.climbinggear.client.resources.inventory_category
+import com.floribe2000.climbinggear.client.resources.inventory_category_rope
+import com.floribe2000.climbinggear.client.resources.inventory_discard_action
+import com.floribe2000.climbinggear.client.resources.inventory_empty
+import com.floribe2000.climbinggear.client.resources.inventory_error_required
+import com.floribe2000.climbinggear.client.resources.inventory_material
+import com.floribe2000.climbinggear.client.resources.inventory_search
+import com.floribe2000.climbinggear.client.resources.inventory_tag_id
+import com.floribe2000.climbinggear.client.resources.sync_changes_paused
+import com.floribe2000.climbinggear.client.testUser
+import com.floribe2000.climbinggear.contract.account.UserInfo
+import com.floribe2000.climbinggear.contract.gearconfig.Material
+import com.floribe2000.climbinggear.contract.inventory.Category
+import com.floribe2000.climbinggear.contract.inventory.GearItem
 import io.kotest.core.spec.style.FunSpec
+import io.kotest.matchers.nulls.shouldNotBeNull
+import io.kotest.matchers.shouldBe
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import kotlinx.datetime.LocalDate
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.getString
 
-@OptIn(ExperimentalTestApi::class)
+private class FakeAuthSession(
+    signedIn: Boolean,
+) : AuthSession,
+    UserUpdates {
+    override val state =
+        MutableStateFlow<AuthState>(if (signedIn) AuthState.SignedIn(testUser) else AuthState.SignedOut())
+
+    override suspend fun login() {
+        state.value = AuthState.SignedIn(testUser)
+    }
+
+    override suspend fun logout() {
+        state.value = AuthState.SignedOut()
+    }
+
+    override fun onUserLoaded(user: UserInfo) = Unit
+}
+
+/** Clicks through the whole app, with a simulated server. */
+@OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
 class AppSpec :
     FunSpec({
-        test("the app shows data from the database") {
-            val database = openDatabase()
+        // The navigation insists on the main thread, and the test clicks on its own thread. This way both are the same.
+        beforeSpec { Dispatchers.setMain(Dispatchers.Unconfined) }
+        afterSpec { Dispatchers.resetMain() }
 
-            runComposeUiTest {
-                setContent { App(database) }
-
-                waitUntilExactlyOneExists(hasText("0", substring = true), timeoutMillis = 5_000)
+        fun appTest(
+            server: FakeServer = FakeServer(),
+            signedIn: Boolean = true,
+            onlineOnly: Boolean = true,
+            test: suspend ComposeUiTest.(FakeAuthSession) -> Unit,
+        ) {
+            server.put(Material.ENTITY, Material.serializer(), material())
+            val scope = CoroutineScope(Job() + Dispatchers.Main)
+            val session = FakeAuthSession(signedIn)
+            val container =
+                AppContainer(
+                    AppPlatform(
+                        session = session,
+                        userUpdates = session,
+                        api = server.api,
+                        syncPolicy = if (onlineOnly) SyncPolicy.onlineOnly else SyncPolicy.offlineCapable,
+                        networkAvailable = emptyFlow(),
+                        versionName = "1.0.0",
+                        versionCode = 1,
+                        openDatabase = { openDatabase() },
+                    ),
+                    scope,
+                )
+            try {
+                runComposeUiTest {
+                    setContent { App(container) }
+                    test(session)
+                }
+            } finally {
+                scope.cancel()
             }
-            database.close()
+        }
+
+        test("a user can sign in, add an item, check it and sign out") {
+            val server = FakeServer()
+            appTest(server, signedIn = false) {
+                click(button(Res.string.account_login))
+                waitUntilAtLeastOneExists(hasText(text(Res.string.inventory_empty)), TIMEOUT)
+
+                click(hasContentDescription(text(Res.string.inventory_add)))
+                click(button(Res.string.core_save))
+                waitUntilAtLeastOneExists(hasText(text(Res.string.inventory_error_required)), TIMEOUT)
+                type(field(Res.string.inventory_tag_id), "a 12")
+                choose(Res.string.inventory_category, text(Res.string.inventory_category_rope))
+                choose(Res.string.inventory_material, material().name)
+                click(button(Res.string.core_save))
+
+                click(hasText("A 12"))
+                click(button(Res.string.inspections_check_action))
+                click(button(Res.string.inspections_check_action) and hasAnyAncestor(isDialog()))
+                waitUntilAtLeastOneExists(hasText(text(Res.string.inspections_outcome_pass), substring = true), TIMEOUT)
+
+                waitUntil(timeoutMillis = TIMEOUT) { server.pushed.size == 2 }
+                val item =
+                    server
+                        .item(
+                            server.pushed
+                                .first()
+                                .single()
+                                .recordId,
+                        ).shouldNotBeNull()
+                item.tagId shouldBe "A 12"
+                item.category shouldBe Category.ROPE
+                item.lastInspectionDate.shouldNotBeNull()
+
+                click(hasContentDescription(text(Res.string.core_back)))
+                click(hasContentDescription(text(Res.string.account_title)))
+                click(button(Res.string.account_logout))
+                waitUntilAtLeastOneExists(button(Res.string.account_login), TIMEOUT)
+            }
+        }
+
+        test("typed text appears immediately, also if it is typed quickly") {
+            appTest {
+                click(hasContentDescription(text(Res.string.inventory_add)))
+                val tag = field(Res.string.inventory_tag_id)
+                waitUntilAtLeastOneExists(tag, TIMEOUT)
+
+                "ABC123".forEach { onNode(tag).performTextInput(it.toString()) }
+
+                onNode(tag).fetchSemanticsNode().config[SemanticsProperties.EditableText].text shouldBe "ABC123"
+            }
+        }
+
+        test("leaving the editor with changes asks first") {
+            appTest {
+                click(hasContentDescription(text(Res.string.inventory_add)))
+                type(field(Res.string.inventory_tag_id), "A1")
+
+                click(hasContentDescription(text(Res.string.core_back)))
+                click(button(Res.string.inventory_discard_action))
+
+                waitUntilAtLeastOneExists(hasText(text(Res.string.inventory_empty)), TIMEOUT)
+            }
+        }
+
+        test("the list can be searched") {
+            val server = FakeServer()
+            server.put(gearItem("i1", tagId = "A1").copy(brand = "Petzl"))
+            server.put(gearItem("i2", tagId = "A2").copy(brand = "Edelrid"))
+            appTest(server) {
+                waitUntilAtLeastOneExists(hasText("A1"), TIMEOUT)
+
+                type(hasSetTextAction() and hasText(text(Res.string.inventory_search)), "edel")
+
+                waitUntilDoesNotExist(hasText("A1"), TIMEOUT)
+                waitUntilAtLeastOneExists(hasText("A2"), TIMEOUT)
+            }
+        }
+
+        test("the browser app cannot change anything while the server is unreachable") {
+            appTest(FakeServer().apply { isOnline = false }) {
+                waitUntilAtLeastOneExists(hasText(text(Res.string.sync_changes_paused)), TIMEOUT)
+                waitUntilDoesNotExist(hasContentDescription(text(Res.string.inventory_add)), TIMEOUT)
+            }
+        }
+
+        test("nobody sees the data of the previous user") {
+            val server = FakeServer()
+            server.put(gearItem("i1", tagId = "A1"))
+            appTest(server) { session ->
+                waitUntilAtLeastOneExists(hasText("A1"), TIMEOUT)
+                server.forget(GearItem.ENTITY, "i1")
+
+                session.state.value = AuthState.SignedIn(UserInfo(id = "u2", username = "ben"))
+                waitUntilAtLeastOneExists(hasText(text(Res.string.inventory_empty)), TIMEOUT)
+
+                onNode(hasText("A1")).assertDoesNotExist()
+            }
+        }
+
+        test("the dates are written in the user's language") {
+            formatDate(LocalDate(2026, 12, 29)).contains("2026") shouldBe true
         }
     })
+
+private const val TIMEOUT = 5_000L
+
+private fun text(resource: StringResource) = runBlocking { getString(resource) }
+
+private fun button(label: StringResource) = hasText(text(label)) and hasClickAction()
+
+private fun field(label: StringResource) = hasText(text(label)) and hasSetTextAction()
+
+@OptIn(ExperimentalTestApi::class)
+private fun ComposeUiTest.click(matcher: SemanticsMatcher) {
+    val enabled = matcher and isEnabled()
+    waitUntilAtLeastOneExists(enabled, TIMEOUT)
+    // Not performClick, because that misses buttons that are scrolled out of sight.
+    onAllNodes(enabled).onFirst().performSemanticsAction(SemanticsActions.OnClick)
+}
+
+@OptIn(ExperimentalTestApi::class)
+private fun ComposeUiTest.type(
+    matcher: SemanticsMatcher,
+    text: String,
+) {
+    waitUntilAtLeastOneExists(matcher, TIMEOUT)
+    onNode(matcher).performTextInput(text)
+}
+
+@OptIn(ExperimentalTestApi::class)
+private fun ComposeUiTest.choose(
+    field: StringResource,
+    option: String,
+) {
+    click(hasText(text(field)) and hasClickAction())
+    click(hasText(option) and hasClickAction())
+}

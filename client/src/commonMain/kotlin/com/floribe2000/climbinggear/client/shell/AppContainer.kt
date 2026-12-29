@@ -1,0 +1,44 @@
+package com.floribe2000.climbinggear.client.shell
+
+import com.floribe2000.climbinggear.client.account.api.AuthState
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+
+/** Lives as long as the app and keeps the [UserSession] that fits the signed-in user. */
+class AppContainer(
+    val platform: AppPlatform,
+    private val scope: CoroutineScope,
+) {
+    private var sessions = 0
+    private val currentSession = MutableStateFlow<UserSession?>(null)
+
+    /** Null while nobody is signed in. */
+    val userSession: StateFlow<UserSession?> = currentSession.asStateFlow()
+
+    init {
+        scope.launch {
+            platform.session.state
+                .map { (it as? AuthState.SignedIn)?.user }
+                .distinctUntilChangedBy { it?.id }
+                .collect { user ->
+                    val previous = currentSession.value
+                    currentSession.value = null
+                    // First the old one, because the same user may come back and needs the same database file.
+                    previous?.close()
+                    currentSession.value = user?.let { UserSession(it, number = ++sessions, platform) }
+                }
+        }
+    }
+
+    fun login() {
+        scope.launch {
+            platform.session.login()
+            userSession.value?.syncEngine?.requestSync()
+        }
+    }
+}
