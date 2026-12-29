@@ -329,16 +329,21 @@ Rules that keep it free:
   small workflow-lint script fail the build if a `runs-on` is not in the allow-list
   `ubuntu-latest`, `ubuntu-24.04-arm`).
 - **Docker Hub rate limits** are the one realistic way CI breaks for free: anonymous pulls are
-  limited per IP and hosted runners share IPs. Mitigations, both free: (1) pull from
-  registries without such limits where the image exists there — Keycloak and oauth2-proxy
-  from `quay.io`, Valkey from `ghcr.io/valkey-io/valkey`, Traefik and Postgres via
-  `public.ecr.aws/docker/library/…` (Docker's official images mirrored by AWS, no login). Amazon also
-  limits anonymous downloads per address, which failed a build on `main` on 2026-12-29. The image scripts
-  therefore try Amazon, Google's mirror and Docker Hub in turn (`scripts/ci/registries.sh`); (2) for anything only on Docker Hub (`grafana/otel-lgtm`), log in with a free
-  Docker Hub account through `docker/login-action` using `DOCKERHUB_USERNAME`/`DOCKERHUB_TOKEN`
-  secrets, which lifts the limit to the authenticated free tier. Testcontainers reads the
-  same login from `~/.docker/config.json`. Exception: `docker buildx create` pulls BuildKit
-  from Docker Hub once for each publish.
+  limited per IP and hosted runners share IPs. Amazon's mirror of the official images
+  (`public.ecr.aws/docker/library`) limits downloads per address too, which failed a build on
+  `main` on 2026-12-29. Mitigations, all free:
+  1. The image scripts try Amazon, Google's mirror and Docker Hub in turn
+     (`scripts/ci/registries.sh`). This covers Postgres and the server's base image.
+  2. The server tests run without Testcontainers' cleanup container
+     (`TESTCONTAINERS_RYUK_DISABLED`), which exists only on Docker Hub. The runner is thrown
+     away after the job, so nothing needs cleaning up.
+  3. Images with their own registry come from there: Keycloak and oauth2-proxy from `quay.io`,
+     Valkey from `ghcr.io/valkey-io/valkey`.
+  4. Not set up yet: a free Docker Hub login (`DOCKERHUB_USERNAME`/`DOCKERHUB_TOKEN`), needed
+     once a job uses something that is only on Docker Hub (`grafana/otel-lgtm`).
+
+  One pull has no fallback: `docker buildx create` fetches BuildKit from Docker Hub once for
+  each publish.
 - **No third-party SaaS with metered tiers** (no Codecov, no Sonar, no Sentry in CI, no
   Grafana Cloud). Coverage and test reports stay in job summaries and artifacts.
 - **Artifact retention** is 14 days for PR artifacts and 90 days for release artifacts, so
