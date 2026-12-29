@@ -318,9 +318,8 @@ Deploy the `main-<commit sha>` tag, so that Flux sees each update and you always
 The sha says nothing about the order of builds, so Flux image automation cannot sort these tags. Update the
 tag by hand for the alpha.
 
-**No image is published yet.** Everything else can be set up and checked before; use any small HTTP
-server in its place. After the first publish, check in the GitHub settings of the package that it is
-public, or give the cluster a pull secret.
+The package is public, so the cluster needs no pull secret. The first published version is
+`main-0507188e911e47d14a1ad5c0bb1b4ffabf762db2` (2026-12-29).
 
 **Updates:** update the server before the Android app, because an older server drops fields it does not
 know. Going back to an older image is only safe if the newer one brought no database migration and no new
