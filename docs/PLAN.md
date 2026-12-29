@@ -49,7 +49,7 @@ below is greenfield.
 | Logging | Kermit everywhere. Clients: one logger per slice with Logcat/console writers. Server: Kermit with a custom `Slf4jLogWriter` so records flow through SLF4J → Logback (JSON, MDC, OTel bridge). No PII in logs (no tag notes, no e-mail addresses) |
 | Observability | Server instrumented by the OpenTelemetry Java agent; traces, metrics **and logs** exported over OTLP to an OpenTelemetry Collector that fans out to the existing Prometheus/Mimir and to Tempo + Loki (deployed by an optional kustomization, since the cluster has neither yet). Existing Grafana consumes all three. No client-side telemetry in v1 beyond a `traceparent` header |
 | Testing | Kotest 6 (framework + assertions + property testing) on all targets, JUnit 4 only for Android instrumented tests; every milestone ships with tests; CI blocks merges on failures |
-| Branches | `main` protected; `feature/<topic>`, `fix/<topic>` and (cloud sessions) `claude/<topic>` branches merged via PR |
+| Branches | `main` protected; `feature/<topic>` and `fix/<topic>` branches with readable names, merged via PR |
 | Cost | The build and deployment pipeline must be free: public GitHub repo, standard hosted runners only, GHCR, Sigstore, Renovate/Dependabot, no metered SaaS; Docker Hub rate limits avoided via quay.io/ghcr.io/ECR-public images and a free Docker Hub login (see `docs/CI.md` §7). Server hosting is existing infrastructure and out of scope of this rule |
 
 ### Verified library versions (29 December 2026)
@@ -191,6 +191,8 @@ Module dependency direction: `app/*` → `client` → `contract` → `core`; `se
 Slice rules (enforced by ArchUnit on the JVM target of `client`, `contract` and `server`):
 
 - A slice may import `core`, its own contract package, and `client.core` / `server.core`.
+- Contract packages are the public part of their slice: client and server slices may import any of them. Which contract
+  packages may import each other is listed in the `ArchitectureSpec` of `contract`.
 - A slice may import **another slice only through that slice's `api` sub-package**
   (e.g. `client.inventory.api.InventoryQueries` used by `dashboard` and `inspections`);
   never its entities, DAOs, tables or screens.
@@ -340,7 +342,8 @@ object CheckRules {
     if (item.condition == RETIRED) return null
     val base = item.lastInspectionDate ?: item.firstUseDate ?: item.purchaseDate ?: return null
     val interval = when (item.condition) {
-      WORN -> material.wornCheckIntervalDays ?: ((item.checkIntervalDaysOverride ?: material.checkIntervalDays) / 2)
+      WORN -> half of the item's override, else material.wornCheckIntervalDays ?: material.checkIntervalDays / 2;
+              never longer than the regular interval     // otherwise wear could lengthen a short manufacturer interval
       else -> item.checkIntervalDaysOverride ?: material.checkIntervalDays
     }
     return base.plus(interval, DAY)
@@ -355,8 +358,8 @@ object CheckRules {
 }
 object InspectionRules {
   fun outcomeFromAnswers(questions, answers): InspectionOutcome   // any failing answer (YES_NO: value == failAnswer; CHOICE: value in failChoices) → FAIL, else PASS (user can override to PASS_WITH_WEAR / RETIRE)
-  fun conditionAfter(outcome, previous): Condition                // PASS keeps the previous condition (WORN stays WORN, wear does not heal; NEW→GOOD once used; DAMAGED→GOOD after a repair), PASS_WITH_WEAR→WORN, FAIL→DAMAGED, RETIRE→RETIRED
-  fun apply(item, inspection): GearItem                            // sets condition and retiredAt; lastInspectionDate is derived from the inspections
+  fun conditionAfter(outcome, previous, used): Condition             // PASS keeps the previous condition (WORN stays WORN, wear does not heal; NEW→GOOD once used; DAMAGED→GOOD after a repair), PASS_WITH_WEAR→WORN, FAIL→DAMAGED, RETIRE→RETIRED
+  fun apply(item, inspection): GearItem                            // sets condition and retiredAt; an inspection older than the newest one changes nothing. lastInspectionDate is derived from the inspections
 }
 object TagIds {
   fun normalise(raw: String): String                               // trim, uppercase, collapse inner whitespace
@@ -400,7 +403,7 @@ slices in `Application.module()`.
 - **Routes (`/api/v1`)**, DTOs in each slice's `contract` package; the sync endpoint lives in
   `server.core` and dispatches per entity to the slice's `SyncHandler`:
   - `GET  /me` → user + roles + `minClientVersion` (§6.2)
-  - `POST /sync/push` `{ mutations: [ { mutationId, entity, op: CREATE|UPDATE|DELETE, payload /* UPDATE: changed fields only */, baseUpdatedAt? } ] }` → `[ { mutationId, result: APPLIED|ALREADY_APPLIED|OVERWROTE_NEWER|REJECTED, reason? } ]`
+  - `POST /sync/push` `{ mutations: [ { mutationId, entity, op: CREATE|UPDATE|DELETE, recordId, payload /* UPDATE: changed fields only */, baseUpdatedAt? } ] }` → `[ { mutationId, result: APPLIED|ALREADY_APPLIED|OVERWROTE_NEWER|REJECTED, reason?, current? /* only for REJECTED: the server's record, so the client can undo its change */ } ]`
   - `GET  /sync/pull?since=<seq>&limit=500` → `{ changes: [ { entity, record | tombstone, serverSeq } ], next: <seq>, hasMore }` (own records + global config)
   - Plain REST for non-sync clients and admin tooling: `GET/POST/PUT/DELETE /items`, `/kits`, `/inspections`, `/sessions`; `GET /config/materials|questions`, admin-only `POST/PUT/DELETE` on those.
   - `GET /export` → JSON of the user's full data (same schema as client-side export).
@@ -504,8 +507,8 @@ proves that the worker driver opens an in-memory database.
   for other records continue, and the user sees what was rejected and why.
 - A pull never overwrites fields of a record that still has pending outbox mutations: pulled
   values are applied underneath and the pending change stays on top until it is pushed.
-- Version skew: clients ignore unknown JSON fields and decode unknown enum values to a fallback
-  that survives a round trip. `GET /me` returns `minClientVersion`; an older app shows "update
+- Version skew: clients ignore unknown JSON fields and decode unknown enum values to `UNKNOWN`, which is never sent
+  because an update has only changed fields. After an app update the client pulls everything again. `GET /me` returns `minClientVersion`; an older app shows "update
   required" and stops syncing instead of failing.
 
 ### 6.3 Auth session (`client.account`)
@@ -855,7 +858,7 @@ Definition of done per task: code + tests + docs/ADR if a decision was made + gr
 - **Commits:** imperative mood, summary ≤ 72 chars (e.g. `Add next-check-date rule for worn items`).
   Body optional, only when it adds value, brief, separated from the summary by a blank line.
   One logical change per commit.
-- **Branches:** `main` protected; feature branches `feature/<topic>`, fixes `fix/<topic>`, cloud sessions `claude/<topic>`; squash or
+- **Branches:** `main` protected; feature branches `feature/<topic>`, fixes `fix/<topic>`, with names that say what the change is (also in cloud sessions); squash or
   rebase merge via PR with CI green.
 - **Linting / formatting:** ktlint with the `ktlint_official` code style.
   - Gradle: `org.jlleitschuh.gradle.ktlint` plugin applied to every module; `ktlintCheck` is

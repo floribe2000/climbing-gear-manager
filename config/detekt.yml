@@ -1,0 +1,21 @@
+# Only the differences to detekt's defaults. Formatting is ktlint's job.
+naming:
+  FunctionNaming:
+    ignoreAnnotated: ['Composable']
+  MatchingDeclarationName:
+    active: false
+
+complexity:
+  LongParameterList:
+    ignoreDefaultParameters: true
+    ignoreAnnotated: ['Composable']
+  LongMethod:
+    ignoreAnnotated: ['Composable']
+  TooManyFunctions:
+    active: false
+
+style:
+  MagicNumber:
+    ignoreAnnotated: ['Composable']
+  ReturnCount:
+    excludeGuardClauses: true

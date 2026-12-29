@@ -1,0 +1,38 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended", "helpers:pinGitHubActionDigests"],
+  "packageRules": [
+    {
+      "description": "IntelliJ does not support newer versions of the Android Gradle plugin yet",
+      "matchPackageNames": ["com.android.tools.build:gradle"],
+      "allowedVersions": "<9.5"
+    },
+    {
+      "description": "Newest line covered by Kotlin 2.5",
+      "matchManagers": ["gradle-wrapper"],
+      "allowedVersions": "<9.9"
+    },
+    {
+      "description": "Must match the version in the Compose Multiplatform release",
+      "matchPackageNames": ["androidx.compose.ui:**"],
+      "groupName": "Kotlin and Compose"
+    },
+    {
+      "matchPackageNames": ["org.jetbrains.kotlin:**", "org.jetbrains.compose:**", "org.jetbrains.compose.**", "com.google.devtools.ksp:**"],
+      "groupName": "Kotlin and Compose"
+    },
+    {
+      "matchPackageNames": ["androidx.**", "!androidx.compose.ui:**"],
+      "groupName": "AndroidX"
+    },
+    {
+      "matchPackageNames": ["io.opentelemetry**"],
+      "groupName": "OpenTelemetry"
+    },
+    {
+      "matchManagers": ["github-actions"],
+      "groupName": "GitHub Actions",
+      "schedule": ["before 6am on monday"]
+    }
+  ]
+}
