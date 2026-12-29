@@ -25,6 +25,7 @@ import com.floribe2000.climbinggear.client.account.api.AuthState
 import com.floribe2000.climbinggear.client.core.sync.SyncPolicy
 import com.floribe2000.climbinggear.client.core.ui.formatDate
 import com.floribe2000.climbinggear.client.gearItem
+import com.floribe2000.climbinggear.client.inventory.api.Inventory
 import com.floribe2000.climbinggear.client.material
 import com.floribe2000.climbinggear.client.resources.Res
 import com.floribe2000.climbinggear.client.resources.account_login
@@ -52,6 +53,8 @@ import com.floribe2000.climbinggear.contract.inventory.GearItem
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.types.shouldNotBeSameInstanceAs
+import io.ktor.client.request.get
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -92,6 +95,21 @@ class AppSpec :
         beforeSpec { Dispatchers.setMain(Dispatchers.Unconfined) }
         afterSpec { Dispatchers.resetMain() }
 
+        fun platform(
+            server: FakeServer,
+            session: FakeAuthSession,
+            onlineOnly: Boolean = true,
+        ) = AppPlatform(
+            session = session,
+            userUpdates = session,
+            api = server.api,
+            syncPolicy = if (onlineOnly) SyncPolicy.onlineOnly else SyncPolicy.offlineCapable,
+            networkAvailable = emptyFlow(),
+            versionName = "1.0.0",
+            versionCode = 1,
+            openDatabase = { openDatabase() },
+        )
+
         fun appTest(
             server: FakeServer = FakeServer(),
             signedIn: Boolean = true,
@@ -101,26 +119,14 @@ class AppSpec :
             server.put(Material.ENTITY, Material.serializer(), material())
             val scope = CoroutineScope(Job() + Dispatchers.Main)
             val session = FakeAuthSession(signedIn)
-            val container =
-                AppContainer(
-                    AppPlatform(
-                        session = session,
-                        userUpdates = session,
-                        api = server.api,
-                        syncPolicy = if (onlineOnly) SyncPolicy.onlineOnly else SyncPolicy.offlineCapable,
-                        networkAvailable = emptyFlow(),
-                        versionName = "1.0.0",
-                        versionCode = 1,
-                        openDatabase = { openDatabase() },
-                    ),
-                    scope,
-                )
+            val container = AppContainer(platform(server, session, onlineOnly), scope)
             try {
                 runComposeUiTest {
                     setContent { App(container) }
                     test(session)
                 }
             } finally {
+                runBlocking { container.userSession.value?.close() }
                 scope.cancel()
             }
         }
@@ -221,6 +227,15 @@ class AppSpec :
 
                 onNode(hasText("A1")).assertDoesNotExist()
             }
+        }
+
+        test("two sessions at the same time do not share anything") {
+            fun session() = UserSession(testUser, number = 1, platform(FakeServer(), FakeAuthSession(signedIn = true)))
+            val (first, second) = session() to session()
+
+            first.koin.koin.get<Inventory>() shouldNotBeSameInstanceAs second.koin.koin.get<Inventory>()
+
+            listOf(first, second).forEach { it.close() }
         }
 
         test("the dates are written in the user's language") {
