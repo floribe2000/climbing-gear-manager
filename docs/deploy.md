@@ -2,8 +2,7 @@
 
 For whoever writes the Kubernetes and Flux files for the alpha. Those files live in the cluster's
 own GitOps repository, not here. This repository supplies the server image and the Keycloak
-realm file. The background is in `docs/PLAN.md` §8; where the two differ, this guide wins for the
-alpha.
+realm file. The background is in `docs/PLAN.md` §8. §8 of this guide lists where the alpha differs.
 
 Markers: **[tested]** ran locally on 2026-12-29 with the versions below, with Traefik's file
 provider instead of Kubernetes objects and a stand-in for the server and for Cloudflare.
@@ -26,16 +25,29 @@ The Android app has both hosts built in. Changing them later means a new app bui
 
 ```
 browser / Android → Cloudflare (TLS) → tunnel → Traefik (plain HTTP)
-  APP_HOST   /oauth2/*                     → oauth2-proxy:4180   no middleware
-  APP_HOST   everything else               → server:8080         forwardAuth → oauth2-proxy
-  AUTH_HOST  /realms/gear/*, /resources/*  → keycloak:8080       no middleware
-  AUTH_HOST  everything else               → no route (404)
+  APP_HOST   /oauth2/{start,callback,sign_in,sign_out}  → oauth2-proxy:4180   no forwardAuth
+  APP_HOST   everything else                            → server:8080         forwardAuth → oauth2-proxy
+  AUTH_HOST  /realms/gear/*, /resources/*               → keycloak:8080       no forwardAuth
+  AUTH_HOST  /realms/gear/account*, everything else     → no route (404)
+```
+
+Traefik rules that do this:
+
+```
+Host(`APP_HOST`) && PathRegexp(`^/oauth2/(start|callback|sign_in|sign_out)$`)
+Host(`APP_HOST`)                                     # lower priority than the rule above
+Host(`AUTH_HOST`) && (PathPrefix(`/realms/gear/`) || PathPrefix(`/resources/`)) && !PathPrefix(`/realms/gear/account`)
 ```
 
 - The server only accepts `Authorization: Bearer <access token>`. oauth2-proxy turns the browser's
   session cookie into that header, and Traefik copies it to the request. Android sends its own token.
-- Never route `/admin` or `/realms/master` of `AUTH_HOST` publicly.
-- Every Service is `ClusterIP`. The tunnel is the only way in (`docs/PLAN.md` §8.3).
+- Do not publish the rest of `/oauth2/`: `/oauth2/auth` answers with the access token in a header,
+  which would hand it to JavaScript in the browser.
+- Never route `/admin` or `/realms/master` of `AUTH_HOST` publicly. The account pages stay closed
+  while there is no mail server, because a user who changes the mail address there is locked out.
+- The tunnel must be the only way in. Every Service here is `ClusterIP`, but k3s publishes its Traefik
+  on ports 80 and 443 of every node by default: make that Service `ClusterIP`, or LAN-only if other
+  workloads need it. No DNS record may contain a host address (`docs/PLAN.md` §8.3).
 
 ## 3. Components
 
@@ -49,10 +61,14 @@ browser / Android → Cloudflare (TLS) → tunnel → Traefik (plain HTTP)
 | Postgres for Keycloak | PostgreSQL 18, database `keycloak` | 5432 | persistent volume |
 
 The plan uses CloudNativePG (1.31) with one `Cluster` per database. One instance each is enough for
-the alpha. Without the operator, one plain PostgreSQL 18 StatefulSet with two databases also works.
-In both cases, make sure that Flux pruning or deleting the namespace cannot delete the volumes, and
-set up a backup to storage outside the cluster. If scheduled backups are not ready in time, take a
-`pg_dump` of both databases before every update.
+the alpha. Without the operator, one plain PostgreSQL 18 StatefulSet with two databases also works;
+the official `postgres:18` image needs its volume at `/var/lib/postgresql`, not at `…/data`.
+
+Protect the data: annotate the database objects and the namespace with
+`kustomize.toolkit.fluxcd.io/prune: disabled`, and use a volume with reclaim policy `Retain`.
+Back up both databases to S3-compatible storage on hardware outside the cluster (CloudNativePG: Barman
+Cloud plugin plus `ScheduledBackup`) and try one restore. If that is not ready in time, take a
+`pg_dump` of both databases before every update and keep it off the cluster.
 
 One replica of everything is enough. Keycloak used about 0.8 GiB of memory in the local test, so
 give it a limit of at least 1.25 GiB.
@@ -72,14 +88,19 @@ repository.
 | `PORT` | `8080` |
 | `LOG_LEVEL` | `INFO` |
 
-The server migrates its database at startup. The OpenTelemetry variables from the plan are not
-needed for the alpha.
+The server migrates its database at startup. The alpha image contains no OpenTelemetry agent, so the
+`OTEL_*` variables from the plan are not needed.
 
 ### Keycloak **[tested]**
 
 Arguments: `start --import-realm`. Mount `deploy/keycloak/realm-export.json` from this repository as
-`/opt/keycloak/data/import/gear-realm.json`, for example from a ConfigMap. It contains no secrets,
-Keycloak fills the `${…}` placeholders from these variables:
+`/opt/keycloak/data/import/gear-realm.json` from a ConfigMap. Copy the file into the GitOps repository;
+it is only read once, so the copy cannot go stale. It contains no secrets, Keycloak fills the `${…}`
+placeholders from the variables below.
+
+**Flux must not touch these placeholders.** If the Flux `Kustomization` uses `postBuild` substitution,
+it fails on this file or replaces the placeholders itself. Annotate the ConfigMap with
+`kustomize.toolkit.fluxcd.io/substitute: disabled`.
 
 | Variable | Value |
 |---|---|
@@ -98,8 +119,16 @@ Keycloak fills the `${…}` placeholders from these variables:
 The import runs only while the realm `gear` does not exist. Later changes to the file or to the
 `GEAR_*` variables, including a new client secret or mail settings, have **no effect** on an existing
 realm and must be made with `kcadm.sh` (§6). Set `GEAR_WEB_CLIENT_SECRET` and `GEAR_APP_URL` before
-the first start: Keycloak does not start without the URL, and
-without the secret it silently uses the placeholder text itself as the secret, which is public.
+the first start: Keycloak does not start without the URL, and without the secret it silently uses the
+placeholder text itself as the secret, which is public.
+
+To change the client secret later, log in as in §6, run the commands below, update both Secrets and
+restart oauth2-proxy.
+
+```bash
+ID=$($K get clients $C -r gear -q clientId=gear-web --fields id --format csv --noquotes)
+$K update clients/$ID $C -r gear -s secret=NEW
+```
 
 ### oauth2-proxy **[tested]**
 
@@ -145,6 +174,8 @@ Arguments:
 ```
 --alpha-config=/config/oauth2-proxy.yaml
 --reverse-proxy=true
+--trusted-proxy-ip=TRAEFIK_POD_CIDR
+--request-logging=false
 --redirect-url=https://APP_HOST/oauth2/callback
 --email-domain=*
 --api-route=^/api/
@@ -162,7 +193,9 @@ Arguments:
 ```
 
 `OAUTH2_PROXY_COOKIE_SECRET` **S**: 32 random characters (`openssl rand -hex 16`).
-`--email-domain=*` is safe here because only accounts created by the admin exist.
+`--request-logging=false` keeps mail addresses out of the logs. `--email-domain=*` is safe here because
+only accounts created by the admin exist. A NetworkPolicy that lets only oauth2-proxy reach Valkey is
+worthwhile, because Valkey has no password and holds the sessions.
 
 ### Traefik **[tested]**
 
@@ -173,16 +206,18 @@ Arguments:
   drops this header from senders it doesn't trust. Either add the cloudflared pod network to
   `forwardedHeaders.trustedIPs` of the entrypoint, or put a `headers` middleware with
   `customRequestHeaders: {X-Forwarded-Proto: https}` **first** on all three routes. The second way
-  leaves the shared Traefik configuration alone.
+  leaves the shared Traefik configuration alone, but logs show the tunnel's address instead of the
+  visitor's.
 - The entrypoint that the tunnel uses must not redirect to HTTPS, that would loop.
 
 ### Cloudflare
 
 - Two public hostnames on the existing tunnel, `APP_HOST` and `AUTH_HOST`, both to Traefik's
   in-cluster Service over HTTP.
-- No challenge for `/api/*` on `APP_HOST` and for `/realms/gear/.well-known/*` and
-  `/realms/gear/protocol/openid-connect/*` on `AUTH_HOST`: Android, oauth2-proxy and the server call
-  them without a browser. Bot Fight Mode on the free plan has no exceptions, so turn it off.
+- Turn on "Always Use HTTPS" for both hosts. Nothing behind Cloudflare can notice a plain-HTTP visitor.
+- No challenge for `/api/*` on `APP_HOST`, and on `AUTH_HOST` none for `/realms/gear/.well-known/*` and
+  `/realms/gear/protocol/openid-connect/{token,certs,userinfo,logout}`: Android, oauth2-proxy and the
+  server call them without a browser. Bot Fight Mode on the free plan has no exceptions, so turn it off.
 - No caching for `/api/*` and `/oauth2/*`.
 
 oauth2-proxy and the server fetch `ISSUER/.well-known/openid-configuration` and the signing keys
@@ -219,7 +254,8 @@ rm /tmp/kcadm
 ```
 
 `emailVerified=true` is required: without it Keycloak wants to send a verification mail at the login,
-which fails with an error page while there is no mail server. The user picks an own password at the first login.
+which fails with an error page while there is no mail server. The user picks an own password at the first
+login, with at least 12 characters. The temporary one must follow the same rule.
 
 ## 7. Check that it works
 
@@ -229,7 +265,11 @@ curl -so /dev/null -w '%{http_code}\n' https://APP_HOST/api/v1/me       # 401
 curl -s https://AUTH_HOST/realms/gear/.well-known/openid-configuration | grep -o '"issuer":"[^"]*"'   # ISSUER
 curl -so /dev/null -w '%{http_code}\n' https://AUTH_HOST/admin/         # 404
 curl -so /dev/null -w '%{http_code}\n' https://AUTH_HOST/realms/master/ # 404
+curl -so /dev/null -w '%{http_code}\n' https://AUTH_HOST/realms/gear/account/ # 404
 ```
+
+From outside the network, also scan the internet connection of the hosts (IPv4 and IPv6): no open
+port may lead to the cluster.
 
 Then in a browser: log in, open `https://APP_HOST/api/v1/me` (shows the user), add an item, mark it
 as checked. Wait six minutes and reload, which proves the token refresh. Log in on Android with the
@@ -238,6 +278,7 @@ they are back, and check that the item and the login still work.
 
 | Symptom | Likely cause |
 |---|---|
+| Flux reports a substitution error | the realm ConfigMap lacks the `substitute: disabled` annotation (§4) |
 | Endless redirects | HTTPS redirect on the tunnel's entrypoint, or `X-Forwarded-Proto` is `http` |
 | "Invalid parameter: redirect_uri" | `GEAR_APP_URL` was wrong at the first import |
 | Keycloak shows an error page right after the password | the user was created without `emailVerified=true` |
@@ -245,10 +286,19 @@ they are back, and check that the item and the login still work.
 | Login works, `/api/` answers 401 | the ID token is forwarded instead of the access token, or `OIDC_ISSUER` / `OIDC_AUDIENCE` differ |
 | Android gets HTML or 403 | a Cloudflare challenge |
 
-## 8. Not part of the alpha
+## 8. Differences from the plan
 
-Google login, Android App Links (`assetlinks.json`), OpenTelemetry, a staging copy and automatic
-promotion. The plan describes them; nothing above blocks adding them later.
+- **No mail server at first.** The plan wants one from the first deployment. Until then the admin vouches
+  for each address and sets passwords. Verify the addresses before Google login is switched on, because
+  linking accounts relies on them.
+- **Accounts are managed with `kcadm.sh`**, not in the admin console.
+- **`/oauth2/` is only partly public**, and the account pages are closed (§2).
+- **oauth2-proxy** also allows redirects to `AUTH_HOST`, which logging out needs, and has neither
+  `cookie_domains` (a cookie for exactly `APP_HOST` is stricter) nor a `/healthz` exception (probes
+  reach the server directly).
+- **Left out:** Google login, Android App Links (`assetlinks.json`), OpenTelemetry, Play Store setup, a
+  staging copy, and automatic promotion. Google login must later be added to the running realm with
+  `kcadm.sh`, because the import runs only once.
 
 ## 9. Server image **[may change]**
 

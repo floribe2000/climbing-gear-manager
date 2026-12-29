@@ -9,7 +9,9 @@
   "duplicateEmailsAllowed": false,
   "resetPasswordAllowed": "${GEAR_SMTP_ENABLED:false}",
   "rememberMe": false,
+  "passwordPolicy": "length(12) and notUsername and notEmail",
   "bruteForceProtected": true,
+  "failureFactor": 10,
   "accessTokenLifespan": 300,
   "ssoSessionIdleTimeout": 2592000,
   "ssoSessionMaxLifespan": 2592000,
@@ -32,6 +34,10 @@
       }
     ]
   },
+  "scopeMappings": [
+    { "client": "gear-app", "roles": ["gear-admin"] },
+    { "client": "gear-web", "roles": ["gear-admin"] }
+  ],
   "clients": [
     {
       "clientId": "gear-app",
@@ -43,6 +49,7 @@
       "implicitFlowEnabled": false,
       "directAccessGrantsEnabled": false,
       "serviceAccountsEnabled": false,
+      "fullScopeAllowed": false,
       "redirectUris": ["climbinggear://auth"],
       "webOrigins": [],
       "attributes": {
@@ -73,6 +80,7 @@
       "implicitFlowEnabled": false,
       "directAccessGrantsEnabled": false,
       "serviceAccountsEnabled": false,
+      "fullScopeAllowed": false,
       "redirectUris": ["${GEAR_APP_URL}/oauth2/callback"],
       "webOrigins": [],
       "attributes": {
