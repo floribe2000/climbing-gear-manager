@@ -1,7 +1,8 @@
-// ktlint and detekt for every module. Both run as part of `check`.
+// ktlint and detekt for every module, as part of `check`, and test coverage.
 plugins {
     id("org.jlleitschuh.gradle.ktlint")
     id("dev.detekt")
+    id("org.jetbrains.kotlinx.kover")
 }
 
 ktlint {

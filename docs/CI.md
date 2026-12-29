@@ -20,16 +20,20 @@ Principles:
   `release.yml` and `nightly.yml` only decide *which* jobs run and what happens afterwards.
 - Least-privilege `permissions:` per job; `GITHUB_TOKEN` only, except the Android signing
   keystore and a bot token for opening the prod promotion PR.
-- Third-party actions are pinned to a commit SHA (Renovate updates the pins); the snippets below
+- The repository only allows actions from GitHub and `gradle/actions/*`. A workflow that uses any
+  other action does not start at all (`startup_failure`), so test reports, the emulator and the
+  check for Android changes are scripts in `scripts/ci/`. The `image`, `play-internal` and release
+  jobs below need the actions of Docker, Google and others: allow them in the repository settings
+  when those jobs are added, or replace them with scripts.
+- Actions are pinned to a commit SHA (Renovate updates the pins); the snippets below
   show version tags for readability. Write permissions go to the single job that needs them, not
   to the whole reusable workflow.
 - `concurrency: { group: ci-${{ github.ref }}, cancel-in-progress: true }` for branches and
   PRs; never cancel on `main` or tags.
 - Every job has `timeout-minutes`; Gradle uses `gradle/actions/setup-gradle` with the
   read-only cache on PRs and write on `main`; Docker builds use `cache-from/to: type=gha`.
-- Tests publish JUnit XML (Kotest writes it through the JUnit Platform reporter on JVM; the
-  Kotest engine writes its own XML on wasmJs/Android) and are annotated on the PR with
-  `mikepenz/action-junit-report`. Kover coverage XML is uploaded as an artifact and summarised
+- Tests publish JUnit XML; `scripts/ci/report-tests.py` turns failures into annotations on the PR
+  and a job summary. Kover coverage XML is uploaded as an artifact and summarised
   in the job summary; no external coverage service.
 
 ## 2. Jobs in `_build.yml`
@@ -47,11 +51,12 @@ Inputs: `profile: quick | full`, `publish_image: boolean`, `image_tags: string`.
 | `build-server` | ubuntu | – | ✓ | `./gradlew :server:installDist` (depends on `build-web`, copies the web distribution into the server's static resources); uploads the distribution |
 | `image` | ubuntu | – | ✓ | `docker/build-push-action`: multi-stage `server/Dockerfile` copying the `installDist` output and the pinned OTel agent jar; `linux/amd64` on PRs, `linux/amd64,linux/arm64` on `main` and tags; pushes only when `publish_image` (PRs load the image locally for the next job) |
 | `integration-compose` | ubuntu | – | ✓ | Starts `deploy/compose` with profile `ci` (Traefik, Keycloak with realm import, oauth2-proxy, Valkey, Postgres, otel-lgtm, and the just-built server image), adds `gear.localhost`/`auth.localhost` to `/etc/hosts`, waits for `/healthz`, then runs `./gradlew :server:test -PincludeTags=integration`: registers a user through Keycloak's admin API, asserts that a page request without a session is redirected to the Keycloak login (302, not 401), walks the browser login (HTTP client with cookie jar), asserts that `/api/v1/me` with the session cookie returns the user's roles (proves that the access token and not the ID token reaches the server), asserts 401 on `/api/v1/me` without session, 200 with an Android-style bearer token, does one `/sync/push` + `/sync/pull`, checks that the Keycloak login page offers Google and that the button redirects to `accounts.google.com` with the right redirect URI (dummy credentials, `GOOGLE_IDP_ENABLED=true` in profile `ci`; the redirect is not followed), then queries Tempo and Loki inside otel-lgtm for the trace and a log line with the same `trace_id`. Uploads compose logs on failure |
-| `test-android-instrumented` | ubuntu (KVM) | – | PR: only when `app/android/**` or `client/src/androidMain/**` changed (`dorny/paths-filter`); main: always | `reactivecircus/android-emulator-runner` (API 34, x86_64) running `connectedDebugAndroidTest`: launch smoke test, scanner pipeline test with the synthetic bitmap |
+| `test-android-instrumented` | ubuntu (KVM) | – | PR: only when `app/android/**` or `client/src/androidMain/**` changed (`scripts/ci/android-changed.sh`); main: always | `scripts/ci/emulator-tests.sh` (API 34, x86_64) running `connectedDebugAndroidTest`: launch smoke test, scanner pipeline test with the synthetic bitmap |
 
 Required status checks for the `main` branch protection rule: `lint`, `test-jvm`,
 `test-wasm`, `test-android-unit`, `build-android`, `build-web`, `image`,
-`integration-compose`. `test-android-instrumented` is required only when it ran (GitHub
+`integration-compose`. GitHub shows them with the name of the calling job in front, so the names to
+enter are `build / lint`, `build / test-jvm` and so on. `test-android-instrumented` is required only when it ran (GitHub
 treats a skipped job as passing when the check is listed by name and the job used `if:`).
 
 Jobs are added with the code they test: `lint` and the test jobs in M0, the `build-*` jobs once

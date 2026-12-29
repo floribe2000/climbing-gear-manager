@@ -16,6 +16,7 @@ complexity:
 
 style:
   MagicNumber:
+    excludes: ['**/test/**', '**/*Test/**', '**/*.gradle.kts']
     ignoreAnnotated: ['Composable']
   ReturnCount:
     excludeGuardClauses: true
