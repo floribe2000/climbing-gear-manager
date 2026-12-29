@@ -19,7 +19,7 @@ const val USER_ID_FIELD = "userId"
 private val validCallId = Regex("[A-Za-z0-9-]{1,64}")
 private val probes = setOf(LIVENESS_PATH, READINESS_PATH)
 
-/** One line per request. Everything logged while it is handled carries the same `callId`, which the client also gets. */
+/** Prints one line per request. All messages of a request have the same `callId`, which the client gets as well. */
 fun Application.installRequestLogging() {
     install(CallId) {
         retrieve { call -> call.request.header(HttpHeaders.XRequestId)?.takeIf(validCallId::matches) }

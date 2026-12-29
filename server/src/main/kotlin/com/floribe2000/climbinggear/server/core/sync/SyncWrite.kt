@@ -17,7 +17,10 @@ class SyncWrite internal constructor(
     private val transaction: JdbcTransaction,
     clock: () -> Instant,
 ) {
-    /** The same for all changes of this push. Milliseconds, because clients may not store more. */
+    /**
+     * The same for all changes of this push, and later than in every push before, even if the clock was set back.
+     * Milliseconds, because clients may not store more.
+     */
     internal val now: Instant
 
     /** When the records changed by this push were last changed by somebody else; null if never. */
@@ -26,7 +29,8 @@ class SyncWrite internal constructor(
 
     init {
         transaction.exec("SELECT pg_advisory_xact_lock($WRITE_LOCK)")
-        now = Instant.fromEpochMilliseconds(clock().toEpochMilliseconds())
+        val time = Instant.fromEpochMilliseconds(clock().toEpochMilliseconds())
+        now = maxOf(time, MutationsTable.lastPush()?.plus(1.milliseconds) ?: time)
     }
 
     /**
@@ -40,9 +44,7 @@ class SyncWrite internal constructor(
         previousUpdatedAt: Instant?,
     ): Stamp {
         lastForeignChange(entity, recordId, previousUpdatedAt)
-        // Goes up even if the clock was set back, or a conflict would stay unnoticed.
-        val updatedAt = maxOf(now, previousUpdatedAt?.plus(1.milliseconds) ?: now)
-        return Stamp(updatedAt, nextServerSeq())
+        return Stamp(now, nextServerSeq())
     }
 
     /** Several edits made offline to the same record must not count as conflicts with each other. */

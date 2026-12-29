@@ -2,6 +2,7 @@ package com.floribe2000.climbinggear.server.core.logging
 
 import co.touchlab.kermit.LogWriter
 import co.touchlab.kermit.Logger
+import co.touchlab.kermit.LoggerConfig
 import co.touchlab.kermit.Severity
 import org.slf4j.LoggerFactory
 import org.slf4j.event.Level
@@ -36,12 +37,20 @@ class Slf4jLogWriter : LogWriter() {
         }
 }
 
-fun installLogging() {
-    Logger.setLogWriters(Slf4jLogWriter())
-    Logger.setMinSeverity(Severity.Verbose)
-}
-
-/** @param name the class that logs, so that Logback can set levels per package */
-fun logger(name: String): Logger = Logger.withTag(name)
+/**
+ * Asks Logback for the level of every message, so that a message that is switched off is not even built.
+ *
+ * @param name the class that logs, so that Logback can set levels per package
+ */
+fun logger(name: String): Logger = Logger(Slf4jLoggerConfig(name), name)
 
 inline fun <reified T : Any> logger(): Logger = logger(T::class.java.name)
+
+private class Slf4jLoggerConfig(
+    private val name: String,
+) : LoggerConfig {
+    override val logWriterList: List<LogWriter> = listOf(Slf4jLogWriter())
+
+    override val minSeverity: Severity
+        get() = Severity.entries.firstOrNull { logWriterList.single().isLoggable(name, it) } ?: Severity.Assert
+}

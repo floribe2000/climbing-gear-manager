@@ -8,3 +8,6 @@ CREATE TABLE sync_mutations (
     applied_at  TIMESTAMPTZ NOT NULL,
     PRIMARY KEY (user_id, mutation_id)
 );
+
+-- Finds the time of the last push.
+CREATE INDEX sync_mutations_applied_at ON sync_mutations (applied_at);

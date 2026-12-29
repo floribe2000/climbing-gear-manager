@@ -4,6 +4,7 @@ import com.floribe2000.climbinggear.server.core.database.instant
 import org.jetbrains.exposed.v1.core.Table
 import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.core.max
 import org.jetbrains.exposed.v1.jdbc.insert
 import org.jetbrains.exposed.v1.jdbc.select
 import kotlin.time.Instant
@@ -25,6 +26,11 @@ internal object MutationsTable : Table("sync_mutations") {
             .where { (userId eq Uuid.parse(user)) and (mutationId eq Uuid.parse(mutation)) }
             .singleOrNull()
             ?.get(appliedAt)
+
+    fun lastPush(): Instant? {
+        val latest = appliedAt.max()
+        return select(latest).single()[latest]
+    }
 
     fun add(
         user: String,

@@ -10,7 +10,6 @@ import com.floribe2000.climbinggear.server.core.auth.signedIn
 import com.floribe2000.climbinggear.server.core.database.GearDatabase
 import com.floribe2000.climbinggear.server.core.healthRoutes
 import com.floribe2000.climbinggear.server.core.installErrorResponses
-import com.floribe2000.climbinggear.server.core.logging.installLogging
 import com.floribe2000.climbinggear.server.core.logging.installRequestLogging
 import com.floribe2000.climbinggear.server.core.sync.SyncService
 import com.floribe2000.climbinggear.server.core.sync.syncRoutes
@@ -32,7 +31,6 @@ import io.ktor.server.routing.routing
 private const val MAX_BODY_BYTES = 32L * 1024 * 1024
 
 fun main() {
-    installLogging()
     val config = ServerConfig.fromEnvironment(System.getenv())
     GearDatabase.open(config.databaseUrl).use { database ->
         embeddedServer(Netty, port = config.port) { gearServer(config, database) }.start(wait = true)
