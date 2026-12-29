@@ -6,7 +6,7 @@ realm file. The background is in `docs/PLAN.md` §8. §8 of this guide lists whe
 
 Markers: **[tested]** ran locally on 2026-12-29 with the versions below, with Traefik's file
 provider instead of Kubernetes objects and a stand-in for the server and for Cloudflare.
-**[may change]** depends on server code that is not finished.
+**[agreed]** is settled with the server work, but that code is not finished. If something changes, it changes here first.
 
 The alpha must do three things: log in on the web and on Android, add gear, mark it as checked.
 The data must survive restarts and updates. It is meant to be kept, so treat it as real data.
@@ -53,7 +53,7 @@ Host(`AUTH_HOST`) && (PathPrefix(`/realms/gear/`) || PathPrefix(`/resources/`)) 
 
 | Component | Image | Port | Storage |
 |---|---|---|---|
-| server | `ghcr.io/floribe2000/climbing-gear-manager/server`, see §9 | 8080 **[may change]** | none |
+| server | `ghcr.io/floribe2000/climbing-gear-manager/server`, see §9 | 8080 **[agreed]** | none |
 | oauth2-proxy | `quay.io/oauth2-proxy/oauth2-proxy:v7.15.6` | 4180 | none |
 | Valkey | `ghcr.io/valkey-io/valkey:9.2.2` | 6379 | none; a restart signs web users out |
 | Keycloak | `quay.io/keycloak/keycloak:26.8.4` | 8080, health on 9000 | its database |
@@ -78,7 +78,7 @@ give it a limit of at least 1.25 GiB.
 **S** marks secrets. Create them in the cluster with the tooling it already uses, never in a public
 repository.
 
-### server **[may change]**
+### server **[agreed]**
 
 | Variable | Value |
 |---|---|
@@ -88,7 +88,9 @@ repository.
 | `PORT` | `8080` |
 | `LOG_LEVEL` | `INFO` |
 
-The server migrates its database at startup. The alpha image contains no OpenTelemetry agent, so the
+The server migrates its database at startup, and exits if it cannot reach the database, so that Kubernetes
+restarts it. It runs as user 10001 and works with a read-only root file system plus an `emptyDir` at
+`/tmp`. The alpha image contains no OpenTelemetry agent, so the
 `OTEL_*` variables from the plan are not needed.
 
 ### Keycloak **[tested]**
@@ -227,7 +229,7 @@ through the public address, so their pods need DNS and outbound HTTPS to it.
 
 | Component | Readiness | Liveness |
 |---|---|---|
-| server **[may change]** | `GET /readyz` on 8080 | `GET /healthz` on 8080 |
+| server **[agreed]** | `GET /readyz` on 8080 (checks the database) | `GET /healthz` on 8080 |
 | oauth2-proxy | `GET /ready` on 4180 | `GET /ping` on 4180 |
 | Keycloak | `GET /health/ready` on 9000 | `GET /health/live` on 9000; allow several minutes with a startup probe |
 | Valkey | TCP 6379 | TCP 6379 |
@@ -300,12 +302,18 @@ they are back, and check that the item and the login still work.
   staging copy, and automatic promotion. Google login must later be added to the running realm with
   `kcadm.sh`, because the import runs only once.
 
-## 9. Server image **[may change]**
+## 9. Server image
 
-GitHub Actions will publish the image for amd64 and arm64 on every push to `main`, tagged
-`main-<commit sha>` and `edge`. Deploy the `main-<commit sha>` tag, so that Flux sees each update and
-a rollback is a one-line change. **The image does not exist yet.** Everything else can be set up and
-checked before it does; use any small HTTP server in its place. After the first publish, make the
-package public in its GitHub settings, or give the cluster a pull secret.
+`ghcr.io/floribe2000/climbing-gear-manager/server`, for amd64 and arm64. GitHub Actions publishes it after
+every push to `main` whose checks are green, tagged `main-<commit sha>` and `edge`. Pushes that only change
+documentation publish nothing.
 
-The image will contain the web app, served under `/app/`, with `/` redirecting there.
+Deploy the `main-<commit sha>` tag, so that Flux sees each update and a rollback is a one-line change.
+The sha says nothing about the order of builds, so Flux image automation cannot sort these tags. Update the
+tag by hand for the alpha.
+
+**No image is published yet.** Everything else can be set up and checked before; use any small HTTP
+server in its place. After the first publish, check in the GitHub settings of the package that it is
+public, or give the cluster a pull secret.
+
+The image contains the web app, served under `/app/`, with `/` redirecting there.
