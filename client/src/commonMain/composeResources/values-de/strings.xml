@@ -108,6 +108,7 @@
     <string name="inventory_next_check">Nächste Prüfung</string>
     <string name="inventory_next_check_row">Nächste Prüfung: %1$s</string>
     <string name="inventory_no_match">Nichts gefunden.</string>
+    <string name="inventory_not_checked">Noch nicht geprüft</string>
     <string name="inventory_not_found">Diesen Gegenstand gibt es nicht mehr.</string>
     <string name="inventory_notes">Notizen</string>
     <string name="inventory_purchase_date">Gekauft am</string>

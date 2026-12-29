@@ -43,6 +43,7 @@ import com.floribe2000.climbinggear.client.resources.inventory_empty
 import com.floribe2000.climbinggear.client.resources.inventory_loading
 import com.floribe2000.climbinggear.client.resources.inventory_next_check_row
 import com.floribe2000.climbinggear.client.resources.inventory_no_match
+import com.floribe2000.climbinggear.client.resources.inventory_not_checked
 import com.floribe2000.climbinggear.client.resources.inventory_search
 import com.floribe2000.climbinggear.contract.inventory.DerivedStatus
 import org.jetbrains.compose.resources.painterResource
@@ -152,10 +153,10 @@ private fun ItemRow(
         supportingContent = {
             val nextCheck = row.nextCheck
             Text(
-                if (nextCheck != null) {
-                    stringResource(Res.string.inventory_next_check_row, formatDate(nextCheck))
-                } else {
-                    categoryLabel(row.item.category)
+                when {
+                    nextCheck != null -> stringResource(Res.string.inventory_next_check_row, formatDate(nextCheck))
+                    row.item.lastInspectionDate == null -> stringResource(Res.string.inventory_not_checked)
+                    else -> categoryLabel(row.item.category)
                 },
             )
         },
