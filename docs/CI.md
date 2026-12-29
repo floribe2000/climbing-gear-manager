@@ -332,8 +332,9 @@ Rules that keep it free:
   limited per IP and hosted runners share IPs. Mitigations, both free: (1) pull from
   registries without such limits where the image exists there — Keycloak and oauth2-proxy
   from `quay.io`, Valkey from `ghcr.io/valkey-io/valkey`, Traefik and Postgres via
-  `public.ecr.aws/docker/library/…` (Docker's official images mirrored by AWS, no login,
-  no limit); (2) for anything only on Docker Hub (`grafana/otel-lgtm`), log in with a free
+  `public.ecr.aws/docker/library/…` (Docker's official images mirrored by AWS, no login). Amazon also
+  limits anonymous downloads per address, which failed a build on `main` on 2026-12-29. The image scripts
+  therefore try Amazon, Google's mirror and Docker Hub in turn (`scripts/ci/registries.sh`); (2) for anything only on Docker Hub (`grafana/otel-lgtm`), log in with a free
   Docker Hub account through `docker/login-action` using `DOCKERHUB_USERNAME`/`DOCKERHUB_TOKEN`
   secrets, which lifts the limit to the authenticated free tier. Testcontainers reads the
   same login from `~/.docker/config.json`. Exception: `docker buildx create` pulls BuildKit
