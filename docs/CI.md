@@ -105,7 +105,7 @@ jobs:
       image_tags: |
         ghcr.io/${{ github.repository }}/server:edge
         ghcr.io/${{ github.repository }}/server:main-${{ github.sha }}
-    permissions: { contents: read, packages: write, checks: write, pull-requests: write }
+    permissions: { contents: read, packages: write }
 
   roll-staging:
     needs: build
@@ -254,7 +254,7 @@ changes).
 
 Versioning: the Android `versionCode`/`versionName` derivation and the Gradle `-Pversion`
 flow live in the convention plugin `versioning.gradle.kts`, with a unit test covering: the
-code of a tag build is exactly one higher than the code of the `main` build of the same commit, `git describe` on a tag yields the bare version, on a
+code of a tag build (the tag name comes from `GITHUB_REF_NAME`) is exactly one higher than the code of the `main` build of the same commit, `git describe` on a tag yields the bare version, on a
 non-tagged commit yields `<tag>-<n>-g<sha>`, and a shallow checkout fails fast with a clear
 message (CI uses `fetch-depth: 0`).
 
