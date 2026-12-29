@@ -53,7 +53,8 @@ sealed interface AttributeType {
 
         private companion object {
             // Stricter than toDouble(), which also takes "1e3", "NaN" and surrounding blanks, differently per platform.
-            val decimalFormat = Regex("""\d{1,9}(\.\d{1,9})?""")
+            // Not \d, because on Android that includes the digits of all scripts.
+            val decimalFormat = Regex("""[0-9]{1,9}(\.[0-9]{1,9})?""")
         }
     }
 

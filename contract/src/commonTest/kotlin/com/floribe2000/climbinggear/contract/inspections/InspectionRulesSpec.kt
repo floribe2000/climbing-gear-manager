@@ -10,11 +10,14 @@ import com.floribe2000.climbinggear.contract.gearconfig.QuestionType
 import com.floribe2000.climbinggear.contract.inventory.Category
 import com.floribe2000.climbinggear.contract.inventory.Condition
 import com.floribe2000.climbinggear.contract.timestamp
+import com.floribe2000.climbinggear.core.Ids
 import com.floribe2000.climbinggear.core.ownership.OwnerRef
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.datatest.withData
 import io.kotest.matchers.shouldBe
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.hours
 
 private data class YesNoCase(
     val failAnswer: Boolean?,
@@ -25,7 +28,7 @@ private data class YesNoCase(
 private data class ConditionCase(
     val outcome: InspectionOutcome,
     val previous: Condition,
-    val expected: Condition,
+    val expected: Condition?,
     val used: Boolean = true,
 )
 
@@ -111,7 +114,10 @@ class InspectionRulesSpec :
                 ConditionCase(InspectionOutcome.PASS, Condition.WORN, Condition.WORN),
                 ConditionCase(InspectionOutcome.PASS, Condition.DAMAGED, Condition.GOOD),
                 ConditionCase(InspectionOutcome.PASS, Condition.RETIRED, Condition.RETIRED),
+                ConditionCase(InspectionOutcome.PASS, Condition.UNKNOWN, null),
                 ConditionCase(InspectionOutcome.PASS_WITH_WEAR, Condition.GOOD, Condition.WORN),
+                ConditionCase(InspectionOutcome.PASS_WITH_WEAR, Condition.RETIRED, Condition.RETIRED),
+                ConditionCase(InspectionOutcome.FAIL, Condition.RETIRED, Condition.RETIRED),
                 ConditionCase(InspectionOutcome.FAIL, Condition.GOOD, Condition.DAMAGED),
                 ConditionCase(InspectionOutcome.RETIRE, Condition.GOOD, Condition.RETIRED),
             ) { (outcome, previous, expected, used) ->
@@ -120,21 +126,34 @@ class InspectionRulesSpec :
         }
 
         context("applying an inspection") {
-            test("sets the condition") {
+            val checked = carabiner.copy(lastInspectionDate = date("2026-06-01"))
+
+            fun later(
+                condition: Condition,
+                day: String,
+                recordedAfter: Duration = 1.hours,
+            ) = inspection.copy(
+                id = Ids.new(),
+                resultingCondition = condition,
+                inspectedAt = date(day),
+                createdAt = timestamp + recordedAfter,
+            )
+
+            test("sets the condition and the date") {
                 val worn = inspection.copy(resultingCondition = Condition.WORN)
 
-                InspectionRules.apply(carabiner, worn) shouldBe carabiner.copy(condition = Condition.WORN)
+                InspectionRules.apply(carabiner, worn, emptyList()) shouldBe checked.copy(condition = Condition.WORN)
             }
 
             test("records when an item was retired, but only once") {
                 val first = inspection.copy(resultingCondition = Condition.RETIRED)
-                val second = first.copy(inspectedAt = date("2026-07-01"))
+                val second = later(Condition.RETIRED, "2026-07-01")
 
-                val retired = InspectionRules.apply(carabiner, first)
+                val retired = InspectionRules.apply(carabiner, first, emptyList())
 
                 retired.condition shouldBe Condition.RETIRED
                 retired.retiredAt shouldBe date("2026-06-01")
-                InspectionRules.apply(retired, second).retiredAt shouldBe date("2026-06-01")
+                InspectionRules.apply(retired, second, listOf(first)).retiredAt shouldBe date("2026-06-01")
             }
 
             test("can bring a retired item back") {
@@ -145,28 +164,57 @@ class InspectionRulesSpec :
                         retiredReason = "Lost",
                     )
 
-                InspectionRules.apply(retired, inspection) shouldBe carabiner
+                InspectionRules.apply(retired, inspection, emptyList()) shouldBe checked
             }
 
-            test("does nothing if a newer inspection exists") {
-                val item = carabiner.copy(lastInspectionDate = date("2026-06-02"))
+            test("a check that arrives late does not replace a newer result") {
+                val damaged = later(Condition.DAMAGED, "2026-06-02")
+                val item = InspectionRules.apply(carabiner, damaged, emptyList())
 
-                InspectionRules.apply(item, inspection.copy(resultingCondition = Condition.DAMAGED)) shouldBe item
+                InspectionRules.apply(item, inspection, listOf(damaged)) shouldBe item
             }
 
-            test("replaces an inspection of the same day") {
-                val item = carabiner.copy(lastInspectionDate = date("2026-06-01"))
+            test("on the same day the one recorded last decides, whatever arrives first") {
+                val evening = later(Condition.DAMAGED, "2026-06-01", recordedAfter = 8.hours)
+                val expected = checked.copy(condition = Condition.DAMAGED)
 
-                InspectionRules
-                    .apply(item, inspection.copy(resultingCondition = Condition.DAMAGED))
-                    .condition shouldBe Condition.DAMAGED
+                val morningFirst = InspectionRules.apply(carabiner, inspection, emptyList())
+                InspectionRules.apply(morningFirst, evening, listOf(inspection)) shouldBe expected
+
+                val eveningFirst = InspectionRules.apply(carabiner, evening, emptyList())
+                InspectionRules.apply(eveningFirst, inspection, listOf(evening)) shouldBe expected
+            }
+
+            test("a condition from a newer version is not written to the item") {
+                val unknown = inspection.copy(resultingCondition = Condition.UNKNOWN)
+
+                InspectionRules.apply(carabiner, unknown, emptyList()) shouldBe checked
             }
 
             test("is refused for another item") {
                 shouldThrow<IllegalArgumentException> {
-                    InspectionRules.apply(carabiner, inspection.copy(itemId = MATERIAL_ID))
+                    InspectionRules.apply(carabiner, inspection.copy(itemId = MATERIAL_ID), emptyList())
                 }
             }
+        }
+
+        context("problems") {
+            val today = date("2026-06-01")
+
+            test("a normal inspection has none") {
+                InspectionRules.problems(inspection, today) shouldBe emptySet()
+            }
+
+            withData(
+                nameFn = { (problem, _) -> problem.name },
+                InspectionProblem.INVALID_ID to inspection.copy(itemId = "A12"),
+                InspectionProblem.DATE_IN_FUTURE to inspection.copy(inspectedAt = date("2062-06-01")),
+                InspectionProblem.UNKNOWN_OUTCOME to inspection.copy(outcome = InspectionOutcome.UNKNOWN),
+                InspectionProblem.UNKNOWN_CONDITION to inspection.copy(resultingCondition = Condition.UNKNOWN),
+                InspectionProblem.TEXT_TOO_LONG to inspection.copy(notes = "x".repeat(10_001)),
+                InspectionProblem.INVALID_ANSWER to
+                    inspection.copy(answers = listOf(InspectionAnswer("q1", "…", valueNumber = Double.NaN))),
+            ) { (problem, invalid) -> InspectionRules.problems(invalid, today) shouldBe setOf(problem) }
         }
 
         test("the last inspection date ignores deleted inspections") {

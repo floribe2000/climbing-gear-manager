@@ -86,6 +86,7 @@ class RecordFormatSpec :
             roundTrip(InspectionSession.serializer(), session) shouldBe session
             roundTrip(Inspection.serializer(), inspection) shouldBe inspection
             roundTrip(ChecklistQuestion.serializer(), question) shouldBe question
+            roundTrip(Material.serializer(), metal) shouldBe metal
             roundTrip(UserSettings.serializer(), settings) shouldBe settings
             roundTrip(MeResponse.serializer(), me) shouldBe me
         }
@@ -150,6 +151,15 @@ class RecordFormatSpec :
 
             RecordPatch.changedFields(GearItem.ENTITY, GearItem.serializer(), carabiner, edited) shouldBe
                 JsonObject(emptyMap())
+        }
+
+        test("an update cannot move an inspection to another owner, item or inspector") {
+            val stored = GearJson.encodeToJsonElement(Inspection.serializer(), inspection).jsonObject
+            val forged =
+                inspection.copy(owner = OwnerRef.user("victim"), itemId = MATERIAL_ID, inspectorId = "victim")
+            val changes = GearJson.encodeToJsonElement(Inspection.serializer(), forged).jsonObject
+
+            RecordPatch.apply(Inspection.ENTITY, stored, changes) shouldBe stored
         }
 
         test("entity names are unique") {

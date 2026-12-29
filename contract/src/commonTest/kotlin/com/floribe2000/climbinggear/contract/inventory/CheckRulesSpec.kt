@@ -74,7 +74,11 @@ class CheckRulesSpec :
 
             test("worn items are never checked less often than others") {
                 interval(Condition.WORN, worn = 180) shouldBe 100
+            }
+
+            test("the shorter rule counts if both the item and the material have one") {
                 interval(Condition.WORN, override = 30, worn = 80) shouldBe 15
+                interval(Condition.WORN, override = 90, worn = 30) shouldBe 30
             }
 
             test("is at least one day") {
@@ -169,6 +173,15 @@ class CheckRulesSpec :
 
                 CheckRules.status(overdue, textile, today) shouldBe DerivedStatus.CHECK_OVERDUE
                 CheckRules.missingData(overdue, textile) shouldBe true
+            }
+
+            test("includes the first use if the lifetime counts from it") {
+                val limited = metal.copy(maxLifetimeFromFirstUseDays = 100)
+                val checked = carabiner.copy(lastInspectionDate = today)
+
+                CheckRules.missingData(checked, limited) shouldBe true
+                CheckRules.missingData(checked.copy(condition = Condition.NEW), limited) shouldBe false
+                CheckRules.missingData(checked.copy(firstUseDate = today), limited) shouldBe false
             }
 
             test("does not matter for retired items") {
