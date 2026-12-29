@@ -3,8 +3,10 @@ package com.floribe2000.climbinggear.web
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.window.ComposeViewport
 import com.floribe2000.climbinggear.client.shell.App
+import com.floribe2000.climbinggear.client.shell.openDatabase
 
 @OptIn(ExperimentalComposeUiApi::class)
 fun main() {
-    ComposeViewport(viewportContainerId = "app") { App() }
+    val database = openDatabase()
+    ComposeViewport(viewportContainerId = "app") { App(database) }
 }

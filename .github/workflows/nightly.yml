@@ -19,7 +19,7 @@ jobs:
       profile: full
       force_emulator: true
     secrets: inherit
-    permissions: { contents: read, checks: write, pull-requests: read }
+    permissions: { contents: read }
 
   dependencies:
     # Feeds the dependency graph, so that Dependabot can warn about vulnerable libraries.

@@ -1,4 +1,5 @@
 # All build and test jobs. ci.yml and nightly.yml decide when they run, see docs/CI.md §2.
+# The repository only allows actions from GitHub and Gradle, so everything else is a script.
 name: Build
 
 on:
@@ -31,35 +32,36 @@ jobs:
   test-jvm:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    permissions: { contents: read, checks: write }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { fetch-depth: 0, persist-credentials: false }
       - uses: ./.github/actions/setup
         with: { cache-encryption-key: "${{ secrets.CACHE_ENCRYPTION_KEY }}" }
-      - run: ./gradlew :core:jvmTest :contract:jvmTest :client:jvmTest :server:test --continue
-      - uses: ./.github/actions/test-report
+      - run: ./gradlew :core:jvmTest :contract:jvmTest :client:jvmTest :server:test koverXmlReport koverLog --continue
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
-        with: { name: JVM tests }
+        with:
+          name: coverage
+          path: build/reports/kover/report.xml
+          retention-days: 14
+      - run: scripts/ci/report-tests.py "JVM tests"
+        if: ${{ !cancelled() }}
 
   test-wasm:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    permissions: { contents: read, checks: write }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { fetch-depth: 0, persist-credentials: false }
       - uses: ./.github/actions/setup
         with: { cache-encryption-key: "${{ secrets.CACHE_ENCRYPTION_KEY }}" }
       - run: ./gradlew :core:wasmJsTest :contract:wasmJsTest :client:wasmJsTest --continue
-      - uses: ./.github/actions/test-report
+      - run: scripts/ci/report-tests.py "Browser tests"
         if: ${{ !cancelled() }}
-        with: { name: Browser tests }
 
   test-android-unit:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    permissions: { contents: read, checks: write }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { fetch-depth: 0, persist-credentials: false }
@@ -68,9 +70,8 @@ jobs:
       - run: >-
           ./gradlew :core:testAndroidHostTest :contract:testAndroidHostTest :client:testAndroidHostTest
           :app:android:testDebugUnitTest --continue
-      - uses: ./.github/actions/test-report
+      - run: scripts/ci/report-tests.py "Android unit tests"
         if: ${{ !cancelled() }}
-        with: { name: Android unit tests }
 
   build-android:
     if: inputs.profile == 'full'
@@ -140,19 +141,15 @@ jobs:
     if: inputs.profile == 'full'
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    permissions: { contents: read, pull-requests: read }
     outputs:
-      android: ${{ steps.filter.outputs.android }}
+      android: ${{ steps.compare.outputs.android }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { persist-credentials: false }
-      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
-        id: filter
-        with:
-          filters: |
-            android:
-              - 'app/android/**'
-              - 'client/src/androidMain/**'
+        with: { fetch-depth: 0, persist-credentials: false }
+      - id: compare
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || 'origin/main' }}
+        run: echo "android=$(scripts/ci/android-changed.sh "$BASE")" >> "$GITHUB_OUTPUT"
 
   test-android-instrumented:
     needs: android-changes
@@ -161,7 +158,6 @@ jobs:
       (inputs.force_emulator || github.ref == 'refs/heads/main' || needs.android-changes.outputs.android == 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    permissions: { contents: read, checks: write }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { fetch-depth: 0, persist-credentials: false }
@@ -175,12 +171,6 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       # Built before the emulator starts, so that both do not compete for memory.
       - run: ./gradlew :app:android:assembleDebug :app:android:assembleDebugAndroidTest
-      - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
-        with:
-          api-level: 34
-          arch: x86_64
-          disable-animations: true
-          script: ./gradlew :app:android:connectedDebugAndroidTest
-      - uses: ./.github/actions/test-report
+      - run: scripts/ci/emulator-tests.sh
+      - run: scripts/ci/report-tests.py "Android emulator tests"
         if: ${{ !cancelled() }}
-        with: { name: Android emulator tests }

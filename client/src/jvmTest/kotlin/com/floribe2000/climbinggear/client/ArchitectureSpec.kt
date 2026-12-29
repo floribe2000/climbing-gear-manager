@@ -45,7 +45,6 @@ class ArchitectureSpec :
                 .resideInAPackage("$ROOT.core..")
                 .should()
                 .dependOnClassesThat(slice)
-                .allowEmptyShould(true) // core is still empty
                 .check(classes)
         }
 
