@@ -61,6 +61,7 @@ val onCi = providers.environmentVariable("CI")
 
 tasks.withType<Test>().configureEach {
     useJUnitPlatform()
-    // Property tests try new values on every local run, but a pull request never fails by chance.
+    // Property tests try new values on every local run, but a build in CI can be repeated.
+    // Not available in the browser.
     if (onCi.isPresent) systemProperty("kotest.proptest.default.seed", "20261229")
 }

@@ -22,12 +22,12 @@ kover {
 
 // "quick" and "full" from docs/CI.md: CI and local runs use the same definition of green.
 tasks.named("check") {
-    dependsOn(gradle.includedBuild("build-logic").task(":test"))
+    dependsOn(gradle.includedBuild("build-logic").task(":check"))
 }
 
 tasks.register("fullCheck") {
     group = "verification"
-    description = "Everything CI checks before a merge, except the Docker jobs."
+    description = "Everything CI builds and tests before a merge, except the emulator tests."
     dependsOn(
         "check",
         subprojects.filter { it.buildFile.exists() }.map { "${it.path}:check" },

@@ -4,16 +4,20 @@ data class AppVersion(
     val name: String,
 ) {
     companion object {
-        private val releaseTag = Regex("""v(\d+\.\d+\.\d+(-rc\.\d+)?)""")
+        private val releaseTagFormat = Regex("""v(\d+\.\d+\.\d+(-rc\.\d+)?)""")
+
+        private fun bareVersion(description: String) =
+            releaseTagFormat.matchEntire(description)?.groupValues?.get(1) ?: description
 
         /**
-         * @param describe output of `git describe --tags --always`
-         * @param tagBuild whether this build publishes a release tag. It gets the next higher code, because
-         * the `main` build of the same commit has already used its own one and Play refuses to see it twice.
+         * @param git the state of the repository; `describe` is the output of `git describe --tags --always`
+         * @param releaseTag the tag this build publishes, or null. A release gets the next higher code, because the
+         * `main` build of the same commit has already used its own one and Play refuses to see it twice. For the
+         * same reason only one release can be made from a commit, so a release candidate needs a commit of its own.
          */
         fun from(
             git: GitState,
-            tagBuild: Boolean,
+            releaseTag: String? = null,
             nameOverride: String? = null,
         ): AppVersion {
             check(!git.shallow) {
@@ -21,8 +25,8 @@ data class AppVersion(
                     "Run `git fetch --unshallow --tags`, or set `fetch-depth: 0` in GitHub Actions."
             }
             return AppVersion(
-                code = 2 * git.commitCount + if (tagBuild) 1 else 0,
-                name = nameOverride ?: releaseTag.matchEntire(git.describe)?.groupValues?.get(1) ?: git.describe,
+                code = 2 * git.commitCount + if (releaseTag != null) 1 else 0,
+                name = nameOverride ?: bareVersion(releaseTag ?: git.describe),
             )
         }
     }

@@ -10,9 +10,13 @@ internal fun Project.appVersion(): Provider<AppVersion> {
     val repository = rootProject.layout.projectDirectory
     val nameOverride = providers.gradleProperty("version")
     val refType = providers.environmentVariable("GITHUB_REF_TYPE")
+    val refName = providers.environmentVariable("GITHUB_REF_NAME")
     return providers
         .of(GitStateSource::class) { parameters.repository.set(repository) }
-        .map { git -> AppVersion.from(git, tagBuild = refType.orNull == "tag", nameOverride.orNull) }
+        .map { git ->
+            val tag = refName.orNull.takeIf { refType.orNull == "tag" }
+            AppVersion.from(git, tag, nameOverride.orNull)
+        }
 }
 
 internal fun Project.versionAndroidApp(version: Provider<AppVersion>) {
