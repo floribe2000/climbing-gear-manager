@@ -111,6 +111,10 @@ module and does not apply the separate `org.jetbrains.kotlin.android` plugin, be
 support is built into AGP 9. `renovate.json` limits AGP with `allowedVersions: "<9.5"` and
 Gradle with `"<9.9"` until IntelliJ and Kotlin support more.
 
+This set was built together in a throwaway project: debug APK, release bundle, wasm
+distribution, Kotest on JVM, Android host and wasmJs, Room, Compose UI, and the server against
+PostgreSQL 18. Not covered: device tests, real Play uploads and the deployed services.
+
 **Why Room 3 instead of SQLDelight:** Room 3.0 is stable, supports wasmJs and persists to OPFS
 out of the box. SQLDelight's web-worker driver runs on sql.js in memory and needs hand-written
 IndexedDB persistence. Room's "everything is suspend/Flow" fits the async web storage model.
@@ -741,7 +745,9 @@ Definition of done per task: code + tests + docs/ADR if a decision was made + gr
   `commonTest`: `kotest-framework-engine`, `kotest-assertions-core`, `kotest-property`,
   `kotlinx-coroutines-test`; `jvmTest`: `kotest-runner-junit5`, plus `kotest-extensions-testcontainers`
   and `kotest-extensions-koin` where used. JVM tests run through JUnit Platform
-  (`useJUnitPlatform()`), non-JVM targets through the Kotest engine (`wasmJsTest`, `androidHostTest`).
+  (`useJUnitPlatform()`), non-JVM targets through the Kotest engine (`wasmJsTest`). Android host tests are JVM tests
+  too, so `androidHostTest` also needs `kotest-runner-junit5` and `useJUnitPlatform()`. `client`
+  declares `binaries.executable()` for wasmJs, otherwise Compose refuses to run its browser tests.
 - Spec style: `FunSpec` everywhere; one spec per production class or use case, named
   `<Subject>Spec`, sentence-style test names (`test("worn items get half the interval")`).
   Tables via `withData`, property tests via `checkAll`/`forAll` with a fixed seed in CI.
@@ -768,9 +774,11 @@ Definition of done per task: code + tests + docs/ADR if a decision was made + gr
 - **Linting / formatting:** ktlint with the `ktlint_official` code style.
   - Gradle: `org.jlleitschuh.gradle.ktlint` plugin applied to every module; `ktlintCheck` is
     wired into `check` (so CI fails on violations), `ktlintFormat` for local fixes. Generated sources
-    are excluded: Kotest's KSP output for wasmJs violates the rules.
+    are excluded: Compose resource accessors and Kotest's KSP output for wasmJs violate the
+    rules.
   - Single source of truth is the root `.editorconfig` (`ktlint_code_style = ktlint_official`,
-    `max_line_length = 120`, indent 4, plus any rule toggles). ktlint reads this file and so
+    `max_line_length = 120`, indent 4,
+    `ktlint_function_naming_ignore_when_annotated_with = Composable`, plus any rule toggles). ktlint reads this file and so
     does IntelliJ, which keeps IDE formatting and linter formatting from clashing.
   - IntelliJ: install the *ktlint* plugin in "distract free" mode (format on save with
     ktlint, IDE inspections for violations); do not enable Kotlin "official style" reformat
