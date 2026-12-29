@@ -57,6 +57,10 @@ kotlin {
     }
 }
 
+val onCi = providers.environmentVariable("CI")
+
 tasks.withType<Test>().configureEach {
     useJUnitPlatform()
+    // Property tests try new values on every local run, but a pull request never fails by chance.
+    if (onCi.isPresent) systemProperty("kotest.proptest.default.seed", "20261229")
 }
