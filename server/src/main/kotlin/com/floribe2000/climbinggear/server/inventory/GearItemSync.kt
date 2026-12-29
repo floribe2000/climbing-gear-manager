@@ -9,7 +9,6 @@ import com.floribe2000.climbinggear.server.core.sync.SyncWrite
 import com.floribe2000.climbinggear.server.core.sync.isStorable
 import com.floribe2000.climbinggear.server.gearconfig.api.Materials
 import com.floribe2000.climbinggear.server.inventory.api.GearItems
-import kotlinx.datetime.LocalDate
 
 class GearItemSync(
     private val materials: Materials,
@@ -20,7 +19,7 @@ class GearItemSync(
         record: GearItem,
         previous: GearItem?,
     ): Boolean =
-        GearItemRules.problems(record).isEmpty() &&
+        GearItemRules.problems(record, write.today, previous).isEmpty() &&
             hasStorableDates(record) &&
             (record.materialId == previous?.materialId || materials.exists(record.materialId))
 
@@ -30,15 +29,15 @@ class GearItemSync(
 
     override fun ownerOf(itemId: String): OwnerRef? = table.find(itemId)?.record?.owner
 
-    override fun setLastInspectionDate(
+    override fun change(
         write: SyncWrite,
         itemId: String,
-        date: LocalDate?,
+        change: (GearItem) -> GearItem,
     ) {
-        val item = table.find(itemId)?.record ?: return
-        if (item.lastInspectionDate == date) return
+        val item = table.find(itemId)?.record?.takeIf { it.deletedAt == null } ?: return
+        val changed = change(item)
+        if (changed == item) return
         val stamp = write.stamp(entity, itemId, item.updatedAt)
-        val changed = item.copy(lastInspectionDate = date, updatedAt = stamp.updatedAt)
-        table.update(StoredRecord(changed, stamp.serverSeq))
+        table.update(StoredRecord(changed.copy(updatedAt = stamp.updatedAt), stamp.serverSeq))
     }
 }

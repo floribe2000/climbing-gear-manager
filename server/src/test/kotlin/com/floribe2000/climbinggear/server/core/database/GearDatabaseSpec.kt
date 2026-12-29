@@ -1,6 +1,9 @@
 package com.floribe2000.climbinggear.server.core.database
 
+import com.floribe2000.climbinggear.contract.account.AccountApi
+import com.floribe2000.climbinggear.core.Ids
 import com.floribe2000.climbinggear.server.TestDatabase
+import com.floribe2000.climbinggear.server.TestIssuer
 import com.floribe2000.climbinggear.server.create
 import com.floribe2000.climbinggear.server.newUser
 import com.floribe2000.climbinggear.server.withServer
@@ -9,6 +12,9 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldNotContain
+import io.ktor.client.request.bearerAuth
+import io.ktor.client.request.get
+import io.ktor.http.HttpStatusCode
 
 class GearDatabaseSpec :
     FunSpec({
@@ -42,6 +48,22 @@ class GearDatabaseSpec :
 
             error.sqlState shouldBe "23502"
             error.stackTraceToString() shouldNotContain "secret"
+        }
+
+        test("a database that is down is a temporary problem, a wrong statement is not") {
+            val database = GearDatabase.open(TestDatabase.create("closed"))
+            shouldThrow<DatabaseException> { database.read { exec("SELECT nonsense") } }.isTemporary shouldBe false
+            withServer(database = { database }) {
+                val token = TestIssuer.token(Ids.new())
+                database.close()
+                client.get(AccountApi.ME_PATH) { bearerAuth(token) }.status shouldBe HttpStatusCode.ServiceUnavailable
+            }
+        }
+
+        test("statements that hang are cancelled") {
+            TestDatabase.shared.read {
+                exec("SHOW statement_timeout") { row -> row.next().let { row.getString(1) } }
+            } shouldBe "20s"
         }
 
         test("several servers can start at the same time") {

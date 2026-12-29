@@ -27,8 +27,8 @@ import io.ktor.server.plugins.conditionalheaders.ConditionalHeaders
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.server.routing.routing
 
-/** Enough for a full push with long notes, small enough to protect the memory. */
-private const val MAX_BODY_BYTES = 32L * 1024 * 1024
+/** Enough for a full push with long notes. A larger one is refused, and the client has to split it. */
+private const val MAX_BODY_BYTES = 16L * 1024 * 1024
 
 fun main() {
     val config = ServerConfig.fromEnvironment(System.getenv())

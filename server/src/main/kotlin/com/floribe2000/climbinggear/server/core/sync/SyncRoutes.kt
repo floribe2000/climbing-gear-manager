@@ -1,6 +1,7 @@
 package com.floribe2000.climbinggear.server.core.sync
 
 import com.floribe2000.climbinggear.core.sync.PushRequest
+import com.floribe2000.climbinggear.core.sync.PushResponse
 import com.floribe2000.climbinggear.core.sync.SyncApi
 import com.floribe2000.climbinggear.server.core.auth.asSignedInUser
 import io.ktor.server.application.ApplicationCall
@@ -16,7 +17,7 @@ fun Route.syncRoutes(sync: SyncService) {
         call.asSignedInUser { user ->
             val mutations = call.receive<PushRequest>().mutations
             if (mutations.size > SyncApi.PUSH_LIMIT) throw BadRequestException("Too many mutations")
-            call.respond(sync.push(user.principal, mutations))
+            call.respond(PushResponse(sync.push(user.principal, mutations)))
         }
     }
     get(SyncApi.PULL_PATH) {

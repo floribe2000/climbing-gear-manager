@@ -38,7 +38,7 @@ abstract class OwnedSyncHandler<T : OwnedRecord>(
     override val table: OwnedSyncTable<T>,
 ) : SyncHandler<T>(entity, serializer, table) {
     /**
-     * Whether [record] follows the rules of its slice. Ids, owner and the size of dates have been checked already.
+     * Whether [record] follows the rules of its slice. Id, owner, length and texts have been checked already.
      *
      * @param previous the record before the change, or null for a new one
      */

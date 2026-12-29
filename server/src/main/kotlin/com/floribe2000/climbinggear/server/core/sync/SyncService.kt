@@ -1,5 +1,6 @@
 package com.floribe2000.climbinggear.server.core.sync
 
+import com.floribe2000.climbinggear.core.Ids
 import com.floribe2000.climbinggear.core.ownership.OwnerRef
 import com.floribe2000.climbinggear.core.ownership.Principal
 import com.floribe2000.climbinggear.core.sync.Change
@@ -11,6 +12,8 @@ import com.floribe2000.climbinggear.core.sync.SyncApi
 import com.floribe2000.climbinggear.core.sync.SyncRecord
 import com.floribe2000.climbinggear.server.core.database.GearDatabase
 import com.floribe2000.climbinggear.server.core.logging.logger
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.jetbrains.exposed.v1.jdbc.JdbcTransaction
 import kotlin.time.Clock
 import kotlin.time.Instant
@@ -23,6 +26,9 @@ class SyncService(
 ) {
     private val handlersByEntity = handlers.associateBy { it.entity.name }
 
+    /** The database lets only one push run at a time. Waiting here keeps its connections free for everybody else. */
+    private val onePushAtATime = Mutex()
+
     /** Applies all [mutations] in one transaction. */
     suspend fun push(
         principal: Principal,
@@ -30,9 +36,11 @@ class SyncService(
     ): List<MutationResult> {
         if (mutations.isEmpty()) return emptyList()
         val results =
-            database.write {
-                val processor = PushProcessor(handlersByEntity, SyncWrite(principal, this, clock), this)
-                mutations.map(processor::process)
+            onePushAtATime.withLock {
+                database.write {
+                    val processor = PushProcessor(handlersByEntity, SyncWrite(principal, this, clock), this)
+                    mutations.map(processor::process)
+                }
             }
         logPush(mutations, results)
         return results
@@ -84,7 +92,10 @@ class SyncService(
         results: List<MutationResult>,
     ) {
         mutations.zip(results).forEach { (mutation, result) ->
-            val summary = { "${mutation.op} ${mutation.entity}: ${result.result} ${result.reason ?: ""}".trim() }
+            // These are texts from the client, which can contain anything.
+            val entity = mutation.entity.takeIf { it in handlersByEntity } ?: "of an unknown kind"
+            val id = mutation.recordId.takeIf(Ids::isValid) ?: "without a valid id"
+            val summary = { "${mutation.op} $entity $id: ${result.result} ${result.reason ?: ""}".trim() }
             val isNoteworthy =
                 result.result == MutationStatus.REJECTED || result.result == MutationStatus.OVERWROTE_NEWER
             if (isNoteworthy) log.w(message = summary) else log.d(message = summary)

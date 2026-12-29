@@ -376,7 +376,7 @@ object TagIds {
 
 Slice packages (`server.inventory`, `server.inspections`, `server.gearconfig`,
 `server.account`, `server.export`) each contain their Exposed tables, Flyway migrations
-(prefixed by slice, e.g. `V2_1__inventory_items.sql`), routes, request handlers and a
+(one running number and the slice, e.g. `V4__inventory_items.sql`), routes, request handlers and a
 `SyncHandler` implementation. `server.core` provides what every slice needs and registers the
 slices in `Application.module()`.
 
@@ -399,7 +399,7 @@ slices in `Application.module()`.
 - **Persistence:** Postgres 18, Exposed DSL, Flyway migrations in `server/src/main/resources/db/migration`.
   Tables mirror §4 plus `users` (id, issuer, sub, username, e-mail), `user_settings` (the only place for timezone and locale), `sync_mutations` (idempotency). There is no change log: pull reads the entity tables by `server_seq`.
   Every syncable table has `server_seq BIGINT` from one global sequence, set on every insert/update/soft-delete.
-  Every writing transaction first takes one advisory lock (`pg_advisory_xact_lock`) and only then draws
+  Every transaction that changes synchronised records (also in a migration) first takes one advisory lock (`pg_advisory_xact_lock`) and only then draws
   sequence values. Transactions therefore commit in sequence order, and a client that stores the highest
   `server_seq` it has seen can never skip a record that commits late. Write volume is tiny, so serialising
   writes costs nothing. `last_inspection_date` on items is set by the server from the newest non-deleted
@@ -417,22 +417,22 @@ slices in `Application.module()`.
   - `GET /healthz`, `GET /readyz`.
 - Serves the `app/web` distribution as static files under `/app/` (single container), with `/`
   redirecting to `/app/` until a landing page exists. CORS only needed for local dev.
-- Config via env vars: `DATABASE_URL`, `OIDC_ISSUER`, `OIDC_AUDIENCE`, `PORT`, `LOG_LEVEL`,
+- Config via env vars: `DATABASE_URL` (JDBC URL including the login), `OIDC_ISSUER`, `OIDC_AUDIENCE`, `PORT`, `LOG_LEVEL`, `WEB_ROOT` (directory of the built web app; without it only the API is served),
   plus the standard `OTEL_*` variables read by the agent.
 - **Logging:** Kermit, same API as the clients. `server.core.logging` provides
   `Slf4jLogWriter : LogWriter` (~20 lines): `isLoggable(tag, severity)` delegates to
   `LoggerFactory.getLogger(tag).isXxxEnabled` so lazy message lambdas are skipped when Logback
   has the level off; `log()` maps Verbose→trace, Debug→debug, Info→info, Warn→warn,
-  Error/Assert→error and passes the throwable. Startup sets
-  `Logger.setLogWriters(Slf4jLogWriter())` and `Logger.setMinSeverity(Severity.Verbose)`, so
+  Error/Assert→error and passes the throwable. Each
+  logger asks Logback for its level, because Kermit builds the message before it asks the writer.
   Logback alone decides levels. Tag = fully qualified class name
   (`Logger.withTag(this::class.qualifiedName!!)` via a small `logger()` helper) so per-package
   levels in Logback keep working. MDC set by Ktor is picked up unchanged because the writer
   logs on the calling coroutine's thread. Logback config
   in `server/src/main/resources/logback.xml` with a stdout appender using the logstash JSON
   encoder (one JSON line per event, MDC included; a `logback-dev.xml` with a plain pattern for
-  local runs). Ktor `CallId` (generated per request, echoed as `X-Request-Id`) and
-  `CallLogging` put `callId`, `userId` (internal id, never e-mail) and route into MDC; the OTel agent
+  local runs). Ktor `CallId` (taken from the client's `X-Request-Id` or generated, echoed as `X-Request-Id`) and
+  `CallLogging` put `callId`, `userId` (internal id, never e-mail) into MDC; the OTel agent
   adds `trace_id`/`span_id` to MDC automatically. Levels: `INFO` for lifecycle and sync
   summaries, `DEBUG` for per-record sync detail (off in prod), `WARN` for `OVERWROTE_NEWER`
   and rejected mutations, `ERROR` only for failures that need a human. Never log payloads,
