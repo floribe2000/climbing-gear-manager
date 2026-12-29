@@ -52,4 +52,4 @@ jobs:
         || ((github.event_name == 'pull_request' || github.ref == 'refs/heads/main') && 'full')
         || 'quick' }}
     secrets: inherit
-    permissions: { contents: read, checks: write, pull-requests: read }
+    permissions: { contents: read }

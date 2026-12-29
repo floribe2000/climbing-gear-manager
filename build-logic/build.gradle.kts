@@ -19,6 +19,7 @@ dependencies {
     implementation(libs.gradle.kotest)
     implementation(libs.gradle.kotlin)
     implementation(libs.gradle.kotlinSerialization)
+    implementation(libs.gradle.kover)
     implementation(libs.gradle.ksp)
     implementation(libs.gradle.ktlint)
     implementation(libs.gradle.room)
