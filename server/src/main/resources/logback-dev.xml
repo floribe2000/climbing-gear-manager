@@ -1,0 +1,13 @@
+<!-- Readable output for local runs: -Dlogback.configurationFile=logback-dev.xml -->
+<configuration>
+    <appender name="STDOUT" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder>
+            <pattern>%d{HH:mm:ss.SSS} %-5level %logger{30} %msg%n</pattern>
+        </encoder>
+    </appender>
+
+    <root level="${LOG_LEVEL:-INFO}">
+        <appender-ref ref="STDOUT"/>
+    </root>
+    <logger name="com.floribe2000.climbinggear" level="DEBUG"/>
+</configuration>

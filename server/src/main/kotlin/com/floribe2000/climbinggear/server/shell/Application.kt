@@ -1,21 +1,68 @@
 package com.floribe2000.climbinggear.server.shell
 
+import com.floribe2000.climbinggear.core.GearJson
+import com.floribe2000.climbinggear.server.account.Accounts
+import com.floribe2000.climbinggear.server.account.accountRoutes
+import com.floribe2000.climbinggear.server.core.JsonOnlyWrites
+import com.floribe2000.climbinggear.server.core.ServerConfig
+import com.floribe2000.climbinggear.server.core.auth.installLogin
+import com.floribe2000.climbinggear.server.core.auth.signedIn
+import com.floribe2000.climbinggear.server.core.database.GearDatabase
 import com.floribe2000.climbinggear.server.core.healthRoutes
+import com.floribe2000.climbinggear.server.core.installErrorResponses
+import com.floribe2000.climbinggear.server.core.logging.installLogging
+import com.floribe2000.climbinggear.server.core.logging.installRequestLogging
+import com.floribe2000.climbinggear.server.core.sync.SyncService
+import com.floribe2000.climbinggear.server.core.sync.syncRoutes
+import com.floribe2000.climbinggear.server.core.webApp
+import com.floribe2000.climbinggear.server.gearconfig.MaterialSync
+import com.floribe2000.climbinggear.server.inspections.InspectionSync
+import com.floribe2000.climbinggear.server.inventory.GearItemSync
+import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.Application
+import io.ktor.server.application.install
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.netty.Netty
+import io.ktor.server.plugins.bodylimit.RequestBodyLimit
+import io.ktor.server.plugins.conditionalheaders.ConditionalHeaders
+import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.server.routing.routing
 
-private const val DEFAULT_PORT = 8080
+/** Enough for a full push with long notes, small enough to protect the memory. */
+private const val MAX_BODY_BYTES = 32L * 1024 * 1024
 
 fun main() {
-    val port = System.getenv("PORT")?.toInt() ?: DEFAULT_PORT
-    embeddedServer(Netty, port = port, module = Application::module).start(wait = true)
+    installLogging()
+    val config = ServerConfig.fromEnvironment(System.getenv())
+    GearDatabase.open(config.databaseUrl).use { database ->
+        embeddedServer(Netty, port = config.port) { gearServer(config, database) }.start(wait = true)
+    }
 }
 
 /** Composition root of the server: the only place that knows every slice. */
-fun Application.module() {
+fun Application.gearServer(
+    config: ServerConfig,
+    database: GearDatabase,
+) {
+    val materials = MaterialSync()
+    val items = GearItemSync(materials)
+    val inspections = InspectionSync(items)
+    val sync = SyncService(database, listOf(materials, items, inspections))
+
+    installRequestLogging()
+    installErrorResponses()
+    install(JsonOnlyWrites)
+    install(RequestBodyLimit) { bodyLimit { MAX_BODY_BYTES } }
+    install(ContentNegotiation) { json(GearJson) }
+    install(ConditionalHeaders)
+    installLogin(config.oidcIssuer, config.oidcAudience, Accounts(database))
+
     routing {
-        healthRoutes()
+        healthRoutes(database::isReachable)
+        config.webRoot?.let { webApp(it) }
+        signedIn {
+            accountRoutes()
+            syncRoutes(sync)
+        }
     }
 }
