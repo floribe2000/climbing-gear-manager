@@ -409,9 +409,9 @@ slices in `Application.module()`.
   - `GET /export` → JSON of the user's full data (same schema as client-side export).
   - `DELETE /me` → account deletion: hard-deletes the user's records, tombstones and `users` row. The Keycloak account is removed by the admin.
   - `GET /healthz`, `GET /readyz`.
-- Serves the `app/web` distribution as static files under `/app/` (single container), with `/`
+- Serves the `app/web` distribution from the directory in `WEB_ROOT` as static files under `/app/` (single container), with `/`
   redirecting to `/app/` until a landing page exists. CORS only needed for local dev.
-- Config via env vars: `DATABASE_URL`, `OIDC_ISSUER`, `OIDC_AUDIENCE`, `PORT`, `LOG_LEVEL`,
+- Config via env vars: `DATABASE_URL`, `OIDC_ISSUER`, `OIDC_AUDIENCE`, `PORT`, `LOG_LEVEL`, `WEB_ROOT` (set by the image),
   plus the standard `OTEL_*` variables read by the agent.
 - **Logging:** Kermit, same API as the clients. `server.core.logging` provides
   `Slf4jLogWriter : LogWriter` (~20 lines): `isLoggable(tag, severity)` delegates to
@@ -928,7 +928,7 @@ Each milestone is shippable and ends with green CI. Estimated sizes are relative
   materials/questions), Exposed tables, REST routes, sync handlers.
 - Logging (Kermit + `Slf4jLogWriter`, Logback JSON, CallId/CallLogging MDC) and telemetry (OTel agent in
   the image, custom sync spans/metrics, `OTEL_*` config) per §5 and §8.6.
-- Docker image (`server/Dockerfile`, jlink or distroless JRE, agent jar at `/otel/`);
+- Docker image (`server/Dockerfile`, Temurin JRE, non-root, agent jar at `/otel/`);
   `deploy/compose` dev stack (Traefik forwardAuth + oauth2-proxy + Valkey + Keycloak with
   realm import incl. the optional Google identity provider + Postgres, `observability` profile
   with otel-lgtm);

@@ -26,7 +26,8 @@ Principles:
 - `concurrency: { group: ci-${{ github.ref }}, cancel-in-progress: true }` for branches and
   PRs; never cancel on `main` or tags.
 - Every job has `timeout-minutes`; Gradle uses `gradle/actions/setup-gradle` with the
-  read-only cache on PRs and write on `main`; Docker builds use `cache-from/to: type=gha`.
+  read-only cache on PRs and write on `main`; the image build needs no
+  cache, because it only copies files.
 - Tests publish JUnit XML (Kotest writes it through the JUnit Platform reporter on JVM; the
   Kotest engine writes its own XML on wasmJs/Android) and are annotated on the PR with
   `mikepenz/action-junit-report`. Kover coverage XML is uploaded as an artifact and summarised
@@ -45,7 +46,7 @@ workflow, so that only one job in `ci.yml` needs write access to packages (§3).
 | `test-android-unit` | ubuntu | ✓ | ✓ | `./gradlew :client:testAndroidHostTest :app:android:testDebugUnitTest` |
 | `build-android` | ubuntu | – | ✓ | `./gradlew :app:android:assembleDebug :app:android:lintDebug`; uploads the debug APK as artifact (14 days) |
 | `build-web` | ubuntu | – | ✓ | `./gradlew :app:web:wasmJsBrowserDistribution`; fails if the wasm bundle exceeds the budget in `app/web/bundle-budget.json` (initial: 12 MB uncompressed); uploads the distribution |
-| `build-server` | ubuntu | – | ✓ | `./gradlew :server:installDist` (depends on `build-web`, copies the web distribution into the server's static resources); uploads the distribution |
+| `build-server` | ubuntu | – | ✓ | `./gradlew :server:installDist` ; uploads the distribution. The web app is not part of it, the image adds it |
 | `image` | ubuntu | – | ✓ | Packs the results of `build-server` and `build-web` with `server/Dockerfile` (`linux/amd64`, not pushed) and runs `scripts/ci/smoke-test-image.sh`: the image starts with an empty Postgres, answers on `/healthz`, contains the web app, does not run as root and stops cleanly. The Dockerfile only copies files, so the arm64 image needs no emulation. The OTel agent jar is added with the observability work |
 | `integration-compose` | ubuntu | – | ✓ | Starts `deploy/compose` with profile `ci` (Traefik, Keycloak with realm import, oauth2-proxy, Valkey, Postgres, otel-lgtm, and the just-built server image), adds `gear.localhost`/`auth.localhost` to `/etc/hosts`, waits for `/healthz`, then runs `./gradlew :server:test -PincludeTags=integration`: registers a user through Keycloak's admin API, asserts that a page request without a session is redirected to the Keycloak login (302, not 401), walks the browser login (HTTP client with cookie jar), asserts that `/api/v1/me` with the session cookie returns the user's roles (proves that the access token and not the ID token reaches the server), asserts 401 on `/api/v1/me` without session, 200 with an Android-style bearer token, does one `/sync/push` + `/sync/pull`, checks that the Keycloak login page offers Google and that the button redirects to `accounts.google.com` with the right redirect URI (dummy credentials, `GOOGLE_IDP_ENABLED=true` in profile `ci`; the redirect is not followed), then queries Tempo and Loki inside otel-lgtm for the trace and a log line with the same `trace_id`. Uploads compose logs on failure |
 | `test-android-instrumented` | ubuntu (KVM) | – | PR: only when `app/android/**` or `client/src/androidMain/**` changed (`dorny/paths-filter`); main: always | `reactivecircus/android-emulator-runner` (API 34, x86_64) running `connectedDebugAndroidTest`: launch smoke test, scanner pipeline test with the synthetic bitmap |
@@ -106,7 +107,7 @@ jobs:
     # tags: ghcr.io/${{ github.repository }}/server:edge and :main-${{ github.sha }}
 
   roll-staging:
-    needs: build
+    needs: publish-image
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions: { contents: write }
@@ -189,8 +190,8 @@ Behaviour per event:
   every unit-test target, roughly 6–8 minutes. No image, no emulator, no compose. A second push
   cancels the running one. Once a PR is open, the `gate` job skips the push run so each commit
   is tested exactly once (by the PR run).
-- **Pull request to `main`**: `full` profile. Everything in §2. The image is built and loaded
-  locally for the compose job but not pushed. The debug APK and web distribution are
+- **Pull request to `main`**: `full` profile. Everything in §2. The image is built and
+  tested but not pushed; the compose job will build it again from the same artifacts. The debug APK and web distribution are
   attached as artifacts so a reviewer can install/try the branch. Emulator tests only when
   Android code changed.
 - **Push to `main`** (merge commit): `full` profile again on the merge commit (the PR ran on
@@ -266,8 +267,8 @@ Runs at 03:00 UTC on `main` and on `workflow_dispatch`:
   to GitHub so Dependabot alerts cover the JVM/KMP dependencies (free for public repos);
   `./gradlew dependencyUpdates` report uploaded as an artifact. CodeQL (Kotlin) runs weekly
   as a separate `codeql.yml`, also free on public repos.
-- Docker base image freshness: rebuilds the `edge` image so OS patches in the base image
-  reach staging even without code changes.
+- Docker base image freshness (later): the base image is pinned by digest. Renovate raises the
+  digest, and merging that change publishes an image with the OS patches.
 
 Dependency updates themselves come from **Renovate** (`renovate.json` in the repo, GitHub
 app), grouped: Kotlin/Compose/KSP as one group, AndroidX as one, OpenTelemetry as one,
@@ -297,7 +298,7 @@ repository is **public** (open source). Everything below is free for public repo
 |---|---|---|---|
 | GitHub Actions, standard hosted runners (`ubuntu-latest`, `ubuntu-24.04-arm`) | all jobs | Unlimited minutes | 2 000 min/month, then paid |
 | KVM on Linux hosted runners | Android emulator job | Free (nested virtualisation is enabled on standard runners) | same |
-| GitHub arm64 hosted runners | native arm64 image build (no QEMU) | Free for public repos | paid |
+| GitHub arm64 hosted runners | not used yet; the arm64 image is only packed, not run | Free for public repos | paid |
 | GitHub Container Registry (GHCR) | server images | Free storage + bandwidth for public packages | 500 MB / 1 GB quota, then paid |
 | Actions artifacts + cache | APKs, distributions, Gradle/Docker cache | Free for public repos; cache capped at 10 GB per repo (eviction, not billing) | storage quota |
 | `gradle/actions` v6 caching | Gradle cache | Free for public repos (closed-source component; `cache-provider: basic` is the open-source option) | Free preview; `basic` stays free |
@@ -322,7 +323,8 @@ Rules that keep it free:
   no limit); (2) for anything only on Docker Hub (`grafana/otel-lgtm`), log in with a free
   Docker Hub account through `docker/login-action` using `DOCKERHUB_USERNAME`/`DOCKERHUB_TOKEN`
   secrets, which lifts the limit to the authenticated free tier. Testcontainers reads the
-  same login from `~/.docker/config.json`.
+  same login from `~/.docker/config.json`. Exception: `docker/setup-buildx-action` pulls BuildKit
+  from Docker Hub once for each publish.
 - **No third-party SaaS with metered tiers** (no Codecov, no Sonar, no Sentry in CI, no
   Grafana Cloud). Coverage and test reports stay in job summaries and artifacts.
 - **Artifact retention** is 14 days for PR artifacts and 90 days for release artifacts, so
@@ -345,6 +347,7 @@ Everything CI runs is a Gradle task or a script under `scripts/` so it can be ru
 ./gradlew check                      # lint + JVM + wasm + Android unit tests (= quick profile)
 ./gradlew fullCheck                   # + assembleDebug, lint, wasm distribution, installDist (= full minus Docker/compose)
 scripts/ci/integration-compose.sh     # builds the image, starts deploy/compose --profile ci, runs the integration tag
+scripts/ci/smoke-test-image.sh IMAGE  # starts a built server image with an empty database
 scripts/ci/validate-manifests.sh      # kustomize build + kubeconform for all overlays
 ```
 
