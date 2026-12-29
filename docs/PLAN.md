@@ -52,31 +52,68 @@ below is greenfield.
 | Branches | `main` protected; `feature/<topic>` and `fix/<topic>` branches merged via PR |
 | Cost | The build and deployment pipeline must be free: public GitHub repo, standard hosted runners only, GHCR, Sigstore, Renovate/Dependabot, no metered SaaS; Docker Hub rate limits avoided via quay.io/ghcr.io/ECR-public images and a free Docker Hub login (see `docs/CI.md` §7). Server hosting is existing infrastructure and out of scope of this rule |
 
-### Verified library versions (September 2026)
+### Verified library versions (29 December 2026)
+
+Latest stable releases on that date, limited by the AGP rule below. These are the starting
+values for `gradle/libs.versions.toml` and the image tags; Renovate keeps them current.
+
+**Build toolchain (upgrade as one set):**
+
+| Tool | Version | Notes |
+|---|---|---|
+| Android Gradle plugin | 9.4.1 | **Must stay on 9.4.x**: IntelliJ does not support newer versions. Needs Gradle ≥ 9.6.0. AGP 9.5 exists and is skipped on purpose |
+| Kotlin | 2.5.0 | KMP, Kotlin/Wasm. Officially supports AGP 8.8.2–9.4.1 and Gradle 8.14–9.8.1, so AGP 9.4 needs at least this version (Kotlin 2.4.2x ends at AGP 9.3.1) |
+| Gradle | 9.8.x (9.8.2) | Newest line covered by Kotlin 2.5.0 (documented up to 9.8.1; 9.8.2 is a patch on top). 9.9 is out but not covered yet |
+| KSP | 2.3.16 | Versioned independently of Kotlin since 2.3; used by Room and Kotest |
+| Compose Multiplatform | 1.13.0 | Web target is **Beta**; JS fallback mode exists for browsers without WasmGC. Needs `compileSdk` 37.1, which AGP 9.4 supports. The Compose compiler plugin always has the Kotlin version |
+| JVM | 21 (LTS) | Server runtime and Gradle JDK |
+| ktlint / ktlint-gradle | 1.8.0 / 15.0.1 | Set the ktlint version explicitly, the Gradle plugin defaults to 1.5.0 |
+| detekt | 2.0.0-alpha.8 (`dev.detekt`) | Pre-release on purpose: the last stable release (1.23.8, February 2025) predates Kotlin 2.5, alpha.8 is built against it. Move to 2.0.0 once released |
+| Kover | 0.9.9 | Coverage |
+| Gradle Play Publisher | 4.1.2 | Play uploads |
+
+**Libraries and services:**
 
 | Library | Version | Notes |
 |---|---|---|
-| Kotlin | 2.4.x (2.4.10 is current toolchain default) | KMP, Kotlin/Wasm |
-| Compose Multiplatform | 1.11.x | Web target is **Beta** (since 1.9, Sept 2025); JS fallback mode exists for browsers without WasmGC |
-| Ktor | 3.6.0 | Server (Netty) + multiplatform client; typed auth and OIDC plugin new in 3.6 |
-| Room | 3.0.3 (stable, Sept 2026) | KMP targets Android/JVM/iOS/JS/WasmJS; `androidx.sqlite:sqlite-web` Web-Worker driver persists in OPFS; all DAO functions are `suspend` or return `Flow` |
-| kotlin-multiplatform-oidc (kalinjul) | 0.15.x | Auth Code + PKCE + discovery, used on **Android only** (its wasmJs support is experimental and not needed, see §6.3) |
-| oauth2-proxy | 7.x | Web login enforcement as a Traefik ForwardAuth middleware; sessions in Valkey 8 (Redis-protocol compatible, BSD-3 licensed) |
-| Traefik | v3 (k3s bundled) | Ingress + `forwardAuth` middleware in prod; same image in the Compose dev stack |
-| CloudNativePG | 1.x | Postgres operator for the app DB and the Keycloak DB, with scheduled backups |
-| Keycloak | 26.x | Realm `gear`, clients `gear-app` (public, PKCE, Android) and `gear-web` (confidential, oauth2-proxy), realm role `gear-admin` |
-| Exposed + Flyway | latest | Server persistence + migrations |
-| Koin | 4.x | DI (multiplatform) |
-| kotlinx-datetime, kotlinx-serialization, kotlinx-coroutines | latest | |
-| Kotest | 6.x | Gradle plugin `io.kotest` (KSP-based), `kotest-framework-engine` in `commonTest`, `kotest-runner-junit5` on JVM, `kotest-assertions-core`, `kotest-property`, Testcontainers/Koin extensions. Wasm engine is feature-limited (no annotation config) |
-| ArchUnit | 1.x | Slice-boundary rules (`slices()` API) on the JVM classes of `contract`, `client`, `server`, run inside a Kotest spec |
-| Logback + logstash-logback-encoder | 1.5.x / 8.x | Server log backend and JSON console output; fed by Kermit through `Slf4jLogWriter` |
-| OpenTelemetry Java agent | 2.x | `-javaagent` in the server image; instruments Ktor 3/Netty, JDBC, HikariCP, kotlinx-coroutines (context propagation across suspension), Logback appender bridge for OTLP logs; `opentelemetry-api` + `opentelemetry-extension-kotlin` for custom spans in suspend code |
-| OpenTelemetry Collector (contrib) | 0.1xx | Receives OTLP from the server; exports to Prometheus/Mimir (remote write or OTLP), Tempo, Loki |
-| Tempo, Loki | 2.x / 3.x | Traces and logs backends, monolithic mode, optional kustomization |
-| grafana/otel-lgtm | latest | Single dev container with Collector + Grafana + Tempo + Loki + Prometheus for Compose |
-| Kermit | 2.x | Logging API on every target: Logcat / browser console writers on clients, custom SLF4J writer on the server; supports wasmJs |
-| Testcontainers, kotlinx-coroutines-test, Turbine, Compose UI Test | latest | |
+| Ktor | 3.6.3 | Server (Netty) + multiplatform client; typed auth and OIDC plugin new in 3.6 |
+| Room | 3.0.3 | KMP targets Android/JVM/iOS/JS/WasmJS; `androidx.sqlite:sqlite-web` 2.7.1 Web-Worker driver persists in OPFS; all DAO functions are `suspend` or return `Flow`. 3.1.0 is at rc01 |
+| Navigation Compose, Lifecycle, Material 3 adaptive (JetBrains builds) | 2.10.0, 2.11.0, 1.3.0 | Multiplatform navigation, view models and adaptive layouts |
+| CameraX | 1.7.0 | Android scanner preview and `ImageAnalysis` |
+| ML Kit Text Recognition | 16.0.1 (`com.google.mlkit:text-recognition`) | Bundled Latin model, on-device |
+| kotlin-multiplatform-oidc (kalinjul) | 0.18.4 | Auth Code + PKCE + discovery, used on **Android only** (its wasmJs support is not needed, see §6.3) |
+| Exposed, Flyway | 1.6.2, 13.15.0 | Server persistence + migrations; Flyway needs `flyway-database-postgresql` as well |
+| PostgreSQL JDBC driver, HikariCP | 42.7.15, 7.1.0 | |
+| Koin | 4.2.2 | DI (multiplatform) |
+| kotlinx-datetime, kotlinx-serialization, kotlinx-coroutines | 0.9.1, 1.13.0, 1.11.0 | |
+| Kotest | 6.3.0 | Gradle plugin `io.kotest` (KSP-based), `kotest-framework-engine` in `commonTest`, `kotest-runner-junit5` on JVM, `kotest-assertions-core`, `kotest-property`, Testcontainers/Koin extensions. Wasm engine is feature-limited (no annotation config) |
+| ArchUnit | 1.5.1 | Slice-boundary rules (`slices()` API) on the JVM classes of `contract`, `client`, `server`, run inside a Kotest spec |
+| Testcontainers, Turbine | 2.0.5, 1.2.1 | Testcontainers 2 modules are prefixed: `testcontainers-postgresql`. `kotlinx-coroutines-test` and Compose UI Test follow their parent versions |
+| Kermit | 2.2.1 | Logging API on every target: Logcat / browser console writers on clients, custom SLF4J writer on the server; supports wasmJs |
+| Logback + logstash-logback-encoder | 1.6.10 / 9.0 | Server log backend and JSON console output; fed by Kermit through `Slf4jLogWriter`. Encoder 9 uses Jackson 3 |
+| OpenTelemetry Java agent / API | 2.34.0 / 1.69.1 | `-javaagent` in the server image; instruments Ktor 3/Netty, JDBC, HikariCP, kotlinx-coroutines (context propagation across suspension), Logback appender bridge for OTLP logs; `opentelemetry-api` + `opentelemetry-extension-kotlin` for custom spans in suspend code |
+| PostgreSQL | 18.7 | Not 19: Keycloak's documentation lists PostgreSQL 18 as its newest tested version, and app and Keycloak should run the same major |
+| CloudNativePG | 1.31.0 | Postgres operator for the app DB and the Keycloak DB, with scheduled backups |
+| Keycloak | 26.8.4 | Realm `gear`, clients `gear-app` (public, PKCE, Android) and `gear-web` (confidential, oauth2-proxy), realm role `gear-admin` |
+| oauth2-proxy | 7.15.6 | Web login enforcement as a Traefik ForwardAuth middleware; sessions in Valkey |
+| Valkey | 9.2.2 | Redis-protocol compatible, BSD-3 licensed |
+| Traefik | 3.8.3 (Compose); k3s-bundled v3 in prod | Ingress + `forwardAuth` middleware. k3s bundles its own, usually older, 3.x release: pin the Compose image to the cluster's version once it is known |
+| OpenTelemetry Collector (contrib) | 0.167.0 | Receives OTLP from the server; exports to Prometheus/Mimir (remote write or OTLP), Tempo, Loki |
+| Tempo, Loki | 3.1.2, 3.7.11 | Traces and logs backends, monolithic mode, optional kustomization. Tempo 3 configs no longer have `ingester` or `compactor` blocks |
+| grafana/otel-lgtm | 0.44.0 | Single dev container with Collector + Grafana + Tempo + Loki + Prometheus for Compose |
+
+**What the AGP 9 line means for the modules:** `core`, `contract` and `client` use
+`com.android.kotlin.multiplatform.library`; using `com.android.library` in a KMP module is
+deprecated and goes away in AGP 10. That plugin has a single variant and no build types,
+its unit tests are off until enabled with `withHostTest { }`, and its test source sets are
+`androidHostTest` and `androidDeviceTest`. `app/android` is a plain `com.android.application`
+module and does not apply the separate `org.jetbrains.kotlin.android` plugin, because Kotlin
+support is built into AGP 9. `renovate.json` limits AGP with `allowedVersions: "<9.5"` and
+Gradle with `"<9.9"` until IntelliJ and Kotlin support more.
+
+This set was built together in a throwaway project: debug APK, release bundle, wasm
+distribution, Kotest on JVM, Android host and wasmJs, Room, Compose UI, and the server against
+PostgreSQL 18. Not covered: device tests, real Play uploads and the deployed services.
 
 **Why Room 3 instead of SQLDelight:** Room 3.0 is stable, supports wasmJs and persists to OPFS
 out of the box. SQLDelight's web-worker driver runs on sql.js in memory and needs hand-written
@@ -337,7 +374,7 @@ slices in `Application.module()`.
   (`POST/PUT/DELETE`) requires `Content-Type: application/json`; requests without it get 415
   before any handler runs. Together with the proxy's `SameSite=Lax` cookie this blocks
   cross-site form posts. No CORS allow-list in production (same origin only).
-- **Persistence:** Postgres 16, Exposed DSL, Flyway migrations in `server/src/main/resources/db/migration`.
+- **Persistence:** Postgres 18, Exposed DSL, Flyway migrations in `server/src/main/resources/db/migration`.
   Tables mirror §4 plus `users` (sub, username, e-mail, `timezone`, `locale`), `user_settings`, `sync_mutations` (idempotency), `change_log` (see §7).
   Every syncable table has `server_seq BIGINT` from one global sequence, set on every insert/update/soft-delete.
 - **Routes (`/api/v1`)**, DTOs in each slice's `contract` package; the sync endpoint lives in
@@ -505,7 +542,7 @@ resources; dates via `kotlinx-datetime` + platform formatter.
 ### 6.6 Platform apps
 
 - `app/android`: `MainActivity` hosting `App()`, OIDC redirect activity, min SDK 26, target
-  latest. The `TagScanner` Android actual (CameraX `ImageAnalysis` + ML Kit `TextRecognition`,
+  SDK 37, compile SDK 37.1. The `TagScanner` Android actual (CameraX `ImageAnalysis` + ML Kit `TextRecognition`,
   Latin, on-device, CAMERA permission flow) lives in `client.scanning`'s `androidMain`, not in
   the app module.
 - `app/web`: wasmJs `main()` → `ComposeViewport`, `index.html` with loading indicator, service
@@ -572,10 +609,10 @@ in from the internet; there is no direct path to Traefik or to any host.
   with `extra_jwt_issuers=<keycloak issuer>=gear-api`, `api_routes=^/api/`,
   `skip_auth_routes=^/healthz$`, `cookie_refresh` shorter than the access-token lifetime
   (transparent refresh), `whitelist_domains` limited to the app host.
-- **Valkey 8** for oauth2-proxy sessions (no persistence; a restart only signs web users out). Chosen over Redis for its BSD-3 license; wire-compatible, so the oauth2-proxy config is unchanged except the hostname.
+- **Valkey 9** for oauth2-proxy sessions (no persistence; a restart only signs web users out). Chosen over Redis for its BSD-3 license; wire-compatible, so the oauth2-proxy config is unchanged except the hostname.
 - **Postgres** via **CloudNativePG**: one `Cluster` for the app (`gear`), one for Keycloak, each
   with a `ScheduledBackup` to an S3-compatible bucket (or a PVC target if none exists).
-  Dev: plain `postgres:16` container.
+  Dev: plain `postgres:18` container.
 - **server**: Deployment with 1–2 replicas (stateless), readiness `/readyz`, liveness `/healthz`,
   resources set, non-root image. Connection secret produced by CNPG.
 - **Traefik**: k3s' bundled Traefik v3. Resources: `IngressRoute` (or `Ingress` + annotations)
@@ -708,13 +745,15 @@ Definition of done per task: code + tests + docs/ADR if a decision was made + gr
   `commonTest`: `kotest-framework-engine`, `kotest-assertions-core`, `kotest-property`,
   `kotlinx-coroutines-test`; `jvmTest`: `kotest-runner-junit5`, plus `kotest-extensions-testcontainers`
   and `kotest-extensions-koin` where used. JVM tests run through JUnit Platform
-  (`useJUnitPlatform()`), non-JVM targets through the Kotest engine (`wasmJsTest`, `androidUnitTest`).
+  (`useJUnitPlatform()`), non-JVM targets through the Kotest engine (`wasmJsTest`). Android host tests are JVM tests
+  too, so `androidHostTest` also needs `kotest-runner-junit5` and `useJUnitPlatform()`. `client`
+  declares `binaries.executable()` for wasmJs, otherwise Compose refuses to run its browser tests.
 - Spec style: `FunSpec` everywhere; one spec per production class or use case, named
   `<Subject>Spec`, sentence-style test names (`test("worn items get half the interval")`).
   Tables via `withData`, property tests via `checkAll`/`forAll` with a fixed seed in CI.
 - No annotation-based configuration (does not work on Wasm). Project-wide config lives in a
   `ProjectConfig : AbstractProjectConfig` in `jvmTest` only (parallelism, timeouts, Testcontainers).
-- Android instrumented tests (`androidInstrumentedTest`) use JUnit 4 + `createComposeRule`;
+- Android instrumented tests (`androidTest` in `app/android`) use JUnit 4 + `createComposeRule`;
   everything else is Kotest.
 - Fallback, only if the Wasm engine blocks a test: mark it `.config(enabledIf = { !isWasm })`
   and cover it on JVM; never switch a module back to kotlin-test piecemeal.
@@ -734,18 +773,22 @@ Definition of done per task: code + tests + docs/ADR if a decision was made + gr
   rebase merge via PR with CI green.
 - **Linting / formatting:** ktlint with the `ktlint_official` code style.
   - Gradle: `org.jlleitschuh.gradle.ktlint` plugin applied to every module; `ktlintCheck` is
-    wired into `check` (so CI fails on violations), `ktlintFormat` for local fixes.
+    wired into `check` (so CI fails on violations), `ktlintFormat` for local fixes. Generated sources
+    are excluded: Compose resource accessors and Kotest's KSP output for wasmJs violate the
+    rules.
   - Single source of truth is the root `.editorconfig` (`ktlint_code_style = ktlint_official`,
-    `max_line_length = 120`, indent 4, plus any rule toggles). ktlint reads this file and so
+    `max_line_length = 120`, indent 4,
+    `ktlint_function_naming_ignore_when_annotated_with = Composable`, plus any rule toggles). ktlint reads this file and so
     does IntelliJ, which keeps IDE formatting and linter formatting from clashing.
   - IntelliJ: install the *ktlint* plugin in "distract free" mode (format on save with
     ktlint, IDE inspections for violations); do not enable Kotlin "official style" reformat
     actions that override `.editorconfig`. `.idea/codeStyles` is not committed.
   - Static analysis beyond formatting: detekt (Gradle plugin, `detekt` in `check`) with the
-    `detekt-formatting` wrapper **disabled** so ktlint stays the only formatter. Baseline file
+    `detekt-rules-ktlint-wrapper` rule set (formerly `detekt-formatting`) **left out** so
+    ktlint stays the only formatter. Baseline file
     committed so existing warnings never block CI unexpectedly.
   - Alternatives considered: ktfmt (opinionated, no `.editorconfig` alignment) and
-    detekt-formatting alone (lags ktlint releases). ktlint chosen.
+    detekt's ktlint wrapper alone (lags ktlint releases). ktlint chosen.
 - **Architecture:** Vertical Slice Architecture as described in §3. New behaviour goes into
   the slice that owns the data; if two slices need the same thing, the owner exposes it in
   its `api` sub-package, nothing is moved to core "to share it" unless it is genuinely
