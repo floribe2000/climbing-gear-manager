@@ -3,6 +3,10 @@
 Companion to `docs/PLAN.md` §9–§11. Describes exactly what GitHub Actions runs for each
 event and how a release is cut and promoted. All workflows live in `.github/workflows/`.
 
+> Decided 2026-12-29: the Kubernetes files live in the owner's own Flux repository. The jobs that
+> validate or change `deploy/k8s` (`kustomize build`, `roll-staging`, `promote-prod`) therefore do not
+> apply here until it is decided how that repository picks up new images.
+
 ## 1. Overview
 
 | Event | Workflow | Purpose | Typical duration |

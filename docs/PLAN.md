@@ -614,6 +614,11 @@ resources; dates via `kotlinx-datetime` + platform formatter.
 
 ## 8. Deployment (`deploy/`)
 
+> Decided 2026-12-29: the Kubernetes files are written in the owner's own Flux repository. This
+> repository provides the server image, the Keycloak realm file and `docs/deploy.md`, which also lists
+> where the alpha differs from this section. `deploy/k8s` below describes what that other repository
+> has to contain.
+
 ### 8.1 Request path (identical in prod and dev)
 
 ```
