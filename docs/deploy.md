@@ -18,7 +18,9 @@ The data must survive restarts and updates. It is meant to be kept, so treat it 
 | `AUTH_HOST` | Public host of Keycloak: `auth.floribe2000.com`. Check first that nothing else uses it |
 | `ISSUER` | `https://AUTH_HOST/realms/gear` |
 
-The Android app has both hosts built in. Changing them later means a new app build.
+The Android app has both hosts built in. Changing them later means a new app build. **Never change
+`ISSUER` once there is real data:** the server ties accounts to it, so every user would get a new, empty
+account.
 
 ## 2. Request flow
 
@@ -221,8 +223,9 @@ worthwhile, because Valkey has no password and holds the sessions.
   server call them without a browser. Bot Fight Mode on the free plan has no exceptions, so turn it off.
 - No caching for `/api/*` and `/oauth2/*`.
 
-oauth2-proxy and the server fetch `ISSUER/.well-known/openid-configuration` and the signing keys
-through the public address, so their pods need DNS and outbound HTTPS to it.
+oauth2-proxy fetches `ISSUER/.well-known/openid-configuration` and the signing keys through the public
+address, and the server fetches `ISSUER/protocol/openid-connect/certs`, so their pods need DNS and
+outbound HTTPS to it.
 
 ## 5. Health checks
 
@@ -308,12 +311,19 @@ they are back, and check that the item and the login still work.
 every push to `main` whose checks are green, tagged `main-<commit sha>` and `edge`. Pushes that only change
 documentation publish nothing.
 
-Deploy the `main-<commit sha>` tag, so that Flux sees each update and a rollback is a one-line change.
+Deploy the `main-<commit sha>` tag, so that Flux sees each update and you always know which version runs.
 The sha says nothing about the order of builds, so Flux image automation cannot sort these tags. Update the
 tag by hand for the alpha.
 
 **No image is published yet.** Everything else can be set up and checked before; use any small HTTP
 server in its place. After the first publish, check in the GitHub settings of the package that it is
 public, or give the cluster a pull secret.
+
+**Updates:** update the server before the Android app, because an older server drops fields it does not
+know. Going back to an older image is only safe if the newer one brought no database migration and no new
+kinds of values (`server/README.md`), so take a backup before each update.
+
+**After restoring a database backup,** delete the app's data on every phone and sign in again. Changes that
+were not synchronised yet are lost. The web app needs nothing.
 
 The image contains the web app, served under `/app/`, with `/` redirecting there.
