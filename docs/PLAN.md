@@ -33,7 +33,7 @@ below is greenfield.
 | Stack | Kotlin Multiplatform + Compose Multiplatform (Android native app, Compose for Web on Kotlin/Wasm for desktop browsers), Ktor server |
 | Data | Server (Postgres) is source of truth; every client keeps a full local replica of the user's data (Room 3) plus an outbox; last-write-wins sync |
 | Hosting | Production on the user's existing k3s cluster: Kustomize manifests synced by GitOps (Flux/Argo), Traefik ingress. Reachable from the internet **only** through a Cloudflare Tunnel that forwards straight to Traefik: no public host IP, no port forwarding, no open inbound ports (§8.3). Cloudflare provides TLS and bot/DDoS protection. App at `gear.floribe2000.com`, Keycloak at `auth.floribe2000.com`. Postgres (CloudNativePG) and Keycloak are deployed by this plan. Local development uses Docker Compose with the same Traefik + oauth2-proxy wiring |
-| Auth | Multi-user from v1 against a dedicated Keycloak instance with self-registration; each user has a private inventory. Android: OIDC Auth Code + PKCE in the app (bearer tokens). Web: login enforced by oauth2-proxy as a Traefik ForwardAuth middleware (session cookie, whole site behind login), tokens never reach browser JavaScript |
+| Auth | Multi-user from v1 against a dedicated Keycloak instance; each user has a private inventory. Users sign in with a self-registered Keycloak account or with Google, which is an optional identity provider inside Keycloak (§8.2). The apps, oauth2-proxy and the server only ever trust Keycloak's tokens. Android: OIDC Auth Code + PKCE in the app (bearer tokens). Web: login enforced by oauth2-proxy as a Traefik ForwardAuth middleware (session cookie, whole site behind login), tokens never reach browser JavaScript |
 | Ownership | Every record has a polymorphic owner (`ownerType` USER now, GROUP later) so club/group-owned gear can be added without a data migration of item tables |
 | Scanning | Android only: camera + on-device OCR (ML Kit Text Recognition), tags are plain printed text, not QR/barcode. Desktop: typed ID / search. Later: manufacturer codes such as Petzl's Data Matrix (see §11, Later) |
 | Config | Categories fixed in code. Materials (intervals, lifetimes) and checklist questions are global, admin-editable data with seeded defaults |
@@ -364,8 +364,9 @@ slices in `Application.module()`.
   `JwkProviderBuilder`, issuer/audience from env). `userId = sub`. Role `gear-admin` from
   `realm_access.roles`. First request upserts a `users` row (sub, preferred_username, email).
   Users self-register on Keycloak (registration enabled in the realm; email verification on
-  once SMTP is configured). The server never trusts client-supplied owner fields: every write
-  goes through `AccessPolicy` and a write with an owner the caller may not use is `REJECTED`.
+  once SMTP is configured) or sign in with Google through Keycloak (§8.2). Both end in the same
+  kind of Keycloak token, so the server has no Google-specific code. The server never trusts
+  client-supplied owner fields: every write goes through `AccessPolicy` and a write with an owner the caller may not use is `REJECTED`.
   There is exactly **one** authentication path: `Authorization: Bearer <JWT>`. Android sends
   its own token; for browsers oauth2-proxy injects the session's access token into the same
   header (§8), so the server does not know or care which client type is calling. In
@@ -406,8 +407,9 @@ slices in `Application.module()`.
   adds `trace_id`/`span_id` to MDC automatically. Levels: `INFO` for lifecycle and sync
   summaries, `DEBUG` for per-record sync detail (off in prod), `WARN` for `OVERWROTE_NEWER`
   and rejected mutations, `ERROR` only for failures that need a human. Never log payloads,
-  item notes, tokens or e-mail addresses. This is enforced in review and structurally: the
-  `SyncHandler` base class logs record ids and counts only, never payloads.
+  item notes, tokens, e-mail addresses or usernames (for users who sign up with Google,
+  Keycloak uses the e-mail address as `preferred_username`). This is enforced in review
+  and structurally: the `SyncHandler` base class logs record ids and counts only, never payloads.
 - **Telemetry:** the OpenTelemetry Java agent is baked into the image and enabled via
   `JAVA_TOOL_OPTIONS=-javaagent:/otel/opentelemetry-javaagent.jar`. Auto-instrumentation covers
   Ktor 3 server spans (route-templated names), JDBC/HikariCP, outgoing Ktor client calls
@@ -476,6 +478,9 @@ other slice and `client.core` only see this interface.
 - **Android actual:** `kotlin-multiplatform-oidc`, Auth Code + PKCE with discovery against
   Keycloak client `gear-app`, custom-scheme redirect `climbinggear://auth`, tokens in
   `EncryptedSharedPreferences`; the Ktor client installs a bearer provider that refreshes on 401.
+  Google login needs no app code or Google SDK: the button is on Keycloak's login page, which
+  opens in a Custom Tab. Google rejects logins from an embedded WebView, and the library falls
+  back to one when no Custom Tabs browser is installed; password login is the way in there.
 - **Web actual (proxy-enforced):** no OIDC code and no tokens in the browser. The whole site
   is behind oauth2-proxy, so if the app is running the user is signed in. `currentUser()` calls
   `GET /api/v1/me`; `login()` navigates to `/oauth2/start?rd=<current url>`; `logout()`
@@ -500,7 +505,7 @@ design system in `client.core`.
 
 Screens (v1), grouped by owning slice:
 
-1. **Login / account** (`account`) – Keycloak login, sync status, logout; export button
+1. **Login / account** (`account`) – Keycloak login (password or Google, chosen on Keycloak's page), sync status, logout; export button
    delegates to the `export` slice.
 2. **Items list** (`inventory`) – search (tag ID, brand, model, name), filter by category /
    kit / status, sort by natural tag order or next-check date; group toggle "by model".
@@ -600,9 +605,34 @@ in from the internet; there is no direct path to Traefik or to any host.
   - `gear-web` – confidential (secret from a k8s Secret / `.env`), redirect URI
     `https://gear.floribe2000.com/oauth2/callback` (dev: `http://gear.localhost/oauth2/callback`),
     used only by oauth2-proxy.
+  - Google login: identity provider `google`, off by default, see below.
   - Audience mapper so access tokens carry `aud: gear-api`, validated by the server for both clients.
   - `KC_PROXY_HEADERS=xforwarded`, hostname `auth.floribe2000.com`; Keycloak sits behind
     Cloudflare + Traefik and never terminates TLS itself.
+- **Google login (optional, inside Keycloak)**: Keycloak's built-in `google` identity provider in
+  realm `gear` adds a Google button to the login page, next to password login and registration.
+  - Realm export: `enabled`, `clientId` and `clientSecret` are the placeholders
+    `${GOOGLE_IDP_ENABLED:false}`, `${GOOGLE_CLIENT_ID:}` and `${GOOGLE_CLIENT_SECRET:}`, so no
+    credentials are committed. Default scopes (`openid profile email`), `storeToken=false`.
+    Keycloak skips the import when the realm already exists, so later changes to these
+    values are made in the admin console.
+  - Google side: one OAuth client of type *Web application* per environment, redirect URI
+    `https://<keycloak host>/realms/gear/broker/google/endpoint`. Consent screen: user type
+    *External*, publishing status *In production*. These basic scopes need no Google app
+    verification; Google shows the domain instead of the app name until the optional brand
+    verification is done.
+  - Accounts: the first Google login creates a normal Keycloak user with its own `sub`.
+    `trustEmail=true`, because Google reports whether the address is verified. If the
+    address already belongs to a Keycloak account, the default `first broker login` flow asks the
+    user to prove ownership of that account (e-mail link, or its password without SMTP) before
+    linking. Never use the auto-link authenticator: with open self-registration it allows account
+    takeover. Set up SMTP and e-mail verification before turning Google on in production.
+  - Dev and CI: Google only accepts redirect hosts with a public top-level domain (or plain
+    `localhost`), so `auth.localhost` cannot complete a real Google login. It stays off in dev, CI
+    checks the button and the redirect with dummy credentials, and real logins are tested on
+    staging.
+  - Keycloak needs outbound HTTPS to `accounts.google.com` and `*.googleapis.com`. If Google is
+    unavailable, password login still works, but only for users who have set a password.
 - **oauth2-proxy 7.x**: provider `keycloak-oidc`, client `gear-web`, `reverse_proxy=true`,
   `cookie_secure=true`, `cookie_samesite=lax`, `cookie_domains=gear.floribe2000.com`,
   `session_store_type=redis` with `redis_connection_url=redis://valkey:6379` (oauth2-proxy speaks the Redis protocol; Valkey is a drop-in), `set_authorization_header=true`, `skip_jwt_bearer_tokens=true`
@@ -671,7 +701,7 @@ in from the internet; there is no direct path to Traefik or to any host.
   Service + ConfigMap, `valkey` Deployment + Service, `keycloak` Deployment + Service + realm
   ConfigMap, two CNPG `Cluster`s + `ScheduledBackup`s, Traefik `Middleware` + `IngressRoute`s,
   `ExternalSecret`/`SealedSecret` placeholders for: `gear-web` client secret, oauth2-proxy
-  cookie secret, Keycloak admin password, SMTP. Secret tooling follows whatever the cluster
+  cookie secret, Keycloak admin password, SMTP, Google client ID and secret (optional). Secret tooling follows whatever the cluster
   already uses (decide in M2, one line in the ADR).
 - `deploy/k8s/overlays/{staging,prod}`: hostnames, image tag, replica count, resource limits.
   Image tags are bumped by CI (commit to the overlay or Flux/Argo image automation).
@@ -681,8 +711,8 @@ in from the internet; there is no direct path to Traefik or to any host.
   on the host and Traefik targets `host.docker.internal`). Hostnames `gear.localhost` and
   `auth.localhost` resolve without `/etc/hosts` edits. `.env.example` lists every variable.
 - Bootstrap doc (`docs/deploy.md`): first registered user is granted `gear-admin` in the
-  Keycloak admin console; how to rotate the client secret; restore from a CNPG backup; tunnel
-  routes, DNS records and the exposure check from §12.
+  Keycloak admin console; how to rotate the client secret; how to set up Google
+  login (§8.2); restore from a CNPG backup; tunnel routes, DNS records and the exposure check from §12.
 
 **Later: public landing page.** When needed, add a Traefik router for `/` and `/landing/*`
 without the forwardAuth middleware serving a small static page from the server, and keep
@@ -837,7 +867,8 @@ Each milestone is shippable and ends with green CI. Estimated sizes are relative
   the image, custom sync spans/metrics, `OTEL_*` config) per §5 and §8.6.
 - Docker image (`server/Dockerfile`, jlink or distroless JRE, agent jar at `/otel/`);
   `deploy/compose` dev stack (Traefik forwardAuth + oauth2-proxy + Valkey + Keycloak with
-  realm import + Postgres, `observability` profile with otel-lgtm);
+  realm import incl. the optional Google identity provider + Postgres, `observability` profile
+  with otel-lgtm);
   `deploy/k8s` Kustomize base + overlays (server, oauth2-proxy, Valkey, Keycloak, CNPG
   clusters, Traefik middleware/routes, secret placeholders); `docs/deploy.md` incl. the
   tunnel-only setup from §8.3, the Cloudflare rules from §8.4 and the first-run steps
@@ -969,6 +1000,10 @@ Each milestone is shippable and ends with green CI. Estimated sizes are relative
    app (desktop browser) and from the Android app; both show an empty inventory and `synced`
    status. User B on another browser sees none of A's data at any point (also covered by a
    server test that pulls as B after A pushed).
+   Google login (staging): a new user signs in with Google on web and Android and gets the same
+   empty inventory on both. Signing in with a Google account whose address belongs to user A
+   does not open A's inventory until A's ownership is confirmed; afterwards both logins lead to
+   the same inventory.
 3. On the phone, airplane mode: bulk-create 12 quickdraws `Q01`–`Q12`, create kit *Sport rack*,
    start an inspection session, finish 3 items. Disable airplane mode → sync → desktop browser
    shows the same data after pull-to-refresh.
