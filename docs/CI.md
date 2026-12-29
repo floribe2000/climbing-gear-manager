@@ -7,7 +7,7 @@ event and how a release is cut and promoted. All workflows live in `.github/work
 
 | Event | Workflow | Purpose | Typical duration |
 |---|---|---|---|
-| Push to `feature/**`, `fix/**` (no PR yet) | `ci.yml` (`quick` profile) | Fast feedback: lint + all unit tests, no Docker, no emulator | ~6–8 min |
+| Push to `feature/**`, `fix/**`, `claude/**` (no PR yet) | `ci.yml` (`quick` profile) | Fast feedback: lint + all unit tests, no Docker, no emulator | ~6–8 min |
 | Pull request → `main` | `ci.yml` (`full` profile) | Everything that must be green before merge (required checks) | ~15–20 min |
 | Push to `main` (merge) | `ci.yml` (`full`) + `roll-staging` + `play-internal` jobs | Full validation, then publish `edge` image, roll staging, and upload the signed AAB to the Play **internal testing** track | ~22 min |
 | Tag `v*.*.*` | `release.yml` | Versioned image + APK, GitHub Release, staging rollout, prod promotion PR | ~25 min |
@@ -20,6 +20,9 @@ Principles:
   `release.yml` and `nightly.yml` only decide *which* jobs run and what happens afterwards.
 - Least-privilege `permissions:` per job; `GITHUB_TOKEN` only, except the Android signing
   keystore and a bot token for opening the prod promotion PR.
+- Third-party actions are pinned to a commit SHA (Renovate updates the pins); the snippets below
+  show version tags for readability. Write permissions go to the single job that needs them, not
+  to the whole reusable workflow.
 - `concurrency: { group: ci-${{ github.ref }}, cancel-in-progress: true }` for branches and
   PRs; never cancel on `main` or tags.
 - Every job has `timeout-minutes`; Gradle uses `gradle/actions/setup-gradle` with the
@@ -43,7 +46,7 @@ Inputs: `profile: quick | full`, `publish_image: boolean`, `image_tags: string`.
 | `build-web` | ubuntu | – | ✓ | `./gradlew :app:web:wasmJsBrowserDistribution`; fails if the wasm bundle exceeds the budget in `app/web/bundle-budget.json` (initial: 12 MB uncompressed); uploads the distribution |
 | `build-server` | ubuntu | – | ✓ | `./gradlew :server:installDist` (depends on `build-web`, copies the web distribution into the server's static resources); uploads the distribution |
 | `image` | ubuntu | – | ✓ | `docker/build-push-action`: multi-stage `server/Dockerfile` copying the `installDist` output and the pinned OTel agent jar; `linux/amd64` on PRs, `linux/amd64,linux/arm64` on `main` and tags; pushes only when `publish_image` (PRs load the image locally for the next job) |
-| `integration-compose` | ubuntu | – | ✓ | Starts `deploy/compose` with profile `ci` (Traefik, Keycloak with realm import, oauth2-proxy, Valkey, Postgres, otel-lgtm, and the just-built server image), adds `gear.localhost`/`auth.localhost` to `/etc/hosts`, waits for `/healthz`, then runs `./gradlew :server:test -PincludeTags=integration`: registers a user through Keycloak's admin API, walks the browser login (HTTP client with cookie jar), asserts 401 on `/api/v1/me` without session, 200 with an Android-style bearer token, does one `/sync/push` + `/sync/pull`, checks that the Keycloak login page offers Google and that the button redirects to `accounts.google.com` with the right redirect URI (dummy credentials, `GOOGLE_IDP_ENABLED=true` in profile `ci`; the redirect is not followed), then queries Tempo and Loki inside otel-lgtm for the trace and a log line with the same `trace_id`. Uploads compose logs on failure |
+| `integration-compose` | ubuntu | – | ✓ | Starts `deploy/compose` with profile `ci` (Traefik, Keycloak with realm import, oauth2-proxy, Valkey, Postgres, otel-lgtm, and the just-built server image), adds `gear.localhost`/`auth.localhost` to `/etc/hosts`, waits for `/healthz`, then runs `./gradlew :server:test -PincludeTags=integration`: registers a user through Keycloak's admin API, asserts that a page request without a session is redirected to the Keycloak login (302, not 401), walks the browser login (HTTP client with cookie jar), asserts that `/api/v1/me` with the session cookie returns the user's roles (proves that the access token and not the ID token reaches the server), asserts 401 on `/api/v1/me` without session, 200 with an Android-style bearer token, does one `/sync/push` + `/sync/pull`, checks that the Keycloak login page offers Google and that the button redirects to `accounts.google.com` with the right redirect URI (dummy credentials, `GOOGLE_IDP_ENABLED=true` in profile `ci`; the redirect is not followed), then queries Tempo and Loki inside otel-lgtm for the trace and a log line with the same `trace_id`. Uploads compose logs on failure |
 | `test-android-instrumented` | ubuntu (KVM) | – | PR: only when `app/android/**` or `client/src/androidMain/**` changed (`dorny/paths-filter`); main: always | `reactivecircus/android-emulator-runner` (API 34, x86_64) running `connectedDebugAndroidTest`: launch smoke test, scanner pipeline test with the synthetic bitmap |
 
 Required status checks for the `main` branch protection rule: `lint`, `test-jvm`,
@@ -51,13 +54,17 @@ Required status checks for the `main` branch protection rule: `lint`, `test-jvm`
 `integration-compose`. `test-android-instrumented` is required only when it ran (GitHub
 treats a skipped job as passing when the check is listed by name and the job used `if:`).
 
+Jobs are added with the code they test: `lint` and the test jobs in M0, the `build-*` jobs once
+the modules build, `image` and `integration-compose` in M2, `play-internal` and `roll-staging`
+once the Play app and the staging environment exist. A job becomes a required check when it is added.
+
 ## 3. `ci.yml`
 
 ```yaml
 name: CI
 on:
   push:
-    branches: [main, 'feature/**', 'fix/**']
+    branches: [main, 'feature/**', 'fix/**', 'claude/**']
     paths-ignore: ['docs/**', '*.md', 'deploy/k8s/overlays/**']   # overlay bumps by CI must not retrigger
   pull_request:
     branches: [main]
@@ -88,7 +95,7 @@ jobs:
     if: needs.gate.outputs.run == 'true'
     uses: ./.github/workflows/_build.yml
     with:
-      profile: ${{ github.event_name == 'pull_request' || github.ref == 'refs/heads/main' && 'full' || inputs.profile || 'quick' }}
+      profile: ${{ inputs.profile || ((github.event_name == 'pull_request' || github.ref == 'refs/heads/main') && 'full') || 'quick' }}
       publish_image: ${{ github.ref == 'refs/heads/main' && github.event_name == 'push' }}
       image_tags: |
         ghcr.io/${{ github.repository }}/server:edge
@@ -105,10 +112,10 @@ jobs:
       - run: |
           cd deploy/k8s/overlays/staging
           kustomize edit set image ghcr.io/${{ github.repository }}/server=ghcr.io/${{ github.repository }}/server:main-${{ github.sha }}
-      - uses: stefanzweifel/git-auto-commit-action@v7
-        with:
-          commit_message: "Roll staging to main-${{ github.sha }}"
-          file_pattern: deploy/k8s/overlays/staging/kustomization.yaml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "Roll staging to main-${{ github.sha }}"
+          git push --force origin HEAD:deploy/staging   # always main + one commit; main itself is never pushed to
 
   play-internal:
     needs: build
@@ -149,8 +156,9 @@ jobs:
   external-account credential file that Google's Java auth library reads as Application
   Default Credentials. Impersonation is done by the auth step, so GPP needs no
   `impersonateServiceAccount`.
-- **Versioning (shared with releases):** `versionCode = git rev-list --count HEAD` on
-  `main` (strictly increasing, which Play requires), `versionName = git describe --tags --always`
+- **Versioning (shared with releases):** `versionCode = 2 × git rev-list --count HEAD` on
+  `main`, plus 1 for a build from a release tag (strictly increasing, which Play requires; the tag
+  build of a commit must not reuse the code that its `main` build already uploaded, Play rejects that), `versionName = git describe --tags --always`
   (e.g. `v0.3.0-14-gabc123` on main, exactly `1.2.0` on a release tag). Both come from the
   `versioning.gradle.kts` convention plugin; the same commit always yields the same numbers,
   and a release tagged on `main` naturally gets a higher code than every earlier internal build.
@@ -174,7 +182,7 @@ jobs:
 
 Behaviour per event:
 
-- **Push to a `feature/**` or `fix/**` branch without an open PR**: `quick` profile. Lint and
+- **Push to a `feature/**`, `fix/**` or `claude/**` branch without an open PR**: `quick` profile. Lint and
   every unit-test target, roughly 6–8 minutes. No image, no emulator, no compose. A second push
   cancels the running one. Once a PR is open, the `gate` job skips the push run so each commit
   is tested exactly once (by the PR run).
@@ -184,10 +192,10 @@ Behaviour per event:
   Android code changed.
 - **Push to `main`** (merge commit): `full` profile again on the merge commit (the PR ran on
   the merge-preview ref; this catches merge skew), image pushed as `edge` and `main-<sha>`
-  for both architectures, then `roll-staging` commits the new image tag into the staging
-  overlay. GitOps (Flux or Argo) picks up the commit and deploys staging within its sync
-  interval. `paths-ignore` on the overlay directory prevents that commit from starting
-  another run.
+  for both architectures, then `roll-staging` pins the new image tag in the staging
+  overlay and force-pushes the result to the unprotected branch `deploy/staging`, which is always
+  `main` plus one commit. GitOps (Flux or Argo) watches that branch for staging. CI never pushes
+  to the protected `main`, so its tip is always a commit that ran CI and release tags pass `validate`.
 - **Docs-only changes** skip CI entirely (`paths-ignore`); a PR that touches only docs still
   gets the required checks satisfied through a tiny `docs-only` job that is added to the
   required list and succeeds when nothing else ran (GitHub's standard pattern for path filters
@@ -212,7 +220,7 @@ Jobs, in order:
    with the upload keystore from secrets (`ANDROID_KEYSTORE_B64`, `ANDROID_KEYSTORE_PASSWORD`,
    `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`) and the same workload-identity auth step as
    `play-internal`. `versionName = 1.2.0` (from the tag via `git describe`),
-   `versionCode = git rev-list --count HEAD` (see the versioning note in §3). Produces
+   `versionCode = 2 × commit count + 1` (see the versioning note in §3). Produces
    `climbing-gear-1.2.0.apk` (attached to the GitHub Release) and the AAB, which is uploaded to
    the Play internal track with release name `1.2.0`; promotion to production in Play is a
    manual console step for now. Release candidates (`-rc`) upload to internal as well.
@@ -239,9 +247,8 @@ still compatible with the new schema (expand/contract pattern is the default for
 changes).
 
 Versioning: the Android `versionCode`/`versionName` derivation and the Gradle `-Pversion`
-flow live in the convention plugin `versioning.gradle.kts`, with a unit test covering: commit
-count on a tagged commit equals the code the preceding `main` build would have produced plus
-zero (same commit, same code), `git describe` on a tag yields the bare version, on a
+flow live in the convention plugin `versioning.gradle.kts`, with a unit test covering: the
+code of a tag build is exactly one higher than the code of the `main` build of the same commit, `git describe` on a tag yields the bare version, on a
 non-tagged commit yields `<tag>-<n>-g<sha>`, and a shallow checkout fails fast with a clear
 message (CI uses `fetch-depth: 0`).
 
@@ -272,7 +279,7 @@ Renovate PRs run the normal PR profile.
 | `ANDROID_KEYSTORE_B64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` | `play-internal`, `android-release` | Upload keystore (Play App Signing holds the app signing key); generated once, backed up outside GitHub; stored in the `play-internal` environment |
 | `GCP_WIF_PROVIDER`, `PLAY_PUBLISHER_SA` (repository **variables**, not secrets) | `play-internal`, `android-release` | Workload identity provider resource name and the service account to impersonate; the job's OIDC token (`id-token: write`) is exchanged at runtime, no key material |
 | `RELEASE_BOT_TOKEN` | `promote-prod` | Fine-grained PAT (contents + pull-requests on this repo) so the promotion PR triggers CI |
-| none | `roll-staging` | Commits with `GITHUB_TOKEN`; the overlay path is ignored by CI triggers |
+| none | `roll-staging` | Pushes to the unprotected `deploy/staging` branch with `GITHUB_TOKEN`, never to `main` |
 
 No cluster credentials exist in GitHub. Deployment is pull-based through GitOps; CI only
 edits kustomization files.
