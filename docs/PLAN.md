@@ -32,7 +32,7 @@ below is greenfield.
 |---|---|
 | Stack | Kotlin Multiplatform + Compose Multiplatform (Android native app, Compose for Web on Kotlin/Wasm for desktop browsers), Ktor server |
 | Data | Server (Postgres) is source of truth; every client keeps a full local replica of the user's data (Room 3) plus an outbox; last-write-wins sync |
-| Hosting | Production on the user's existing k3s cluster: Kustomize manifests synced by GitOps (Flux/Argo), Traefik ingress, exposed through a Cloudflare Tunnel with Cloudflare bot/DDoS protection. App at `gear.floribe2000.com`, Keycloak at `auth.floribe2000.com`. Postgres (CloudNativePG) and Keycloak are deployed by this plan. Local development uses Docker Compose with the same Traefik + oauth2-proxy wiring |
+| Hosting | Production on the user's existing k3s cluster: Kustomize manifests synced by GitOps (Flux/Argo), Traefik ingress. Reachable from the internet **only** through a Cloudflare Tunnel that forwards straight to Traefik: no public host IP, no port forwarding, no open inbound ports (§8.3). Cloudflare provides TLS and bot/DDoS protection. App at `gear.floribe2000.com`, Keycloak at `auth.floribe2000.com`. Postgres (CloudNativePG) and Keycloak are deployed by this plan. Local development uses Docker Compose with the same Traefik + oauth2-proxy wiring |
 | Auth | Multi-user from v1 against a dedicated Keycloak instance with self-registration; each user has a private inventory. Android: OIDC Auth Code + PKCE in the app (bearer tokens). Web: login enforced by oauth2-proxy as a Traefik ForwardAuth middleware (session cookie, whole site behind login), tokens never reach browser JavaScript |
 | Ownership | Every record has a polymorphic owner (`ownerType` USER now, GROUP later) so club/group-owned gear can be added without a data migration of item tables |
 | Scanning | Android only: camera + on-device OCR (ML Kit Text Recognition), tags are plain printed text, not QR/barcode. Desktop: typed ID / search. Later: manufacturer codes such as Petzl's Data Matrix (see §11, Later) |
@@ -332,7 +332,7 @@ slices in `Application.module()`.
   There is exactly **one** authentication path: `Authorization: Bearer <JWT>`. Android sends
   its own token; for browsers oauth2-proxy injects the session's access token into the same
   header (§8), so the server does not know or care which client type is calling. In
-  production the server port is reachable only from the proxy (compose-internal network).
+  production the server has a `ClusterIP` Service only and is reached through Traefik.
 - **CSRF guard** (browser sessions are cookie-based at the proxy): every state-changing route
   (`POST/PUT/DELETE`) requires `Content-Type: application/json`; requests without it get 415
   before any handler runs. Together with the proxy's `SameSite=Lax` cookie this blocks
@@ -538,8 +538,9 @@ resources; dates via `kotlinx-datetime` + platform formatter.
 
 ```
 browser / Android
-  → Cloudflare (TLS, bot + DDoS protection)      [prod only]
-  → cloudflared tunnel → Traefik                 [prod]   /   Traefik on localhost   [dev]
+  → Cloudflare edge (TLS, bot + DDoS protection) [prod only]
+  → Cloudflare Tunnel (opened outbound by cloudflared in the cluster)   [prod only]
+  → Traefik, plain HTTP inside the cluster       [prod]   /   Traefik on localhost   [dev]
   → Traefik router gear.floribe2000.com
       middleware forwardAuth → oauth2-proxy /oauth2/auth
         - session cookie valid   → 202, response header Authorization: Bearer <access token>
@@ -551,7 +552,8 @@ browser / Android
 ```
 
 `/oauth2/*` is routed by Traefik straight to oauth2-proxy (no middleware). Keycloak has its
-own router `auth.floribe2000.com` without middleware.
+own router `auth.floribe2000.com` without middleware. In production the tunnel is the only way
+in from the internet; there is no direct path to Traefik or to any host.
 
 ### 8.2 Components
 
@@ -581,25 +583,52 @@ own router `auth.floribe2000.com` without middleware.
   (`address: http://oauth2-proxy:4180/oauth2/auth`, `trustForwardHeader: true`,
   `authResponseHeaders: [Authorization]`), a second router for `/oauth2` to oauth2-proxy without
   middleware, and one for `auth.floribe2000.com` to Keycloak.
-- **Cloudflare**: `cloudflared` runs in the cluster (existing), tunnel routes both hostnames to
-  Traefik. Traefik's `forwardedHeaders.trustedIPs` must include the cloudflared pod network so
-  `X-Forwarded-For` / `CF-Connecting-IP` are honoured in logs and rate limits.
+- **Cloudflare**: `cloudflared` runs in the cluster (existing). The tunnel routes the app and
+  Keycloak hostnames (prod and staging) to Traefik's in-cluster Service and to nothing else;
+  Traefik does all further routing. Network rules are in §8.3.
 
-### 8.3 Cloudflare consequences to configure (not code)
+### 8.3 Network exposure: tunnel only
+
+- **No public host IP:** the hosts accept no inbound connections from the internet. No port
+  forwarding on the router, no public `LoadBalancer`/`NodePort`, and the firewall drops inbound
+  traffic, including SSH and the Kubernetes API. `cloudflared` only dials out (port 7844,
+  UDP for QUIC or TCP for HTTP/2), so egress on that port must be allowed.
+- **DNS:** every public hostname is a proxied record pointing at the tunnel. No `A`/`AAAA`
+  record, not even a DNS-only one, contains a host IP. This repository is public, so host IPs,
+  tunnel IDs and tunnel credentials are never committed to it.
+- **Traefik Service:** k3s publishes the bundled Traefik on ports 80/443 of every node by
+  default. Change its Service to `ClusterIP` through a `HelmChartConfig`. If other workloads
+  need Traefik on the LAN, it may stay a `LoadBalancer`, but reachable from the LAN only.
+- **TLS:** ends at the Cloudflare edge, and the tunnel encrypts the way to `cloudflared`. The
+  last hop to Traefik is plain HTTP inside the cluster, so no ACME/Let's Encrypt setup is
+  needed. The Traefik entrypoint used by the tunnel must not redirect to HTTPS, that would loop.
+- **Forwarded headers:** Traefik's `forwardedHeaders.trustedIPs` is limited to the cloudflared
+  pod network. It keeps `X-Forwarded-Proto: https`, which oauth2-proxy and Keycloak need for
+  correct redirects. Rate limits and logs take the client IP from `CF-Connecting-IP`, because
+  clients can prepend their own entries to `X-Forwarded-For`.
+- **Availability:** without the tunnel the app is unreachable from outside. Run two
+  `cloudflared` replicas and alert when the tunnel has no healthy connection. Android keeps
+  working offline and syncs once the tunnel is back.
+- **Admin access** (SSH, `kubectl`, Grafana) is not routed through this tunnel; use the LAN or
+  a VPN. GitOps pulls from GitHub, so deployments need no inbound access either.
+
+### 8.4 Cloudflare consequences to configure (not code)
 
 - **Cache rules:** bypass cache for `/api/*` and `/oauth2/*`; cache wasm/js/resources
   aggressively (hashed filenames from the Compose build; `index.html` short TTL).
-- **Bot protection:** the Android app is a non-browser client. Add a WAF skip / custom rule so
-  requests to `/api/*` carrying an `Authorization: Bearer` header are not challenged (Bot
-  Fight Mode / managed challenges would otherwise block sync). Keep challenges for everything
-  else.
+- **Bot protection:** the Android app is a non-browser client and has no way around Cloudflare.
+  Do not challenge requests to `/api/*` carrying an `Authorization: Bearer` header, nor
+  Keycloak's discovery, token, JWKS, userinfo and logout endpoints, which the Android app,
+  oauth2-proxy and the server call directly. Keep challenges for everything else. WAF custom
+  rules cannot skip the free plan's Bot Fight Mode, so leave that off and use custom rules with
+  managed challenges instead; Super Bot Fight Mode (Pro and up) can be skipped by rule.
 - **Body size:** Cloudflare's 100 MB limit is irrelevant for JSON sync; matters only if
   attachments are added later (upload in chunks or direct-to-storage).
 - **Timeouts:** Cloudflare cuts responses after 100 s; `/sync/pull` is paginated (500 records)
   so it never comes near that.
 - **Websockets:** not used; nothing to enable.
 
-### 8.4 Repository artefacts
+### 8.5 Repository artefacts
 
 - `deploy/k8s/base`: namespace, `server` Deployment + Service, `oauth2-proxy` Deployment +
   Service + ConfigMap, `valkey` Deployment + Service, `keycloak` Deployment + Service + realm
@@ -615,14 +644,15 @@ own router `auth.floribe2000.com` without middleware.
   on the host and Traefik targets `host.docker.internal`). Hostnames `gear.localhost` and
   `auth.localhost` resolve without `/etc/hosts` edits. `.env.example` lists every variable.
 - Bootstrap doc (`docs/deploy.md`): first registered user is granted `gear-admin` in the
-  Keycloak admin console; how to rotate the client secret; restore from a CNPG backup.
+  Keycloak admin console; how to rotate the client secret; restore from a CNPG backup; tunnel
+  routes, DNS records and the exposure check from §12.
 
 **Later: public landing page.** When needed, add a Traefik router for `/` and `/landing/*`
 without the forwardAuth middleware serving a small static page from the server, and keep
 `/app/*` plus `/api/*` behind it. The web app is served under `/app/` from the start so this is
 a routing change, not a client change.
 
-### 8.5 Observability pipeline
+### 8.6 Observability pipeline
 
 ```
 server (OTel Java agent) ──OTLP gRPC :4317──▶ otel-collector
@@ -761,13 +791,14 @@ Each milestone is shippable and ends with green CI. Estimated sizes are relative
   `export`: Flyway migrations per slice (`owner_type`/`owner_id` on every user table, seed
   materials/questions), Exposed tables, REST routes, sync handlers.
 - Logging (Kermit + `Slf4jLogWriter`, Logback JSON, CallId/CallLogging MDC) and telemetry (OTel agent in
-  the image, custom sync spans/metrics, `OTEL_*` config) per §5 and §8.5.
+  the image, custom sync spans/metrics, `OTEL_*` config) per §5 and §8.6.
 - Docker image (`server/Dockerfile`, jlink or distroless JRE, agent jar at `/otel/`);
   `deploy/compose` dev stack (Traefik forwardAuth + oauth2-proxy + Valkey + Keycloak with
   realm import + Postgres, `observability` profile with otel-lgtm);
   `deploy/k8s` Kustomize base + overlays (server, oauth2-proxy, Valkey, Keycloak, CNPG
   clusters, Traefik middleware/routes, secret placeholders); `docs/deploy.md` incl. the
-  Cloudflare rules from §8.3 and the first-run steps (register user, grant `gear-admin`).
+  tunnel-only setup from §8.3, the Cloudflare rules from §8.4 and the first-run steps
+  (register user, grant `gear-admin`).
 - Tests: Testcontainers Postgres, in-test JWKS issuer, route tests, sync semantics tests,
   cross-user isolation tests (B never pulls or edits A's records; forged owner → `REJECTED`),
   migration-from-empty test, compose integration job for the proxy login path.
@@ -812,7 +843,7 @@ Each milestone is shippable and ends with green CI. Estimated sizes are relative
   SBOM + cosign, GitHub Release from CHANGELOG, staging rollout, prod promotion PR),
   CHANGELOG, user guide.
 - `deploy/k8s/observability` kustomization (Collector, Tempo, Loki, Grafana datasources +
-  the two dashboards + alert rules from §8.5) applied to staging; Grafana shows traces, logs
+  the two dashboards + alert rules from §8.6) applied to staging; Grafana shows traces, logs
   and metrics for a real sync from the phone.
 - Staging overlay deployed through GitOps first; manual end-to-end pass on phone + desktop per
   `docs/testing.md` against staging, then promote the tag to prod.
@@ -888,6 +919,9 @@ Each milestone is shippable and ends with green CI. Estimated sizes are relative
    with an Android-style bearer token answers 200 through Cloudflare (proves the bot rule).
    The same checks pass locally with `docker compose -f deploy/compose/docker-compose.yml up`
    on `http://gear.localhost`.
+   Exposure check: all public hostnames resolve to Cloudflare addresses only, and a port scan of
+   the hosts' internet connection from outside the network (IPv4 and IPv6) finds no
+   open port that leads to the cluster.
 2. Self-register two users via the Keycloak registration page, log in as user A from the web
    app (desktop browser) and from the Android app; both show an empty inventory and `synced`
    status. User B on another browser sees none of A's data at any point (also covered by a
