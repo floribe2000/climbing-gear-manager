@@ -275,6 +275,9 @@ curl -so /dev/null -w '%{http_code}\n' https://AUTH_HOST/realms/gear/account/ # 
 From outside the network, also scan the internet connection of the hosts (IPv4 and IPv6): no open
 port may lead to the cluster.
 
+Signing out on the web shows Keycloak's page "Do you want to log out?". That is expected, one click there
+finishes it.
+
 Then in a browser: log in, open `https://APP_HOST/api/v1/me` (shows the user), add an item, mark it
 as checked. Wait six minutes and reload, which proves the token refresh. Log in on Android with the
 same account and look for the item. Finally delete the server, database and Keycloak pods, wait until
