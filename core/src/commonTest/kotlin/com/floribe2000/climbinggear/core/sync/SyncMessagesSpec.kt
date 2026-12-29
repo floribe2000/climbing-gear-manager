@@ -56,6 +56,21 @@ class SyncMessagesSpec :
             result.result.isApplied shouldBe false
         }
 
+        test("the results of a push survive a round trip") {
+            val response =
+                PushResponse(
+                    listOf(
+                        MutationResult(
+                            mutationId = "m1",
+                            result = MutationStatus.APPLIED,
+                            updatedAt = Instant.parse("2026-12-29T10:00:00.123456Z"),
+                        ),
+                    ),
+                )
+
+            GearJson.decodeFromString<PushResponse>(GearJson.encodeToString(response)) shouldBe response
+        }
+
         test("a reason from a newer server does not break the client") {
             val json = """{"mutationId":"m1","result":"REJECTED","reason":"QUOTA_EXCEEDED"}"""
 

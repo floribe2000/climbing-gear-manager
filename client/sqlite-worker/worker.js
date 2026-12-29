@@ -1,6 +1,6 @@
 // Runs SQLite for the web app. Implements the messages documented at androidx.sqlite.driver.web.WebWorkerSQLiteDriver.
 //
-// Every database is in memory, whatever its name: the web app keeps no data in the browser (docs/PLAN.md §6.1).
+// Only for databases in memory: the web app keeps no data in the browser (docs/PLAN.md §6.1).
 import sqlite3InitModule from "@sqlite.org/sqlite-wasm";
 
 const databases = new Map();
@@ -10,7 +10,8 @@ let nextId = 1;
 const sqlite3 = sqlite3InitModule();
 
 const commands = {
-    open(sqlite) {
+    open(sqlite, { fileName }) {
+        if (fileName !== ":memory:") throw new Error(`Only :memory: is supported, not "${fileName}"`);
         const databaseId = nextId++;
         databases.set(databaseId, new sqlite.oo1.DB(":memory:"));
         return { databaseId };

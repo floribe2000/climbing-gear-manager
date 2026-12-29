@@ -16,6 +16,7 @@ import kotlin.time.Instant
  * @property maxLifetimeFromManufactureDaysOverride wins over the material, see [checkIntervalDaysOverride]
  * @property name optional label chosen by the user
  * @property attributes facts that depend on the category, see [AttributeSchema]
+ * @property condition changed by the user in the editor, or by an inspection, see `InspectionRules.apply`
  * @property lastInspectionDate set by the server from the newest inspection; never sent by clients
  */
 @Serializable
@@ -44,6 +45,6 @@ data class GearItem(
     override val deletedAt: Instant? = null,
 ) : OwnedRecord {
     companion object {
-        val ENTITY = SyncEntity("item", serverManagedFields = setOf("lastInspectionDate"))
+        val ENTITY = SyncEntity("item", serverManaged = setOf("lastInspectionDate"))
     }
 }

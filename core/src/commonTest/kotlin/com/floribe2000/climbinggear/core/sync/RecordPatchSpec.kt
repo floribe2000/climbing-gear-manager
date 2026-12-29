@@ -23,7 +23,7 @@ private data class Note(
 
 class RecordPatchSpec :
     FunSpec({
-        val entity = SyncEntity("note", serverManagedFields = setOf("views"))
+        val entity = SyncEntity("note", serverManaged = setOf("views"), immutable = setOf("author"))
 
         fun changed(
             before: Note,
@@ -49,6 +49,21 @@ class RecordPatchSpec :
             shouldThrow<IllegalArgumentException> { changed(Note(id = "n1"), Note(id = "n2")) }
         }
 
+        test("a create carries everything except what the server sets") {
+            val payload = RecordPatch.createPayload(entity, Note.serializer(), Note(text = "new"))
+
+            payload.keys shouldBe setOf("id", "title", "text")
+        }
+
+        test("the server sets its fields itself, whatever a create contains") {
+            val received = Instant.parse("2027-01-01T00:00:00.123456Z")
+            val payload =
+                GearJson.encodeToJsonElement(Note.serializer(), Note(views = 99, deletedAt = received)).jsonObject
+
+            GearJson.decodeFromJsonElement(Note.serializer(), RecordPatch.create(entity, payload, received)) shouldBe
+                Note(updatedAt = received)
+        }
+
         test("applying the changed fields leads to the edited record") {
             val before = Note(text = "old")
             val after = before.copy(title = "Sling", text = null)
@@ -68,7 +83,11 @@ class RecordPatchSpec :
 
         test("applying changes never touches read-only fields") {
             val stored = GearJson.encodeToJsonElement(Note.serializer(), Note()).jsonObject
-            val forged = JsonObject(mapOf("id" to JsonPrimitive("n2"), "views" to JsonPrimitive(99)))
+            val forged =
+                JsonObject(
+                    listOf("id", "owner", "createdAt", "updatedAt", "deletedAt", "views", "author")
+                        .associateWith { JsonPrimitive("forged") },
+                )
 
             RecordPatch.apply(entity, stored, forged) shouldBe stored
         }

@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, "feature/**", "fix/**", "claude/**"]
+    branches: [main, "feature/**", "fix/**"]
     paths-ignore: ["docs/**", "*.md", "deploy/k8s/overlays/**"]
   pull_request:
     branches: [main]
@@ -51,5 +51,6 @@ jobs:
         ${{ inputs.profile
         || ((github.event_name == 'pull_request' || github.ref == 'refs/heads/main') && 'full')
         || 'quick' }}
-    secrets: inherit
+    secrets:
+      CACHE_ENCRYPTION_KEY: ${{ secrets.CACHE_ENCRYPTION_KEY }}
     permissions: { contents: read }

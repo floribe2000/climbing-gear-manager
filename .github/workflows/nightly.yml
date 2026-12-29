@@ -18,7 +18,8 @@ jobs:
     with:
       profile: full
       force_emulator: true
-    secrets: inherit
+    secrets:
+      CACHE_ENCRYPTION_KEY: ${{ secrets.CACHE_ENCRYPTION_KEY }}
     permissions: { contents: read }
 
   dependencies:

@@ -14,9 +14,13 @@ Clients send mutations and pull changes, see `docs/PLAN.md` §7 and `core.sync`.
 - `null` clears a field, a missing field stays as it is.
 - Every mutation names its record in `recordId`, because an update or a delete does not contain the record's id.
 - A rejected mutation is answered with a fixed reason, which the app can translate, and with the server's version of
-  the record. Without it the client could not undo its change: an unchanged record does not show up in the next pull.
-- Values of an enum that an app does not know are shown as `UNKNOWN`. The app never sends that value, because the field
-  did not change, and the server rejects it.
+  the record. A retry gets the same rejection. Without the record the client could not undo its change: an unchanged record does not show up in the next pull.
+- Values of an enum that an app does not know are shown as `UNKNOWN`. An update does not send that value, because the
+  field did not change, and the shared validation refuses it in new records.
+- The owner of a record cannot be changed by an update.
+- An inspection changes its item on the server. The newest inspection decides about the condition, not the one that
+  arrives last. If clients sent the condition themselves, an old "passed" from a phone that was offline could replace a
+  newer "damaged".
 - After an app update the client pulls everything again, because the older version may have skipped or simplified data.
 
 ## Consequences

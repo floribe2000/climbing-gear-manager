@@ -85,11 +85,22 @@ object CheckRules {
 
             else -> {
                 nextCheckDate(item, material) == null ||
-                    (lifetimeFromManufacture(item, material) != null && item.manufactureDate == null)
+                    (lifetimeFromManufacture(item, material) != null && item.manufactureDate == null) ||
+                    lacksFirstUseDate(item, material)
             }
         }
 
-    /** Worn gear is checked at least twice as often as usual, also if the item has an interval of its own. */
+    /** The lifetime counts from the first use, and the item is in use although nobody entered since when. */
+    private fun lacksFirstUseDate(
+        item: GearItem,
+        material: Material,
+    ): Boolean =
+        material.maxLifetimeFromFirstUseDays != null && item.firstUseDate == null && item.condition != Condition.NEW
+
+    /**
+     * Worn gear is checked after half of the regular interval, unless the material says otherwise. If the item has an
+     * interval of its own, the shorter one of both rules counts. Wear never makes the interval longer.
+     */
     private fun checkIntervalDays(
         item: GearItem,
         material: Material,
@@ -97,8 +108,8 @@ object CheckRules {
         val override = item.checkIntervalDaysOverride
         val regular = override ?: material.checkIntervalDays
         if (item.condition != Condition.WORN) return regular
-        val worn = material.wornCheckIntervalDays.takeIf { override == null } ?: (regular / 2)
-        return worn.coerceIn(1, regular.coerceAtLeast(1))
+        val half = (regular / 2).takeIf { override != null || material.wornCheckIntervalDays == null }
+        return listOfNotNull(material.wornCheckIntervalDays, half, regular).min().coerceAtLeast(1)
     }
 
     private fun lifetimeFromManufacture(

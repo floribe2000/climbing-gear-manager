@@ -1,6 +1,9 @@
 package com.floribe2000.climbinggear.contract.inventory
 
 import com.floribe2000.climbinggear.core.Ids
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.plus
 
 /** What the editor checks before saving and the server checks before accepting. */
 object GearItemRules {
@@ -12,7 +15,23 @@ object GearItemRules {
     /** About 100 years; larger numbers are typing errors and could overflow a date. */
     const val MAX_DAYS = 36_500
 
-    fun problems(item: GearItem): Set<GearItemProblem> =
+    /**
+     * @param before the item before an edit, or null for a new one. Problems it already had are not reported: they come
+     * from a newer app version and must not keep the user of an older one from changing something else.
+     */
+    fun problems(
+        item: GearItem,
+        today: LocalDate,
+        before: GearItem? = null,
+    ): Set<GearItemProblem> = allProblems(item, today) - before?.let { allProblems(it, today) }.orEmpty()
+
+    /** One day of tolerance, because it can already be tomorrow where the user is. */
+    fun latestDate(today: LocalDate): LocalDate = today.plus(1, DateTimeUnit.DAY)
+
+    private fun allProblems(
+        item: GearItem,
+        today: LocalDate,
+    ): Set<GearItemProblem> =
         buildSet {
             if (!Ids.isValid(item.id) || !Ids.isValid(item.materialId)) add(GearItemProblem.INVALID_ID)
             if (!isValidTagId(item.tagId)) add(GearItemProblem.INVALID_TAG_ID)
@@ -20,6 +39,7 @@ object GearItemRules {
             if (item.condition == Condition.UNKNOWN) add(GearItemProblem.UNKNOWN_CONDITION)
             if (!isValidDays(item.checkIntervalDaysOverride)) add(GearItemProblem.INVALID_CHECK_INTERVAL)
             if (!isValidDays(item.maxLifetimeFromManufactureDaysOverride)) add(GearItemProblem.INVALID_LIFETIME)
+            if (hasFutureDate(item, today)) add(GearItemProblem.DATE_IN_FUTURE)
             if (!hasValidAttributes(item)) add(GearItemProblem.INVALID_ATTRIBUTES)
             if (hasTooLongText(item)) add(GearItemProblem.TEXT_TOO_LONG)
         }
@@ -28,6 +48,12 @@ object GearItemRules {
         tagId.isNotEmpty() && tagId.length <= MAX_TAG_ID_LENGTH && tagId == TagIds.normalise(tagId)
 
     private fun isValidDays(days: Int?) = days == null || days in 1..MAX_DAYS
+
+    private fun hasFutureDate(
+        item: GearItem,
+        today: LocalDate,
+    ) = listOfNotNull(item.purchaseDate, item.manufactureDate, item.firstUseDate, item.retiredAt)
+        .any { it > latestDate(today) }
 
     private fun hasValidAttributes(item: GearItem) =
         item.attributes.size <= MAX_ATTRIBUTES &&
@@ -53,6 +79,7 @@ enum class GearItemProblem {
     UNKNOWN_CONDITION,
     INVALID_CHECK_INTERVAL,
     INVALID_LIFETIME,
+    DATE_IN_FUTURE,
     INVALID_ATTRIBUTES,
     TEXT_TOO_LONG,
 }

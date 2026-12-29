@@ -13,6 +13,9 @@ on:
         description: Run the emulator tests even if no Android code changed
         type: boolean
         default: false
+    secrets:
+      CACHE_ENCRYPTION_KEY:
+        required: false
 
 permissions:
   contents: read

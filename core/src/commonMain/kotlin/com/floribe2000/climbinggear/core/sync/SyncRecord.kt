@@ -7,7 +7,10 @@ import kotlin.time.Instant
 interface SyncRecord {
     val id: String
 
-    /** Set by the server on every write. Clients never compare it with their own clock. */
+    /**
+     * Set by the server on every write, in whole microseconds, because PostgreSQL stores no more than that. Clients
+     * never compare it with their own clock. A record the server has not seen yet has its `createdAt` here.
+     */
     val updatedAt: Instant
 
     /** Set by the server when the record is deleted. Deleted records are kept as tombstones. */
@@ -25,19 +28,21 @@ interface OwnedRecord : SyncRecord {
 /**
  * Describes one kind of synchronised record.
  *
+ * @param serverManaged JSON fields that only the server sets, besides `updatedAt` and `deletedAt`
+ * @param immutable JSON fields that are fixed once the record exists, besides `id`, `owner` and `createdAt`
  * @property name the value of `entity` in mutations and changes
- * @property serverManagedFields JSON fields that only the server sets, in addition to [ENVELOPE_FIELDS].
- * Clients do not send them in updates, and the server ignores them in every mutation.
  */
-data class SyncEntity(
+class SyncEntity(
     val name: String,
-    val serverManagedFields: Set<String> = emptySet(),
+    serverManaged: Set<String> = emptySet(),
+    immutable: Set<String> = emptySet(),
 ) {
-    /** All fields that an update cannot change. */
-    val readOnlyFields: Set<String> get() = ENVELOPE_FIELDS + IMMUTABLE_FIELDS + serverManagedFields
+    /** Clients do not send these fields, and the server ignores them in every mutation. */
+    val serverManagedFields: Set<String> = setOf("updatedAt", "deletedAt") + serverManaged
 
-    companion object {
-        val ENVELOPE_FIELDS = setOf("updatedAt", "deletedAt")
-        val IMMUTABLE_FIELDS = setOf("id", "createdAt")
-    }
+    /**
+     * Fields an update cannot change. The owner is one of them, because otherwise an update could move a record into
+     * the inventory of somebody else.
+     */
+    val readOnlyFields: Set<String> = serverManagedFields + setOf("id", "owner", "createdAt") + immutable
 }
