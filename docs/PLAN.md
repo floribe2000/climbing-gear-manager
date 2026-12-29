@@ -1,8 +1,8 @@
 # Climbing Gear Manager – Implementation Plan
 
-> Status: planning session finished 2026-09-18. This file is the hand-off document for
-> implementation (human or AI agent). First implementation step is to copy it into the
-> repository as `docs/PLAN.md` (see Milestone 0).
+> Status: planning session finished 2026-09-18, reviewed 2026-12-29 (login chain, sync rules,
+> release pipeline and scope corrected). This file is the hand-off document for
+> implementation (human or AI agent).
 
 ## 1. Context
 
@@ -23,7 +23,7 @@ come later. Every physical piece of gear carries a tough tag with a sequential I
 - later: plan outdoor trips with a group, define required gear per person / per team / per
   group by *type* (not model), and get suggestions who can lend what.
 
-The repository `climbing-gear` is empty (only `.idea/`). Everything
+The repository `climbing-gear-manager` holds only planning files. Everything
 below is greenfield.
 
 ## 2. Decisions made in this session
@@ -31,9 +31,9 @@ below is greenfield.
 | Topic | Decision |
 |---|---|
 | Stack | Kotlin Multiplatform + Compose Multiplatform (Android native app, Compose for Web on Kotlin/Wasm for desktop browsers), Ktor server |
-| Data | Server (Postgres) is source of truth; every client keeps a full local replica of the user's data (Room 3) plus an outbox; last-write-wins sync |
+| Data | Server (Postgres) is source of truth. The Android app keeps a full local replica of the user's data (Room 3, on disk) plus an outbox and works offline. The web app is **online only**: same code, but its Room database is in memory and is filled by a pull at every start, so nothing is stored in the browser (§6.1). Sync is last-write-wins per field (§6.2, §7) |
 | Hosting | Production on the user's existing k3s cluster: Kustomize manifests synced by GitOps (Flux/Argo), Traefik ingress. Reachable from the internet **only** through a Cloudflare Tunnel that forwards straight to Traefik: no public host IP, no port forwarding, no open inbound ports (§8.3). Cloudflare provides TLS and bot/DDoS protection. App at `gear.floribe2000.com`, Keycloak at `auth.floribe2000.com`. Postgres (CloudNativePG) and Keycloak are deployed by this plan. Local development uses Docker Compose with the same Traefik + oauth2-proxy wiring |
-| Auth | Multi-user from v1 against a dedicated Keycloak instance; each user has a private inventory. Users sign in with a self-registered Keycloak account or with Google, which is an optional identity provider inside Keycloak (§8.2). The apps, oauth2-proxy and the server only ever trust Keycloak's tokens. Android: OIDC Auth Code + PKCE in the app (bearer tokens). Web: login enforced by oauth2-proxy as a Traefik ForwardAuth middleware (session cookie, whole site behind login), tokens never reach browser JavaScript |
+| Auth | Multi-user from v1 against a dedicated Keycloak instance; each user has a private inventory. Accounts are **invite-only**: self-registration is off and the admin creates each account. Users sign in with their password or with Google, which is an optional identity provider inside Keycloak and only works for accounts that already exist (§8.2). The apps, oauth2-proxy and the server only ever trust Keycloak's tokens. Android: OIDC Auth Code + PKCE in the app (bearer tokens). Web: login enforced by oauth2-proxy as a Traefik ForwardAuth middleware (session cookie, whole site behind login), tokens never reach browser JavaScript |
 | Ownership | Every record has a polymorphic owner (`ownerType` USER now, GROUP later) so club/group-owned gear can be added without a data migration of item tables |
 | Scanning | Android only: camera + on-device OCR (ML Kit Text Recognition), tags are plain printed text, not QR/barcode. Desktop: typed ID / search. Later: manufacturer codes such as Petzl's Data Matrix (see §11, Later) |
 | Config | Categories fixed in code. Materials (intervals, lifetimes) and checklist questions are global, admin-editable data with seeded defaults |
@@ -49,7 +49,7 @@ below is greenfield.
 | Logging | Kermit everywhere. Clients: one logger per slice with Logcat/console writers. Server: Kermit with a custom `Slf4jLogWriter` so records flow through SLF4J → Logback (JSON, MDC, OTel bridge). No PII in logs (no tag notes, no e-mail addresses) |
 | Observability | Server instrumented by the OpenTelemetry Java agent; traces, metrics **and logs** exported over OTLP to an OpenTelemetry Collector that fans out to the existing Prometheus/Mimir and to Tempo + Loki (deployed by an optional kustomization, since the cluster has neither yet). Existing Grafana consumes all three. No client-side telemetry in v1 beyond a `traceparent` header |
 | Testing | Kotest 6 (framework + assertions + property testing) on all targets, JUnit 4 only for Android instrumented tests; every milestone ships with tests; CI blocks merges on failures |
-| Branches | `main` protected; `feature/<topic>` and `fix/<topic>` branches merged via PR |
+| Branches | `main` protected; `feature/<topic>`, `fix/<topic>` and (cloud sessions) `claude/<topic>` branches merged via PR |
 | Cost | The build and deployment pipeline must be free: public GitHub repo, standard hosted runners only, GHCR, Sigstore, Renovate/Dependabot, no metered SaaS; Docker Hub rate limits avoided via quay.io/ghcr.io/ECR-public images and a free Docker Hub login (see `docs/CI.md` §7). Server hosting is existing infrastructure and out of scope of this rule |
 
 ### Verified library versions (29 December 2026)
@@ -66,7 +66,7 @@ values for `gradle/libs.versions.toml` and the image tags; Renovate keeps them c
 | Gradle | 9.8.x (9.8.2) | Newest line covered by Kotlin 2.5.0 (documented up to 9.8.1; 9.8.2 is a patch on top). 9.9 is out but not covered yet |
 | KSP | 2.3.16 | Versioned independently of Kotlin since 2.3; used by Room and Kotest |
 | Compose Multiplatform | 1.13.0 | Web target is **Beta**; JS fallback mode exists for browsers without WasmGC. Needs `compileSdk` 37.1, which AGP 9.4 supports. The Compose compiler plugin always has the Kotlin version |
-| JVM | 21 (LTS) | Server runtime and Gradle JDK |
+| JVM | 21 (LTS) | Server runtime and Gradle JDK. Reviewed 2026-12-29: stay on 21, the set was tested on it and nothing needs Java 25. The version is set in one place (Gradle toolchain + base image) so the server can move to 25 later |
 | ktlint / ktlint-gradle | 1.8.0 / 15.0.1 | Set the ktlint version explicitly, the Gradle plugin defaults to 1.5.0 |
 | detekt | 2.0.0-alpha.8 (`dev.detekt`) | Pre-release on purpose: the last stable release (1.23.8, February 2025) predates Kotlin 2.5, alpha.8 is built against it. Move to 2.0.0 once released |
 | Kover | 0.9.9 | Coverage |
@@ -77,7 +77,7 @@ values for `gradle/libs.versions.toml` and the image tags; Renovate keeps them c
 | Library | Version | Notes |
 |---|---|---|
 | Ktor | 3.6.3 | Server (Netty) + multiplatform client; typed auth and OIDC plugin new in 3.6 |
-| Room | 3.0.3 | KMP targets Android/JVM/iOS/JS/WasmJS; `androidx.sqlite:sqlite-web` 2.7.1 Web-Worker driver persists in OPFS; all DAO functions are `suspend` or return `Flow`. 3.1.0 is at rc01 |
+| Room | 3.0.3 | KMP targets Android/JVM/iOS/JS/WasmJS; `androidx.sqlite:sqlite-web` 2.7.1 Web-Worker driver, used with an in-memory database on the web (no OPFS file, §6.1); all DAO functions are `suspend` or return `Flow`. 3.1.0 is at rc01 |
 | Navigation Compose, Lifecycle, Material 3 adaptive (JetBrains builds) | 2.10.0, 2.11.0, 1.3.0 | Multiplatform navigation, view models and adaptive layouts |
 | CameraX | 1.7.0 | Android scanner preview and `ImageAnalysis` |
 | ML Kit Text Recognition | 16.0.1 (`com.google.mlkit:text-recognition`) | Bundled Latin model, on-device |
@@ -93,7 +93,7 @@ values for `gradle/libs.versions.toml` and the image tags; Renovate keeps them c
 | Logback + logstash-logback-encoder | 1.6.10 / 9.0 | Server log backend and JSON console output; fed by Kermit through `Slf4jLogWriter`. Encoder 9 uses Jackson 3 |
 | OpenTelemetry Java agent / API | 2.34.0 / 1.69.1 | `-javaagent` in the server image; instruments Ktor 3/Netty, JDBC, HikariCP, kotlinx-coroutines (context propagation across suspension), Logback appender bridge for OTLP logs; `opentelemetry-api` + `opentelemetry-extension-kotlin` for custom spans in suspend code |
 | PostgreSQL | 18.7 | Not 19: Keycloak's documentation lists PostgreSQL 18 as its newest tested version, and app and Keycloak should run the same major |
-| CloudNativePG | 1.31.0 | Postgres operator for the app DB and the Keycloak DB, with scheduled backups |
+| CloudNativePG | 1.31.0 | Postgres operator for the app DB and the Keycloak DB, with scheduled backups through the Barman Cloud plugin (the built-in `barmanObjectStore` is removed in 1.32) |
 | Keycloak | 26.8.4 | Realm `gear`, clients `gear-app` (public, PKCE, Android) and `gear-web` (confidential, oauth2-proxy), realm role `gear-admin` |
 | oauth2-proxy | 7.15.6 | Web login enforcement as a Traefik ForwardAuth middleware; sessions in Valkey |
 | Valkey | 9.2.2 | Redis-protocol compatible, BSD-3 licensed |
@@ -164,8 +164,10 @@ climbing-gear/
     …client.scanning            #   TagScanner expect/actual (Android actual), scan screen
     …client.export              #   JSON export use case + share/download actual
     …client.dashboard           #   due-items home screen (reads inventory + inspections via their public APIs)
-    …client.core                #   AppDatabase (@Database listing all slices' entities), drivers, HttpClient, SyncEngine + registry,
-                                #   navigation contracts, design system/theme, string resources, Koin root
+    …client.core                #   drivers, HttpClient, SyncEngine + registry,
+                                #   navigation contracts, design system/theme, string resources
+    …client.shell               #   composition root, exempt from the slice rules: AppDatabase (@Database listing
+                                #   all slices' entities), Koin root, navigation graph assembly
   server/                       # Ktor 3.6, JVM 21. One package per slice + core:
     …server.inventory           #   Exposed tables, routes, sync handlers, seed data for this slice
     …server.inspections, …server.gearconfig, …server.account, …server.export
@@ -173,7 +175,7 @@ climbing-gear/
                                 #   Flyway, health, static web app hosting
   app/
     android/                    # Android entry point: MainActivity, OIDC redirect activity, CameraX/ML Kit wiring, DI start
-    web/                        # wasmJs entry point: index.html, ComposeViewport, service worker; no auth code
+    web/                        # wasmJs entry point: index.html, ComposeViewport; no auth code, no service worker
   deploy/
     compose/                    # local dev stack: docker-compose.yml, traefik/, oauth2-proxy.cfg, .env.example
     keycloak/realm-export.json  # shared by compose and k8s (ConfigMap)
@@ -197,6 +199,10 @@ Slice rules (enforced by ArchUnit on the JVM target of `client`, `contract` and 
   registries defined in core and wired in the app shell / server `Application.module()`.
 - Adding a slice = new package in `contract`, `client`, `server` + one line each in the
   Koin root, `AppDatabase` entity list, navigation graph and server routing. Nothing else.
+- Composition roots are the only code that may import every slice, and only the entry points
+  import them: `client.shell` (`AppDatabase`, Koin root, navigation graph) and `server.shell`
+  (`Application.module()`). Both are excluded from the ArchUnit slice rules. Room foreign keys
+  never cross a slice, because that would mean importing another slice's entity.
 
 ArchUnit expression of the rules (one `ArchitectureSpec` per module, `jvmTest`):
 `slices().matching("..client.(*)..").should().notDependOnEachOther().ignoreDependency(alwaysTrue(), resideInAPackage("..api.."))`,
@@ -216,12 +222,15 @@ creation never collides. Every syncable user entity carries an `owner: OwnerRef`
 
 ```kotlin
 enum class OwnerType { USER, GROUP }          // GROUP is reserved for later club/group-owned gear
-data class OwnerRef(val type: OwnerType, val id: String)   // id = Keycloak sub for USER; group UUID later
+data class OwnerRef(val type: OwnerType, val id: String)   // id = internal user UUID for USER (users.id, mapped from the Keycloak sub, §5); group UUID later
 ```
 
 Ownership rules from day one, so groups slot in later without touching item tables:
-- `owner` is stored as two columns (`owner_type`, `owner_id`) on every user entity;
-  uniqueness of `tagId` is per owner (`owner_type, owner_id, tag_id`).
+- `owner` is stored as two columns (`owner_type`, `owner_id`) on every user entity.
+  A `tagId` should be unique per owner among live items, but this is **not** a database
+  constraint: two offline devices can create the same tag, a soft-deleted item must not block
+  its tag, and a rejected create would lose data. Duplicates among non-deleted items are found
+  by a query and shown as a warning that the user resolves.
 - Access is decided by one function `AccessPolicy.canRead/canWrite(user, ownerRef)` in
   `core`; v1 implementation: `ownerRef == OwnerRef(USER, user.id)`. Adding groups means
   extending this function plus a `groups`/`group_members` table, not rewriting queries.
@@ -280,24 +289,26 @@ question through `failAnswer`. Questions are worded naturally and never negated 
 The inspection wizard therefore must not style "yes" as good and "no" as bad; it highlights an
 answer as failing only when it equals `failAnswer`.
 
-### 4.3 User entities (`contract.inventory`: GearItem, Kit, KitItem; `contract.inspections`: the rest)
+### 4.3 User entities (`contract.inventory`: GearItem, Kit; `contract.inspections`: the rest)
 
 ```kotlin
 data class GearItem(
   id, owner: OwnerRef,
-  tagId: String,                    // user-visible ID, normalised (trim, uppercase); unique per owner
+  tagId: String,                    // user-visible ID, normalised (trim, uppercase); duplicates per owner are flagged, not rejected
   category: Category, materialId,
+  checkIntervalDaysOverride: Int?,                // per-item values that win over the material: manufacturer rules and
+  maxLifetimeFromManufactureDaysOverride: Int?,   // mixed-material gear (a quickdraw's sling ages, its carabiners do not)
   brand: String?, model: String?,   // used for implicit grouping "12× Petzl Spirit"
   name: String?,                    // optional label
   attributes: Map<String, String>,  // category-specific facts: rope.lengthM, rope.diameterMm, sling.lengthCm, ... (validated by category schema in domain)
   purchaseDate: LocalDate?, manufactureDate: LocalDate?, firstUseDate: LocalDate?,
   condition: Condition,
-  lastInspectionDate: LocalDate?,   // denormalised from latest Inspection for fast lists
+  lastInspectionDate: LocalDate?,   // derived: newest non-deleted Inspection; set by the server (§5), read-only for clients
   notes: String?, retiredAt: LocalDate?, retiredReason: String?,
   createdAt, updatedAt, deletedAt?)
 
-data class Kit(id, owner: OwnerRef, name, description?, sortOrder, createdAt, updatedAt, deletedAt?)
-data class KitItem(kitId, itemId, position)              // many-to-many
+data class Kit(id, owner: OwnerRef, name, description?, sortOrder, itemIds: List<String> /* ordered */,
+  createdAt, updatedAt, deletedAt?)                       // no separate KitItem entity: it would need its own sync envelope
 
 data class InspectionSession(                              // one "annual check" run
   id, owner: OwnerRef, title, startedAt, finishedAt?, itemIds: List<String> /* scope snapshot */, notes?)
@@ -329,21 +340,23 @@ object CheckRules {
     if (item.condition == RETIRED) return null
     val base = item.lastInspectionDate ?: item.firstUseDate ?: item.purchaseDate ?: return null
     val interval = when (item.condition) {
-      WORN -> material.wornCheckIntervalDays ?: (material.checkIntervalDays / 2)
-      else -> material.checkIntervalDays
+      WORN -> material.wornCheckIntervalDays ?: ((item.checkIntervalDaysOverride ?: material.checkIntervalDays) / 2)
+      else -> item.checkIntervalDaysOverride ?: material.checkIntervalDays
     }
     return base.plus(interval, DAY)
   }
   fun retireByDate(item, material): LocalDate? = listOfNotNull(
-      material.maxLifetimeFromManufactureDays?.let { d -> item.manufactureDate?.plus(d, DAY) },
+      (item.maxLifetimeFromManufactureDaysOverride ?: material.maxLifetimeFromManufactureDays)?.let { d -> item.manufactureDate?.plus(d, DAY) },
       material.maxLifetimeFromFirstUseDays?.let { d -> item.firstUseDate?.plus(d, DAY) }
   ).minOrNull()
   fun status(item, material, today, dueSoonWindowDays = 30): DerivedStatus   // precedence: RETIRED > DO_NOT_USE(DAMAGED) > RETIRE_DUE > CHECK_OVERDUE > RETIRE_DUE_SOON > CHECK_DUE_SOON > MISSING_DATA > OK
+  fun missingData(item, material): Boolean   // a rule cannot be evaluated: no base date for the next check, or the lifetime is limited but
+                                             // manufactureDate is missing. Shown as a marker next to the status, never hidden by it
 }
 object InspectionRules {
   fun outcomeFromAnswers(questions, answers): InspectionOutcome   // any failing answer (YES_NO: value == failAnswer; CHOICE: value in failChoices) → FAIL, else PASS (user can override to PASS_WITH_WEAR / RETIRE)
-  fun conditionAfter(outcome, previous): Condition                // PASS→GOOD (NEW stays NEW only if no first use), PASS_WITH_WEAR→WORN, FAIL→DAMAGED, RETIRE→RETIRED
-  fun apply(item, inspection): GearItem                            // sets condition, lastInspectionDate, retiredAt
+  fun conditionAfter(outcome, previous): Condition                // PASS keeps the previous condition (WORN stays WORN, wear does not heal; NEW→GOOD once used; DAMAGED→GOOD after a repair), PASS_WITH_WEAR→WORN, FAIL→DAMAGED, RETIRE→RETIRED
+  fun apply(item, inspection): GearItem                            // sets condition and retiredAt; lastInspectionDate is derived from the inspections
 }
 object TagIds {
   fun normalise(raw: String): String                               // trim, uppercase, collapse inner whitespace
@@ -361,10 +374,11 @@ Slice packages (`server.inventory`, `server.inspections`, `server.gearconfig`,
 slices in `Application.module()`.
 
 - **Auth:** bearer JWT validated against Keycloak JWKS (`ktor-server-auth-jwt` with
-  `JwkProviderBuilder`, issuer/audience from env). `userId = sub`. Role `gear-admin` from
-  `realm_access.roles`. First request upserts a `users` row (sub, preferred_username, email).
-  Users self-register on Keycloak (registration enabled in the realm; email verification on
-  once SMTP is configured) or sign in with Google through Keycloak (§8.2). Both end in the same
+  `JwkProviderBuilder`, issuer/audience from env). `userId` is the internal id of the `users` row for this issuer and `sub`. Role `gear-admin` from
+  `realm_access.roles`. First request upserts a `users` row (internal UUID `id`, issuer, `sub`, preferred_username, email). The internal id, not the Keycloak `sub`, is the owner id everywhere, so a rebuilt Keycloak database can be re-linked without touching inventory data.
+  Accounts are invite-only: the admin creates each user in Keycloak, which mails a link to
+  verify the address and set a password; self-registration is off. Users sign in with their
+  password or with Google through Keycloak (§8.2). Both end in the same
   kind of Keycloak token, so the server has no Google-specific code. The server never trusts
   client-supplied owner fields: every write goes through `AccessPolicy` and a write with an owner the caller may not use is `REJECTED`.
   There is exactly **one** authentication path: `Authorization: Bearer <JWT>`. Android sends
@@ -376,15 +390,21 @@ slices in `Application.module()`.
   before any handler runs. Together with the proxy's `SameSite=Lax` cookie this blocks
   cross-site form posts. No CORS allow-list in production (same origin only).
 - **Persistence:** Postgres 18, Exposed DSL, Flyway migrations in `server/src/main/resources/db/migration`.
-  Tables mirror §4 plus `users` (sub, username, e-mail, `timezone`, `locale`), `user_settings`, `sync_mutations` (idempotency), `change_log` (see §7).
+  Tables mirror §4 plus `users` (id, issuer, sub, username, e-mail), `user_settings` (the only place for timezone and locale), `sync_mutations` (idempotency). There is no change log: pull reads the entity tables by `server_seq`.
   Every syncable table has `server_seq BIGINT` from one global sequence, set on every insert/update/soft-delete.
+  Every writing transaction first takes one advisory lock (`pg_advisory_xact_lock`) and only then draws
+  sequence values. Transactions therefore commit in sequence order, and a client that stores the highest
+  `server_seq` it has seen can never skip a record that commits late. Write volume is tiny, so serialising
+  writes costs nothing. `last_inspection_date` on items is set by the server from the newest non-deleted
+  inspection and is never taken from a client.
 - **Routes (`/api/v1`)**, DTOs in each slice's `contract` package; the sync endpoint lives in
   `server.core` and dispatches per entity to the slice's `SyncHandler`:
-  - `GET  /me` → user + roles
-  - `POST /sync/push` `{ mutations: [ { mutationId, entity, op: CREATE|UPDATE|DELETE, payload, baseUpdatedAt? } ] }` → `[ { mutationId, result: APPLIED|ALREADY_APPLIED|OVERWROTE_NEWER|REJECTED, reason? } ]`
+  - `GET  /me` → user + roles + `minClientVersion` (§6.2)
+  - `POST /sync/push` `{ mutations: [ { mutationId, entity, op: CREATE|UPDATE|DELETE, payload /* UPDATE: changed fields only */, baseUpdatedAt? } ] }` → `[ { mutationId, result: APPLIED|ALREADY_APPLIED|OVERWROTE_NEWER|REJECTED, reason? } ]`
   - `GET  /sync/pull?since=<seq>&limit=500` → `{ changes: [ { entity, record | tombstone, serverSeq } ], next: <seq>, hasMore }` (own records + global config)
   - Plain REST for non-sync clients and admin tooling: `GET/POST/PUT/DELETE /items`, `/kits`, `/inspections`, `/sessions`; `GET /config/materials|questions`, admin-only `POST/PUT/DELETE` on those.
   - `GET /export` → JSON of the user's full data (same schema as client-side export).
+  - `DELETE /me` → account deletion: hard-deletes the user's records, tombstones and `users` row. The Keycloak account is removed by the admin.
   - `GET /healthz`, `GET /readyz`.
 - Serves the `app/web` distribution as static files under `/app/` (single container), with `/`
   redirecting to `/app/` until a landing page exists. CORS only needed for local dev.
@@ -403,7 +423,7 @@ slices in `Application.module()`.
   in `server/src/main/resources/logback.xml` with a stdout appender using the logstash JSON
   encoder (one JSON line per event, MDC included; a `logback-dev.xml` with a plain pattern for
   local runs). Ktor `CallId` (generated per request, echoed as `X-Request-Id`) and
-  `CallLogging` put `callId`, `userId` (sub, never e-mail) and route into MDC; the OTel agent
+  `CallLogging` put `callId`, `userId` (internal id, never e-mail) and route into MDC; the OTel agent
   adds `trace_id`/`span_id` to MDC automatically. Levels: `INFO` for lifecycle and sync
   summaries, `DEBUG` for per-record sync detail (off in prod), `WARN` for `OVERWROTE_NEWER`
   and rejected mutations, `ERROR` only for failures that need a human. Never log payloads,
@@ -444,13 +464,20 @@ slices in `Application.module()`.
 ### 6.1 Local database (Room 3)
 
 Each slice declares its own Room entities and DAOs in its `client.<slice>` package (§4 tables
-1:1). `client.core` owns `AppDatabase` (`@Database` listing every slice's entities), the
+1:1). `client.shell` owns `AppDatabase` (`@Database` listing every slice's entities); `client.core` owns the
 `sync_state(cursor)` and `outbox(mutationId, entity, op, payloadJson, createdAt, attempts,
 lastError)` tables, drivers (`BundledSQLiteDriver` on Android/JVM, `WebWorkerSQLiteDriver` with
-OPFS on wasmJs), schema export and migrations (one schema, versioned centrally; each migration
+an in-memory database on wasmJs), schema export and migrations (one schema, versioned centrally; each migration
 names the slice it serves). Migrations are tested with `MigrationTestHelper` (JVM). DAOs expose
 `Flow` for lists and `suspend` for writes. Derived status is computed by the contract rules
 at read time (never stored).
+
+**Web is online only.** The browser keeps no data. The wasmJs database is in memory, a full pull
+fills it at every start, and writes go through the same outbox and are pushed at once. Without a
+connection or a session the web app shows a banner and blocks edits instead of queueing them.
+There is no OPFS file, no service worker and no offline shell, so two open tabs, data left behind
+on a shared PC and unsynced edits lost to storage eviction cannot occur. The first web build in M0
+proves that the worker driver opens an in-memory database.
 
 ### 6.2 Repositories and sync engine
 
@@ -464,10 +491,22 @@ at read time (never stored).
   (2) pull since cursor, upsert/tombstone locally, advance cursor. Runs on app start, on
   network regain, debounced 5 s after a local write, and on pull-to-refresh. Single-flight
   (mutex). Reports `SyncStatus` (idle / syncing / offline / error) to the UI.
-- Conflict rule: last write wins on the server by arrival; if the server record's `updatedAt`
-  is newer than the mutation's `baseUpdatedAt`, the server still applies it but answers
+- Conflict rule: last write wins **per field**, by arrival on the server. An `UPDATE` mutation
+  carries only the fields the user changed, so a stale device cannot revert fields it did not
+  touch (for example an inspection result recorded on another device), and an older app version
+  cannot wipe fields it does not know. If the server record's `updatedAt` is newer than the
+  mutation's `baseUpdatedAt`, the server still applies the changed fields but answers
   `OVERWROTE_NEWER`; the client logs it and shows a non-blocking notice. Good enough for one
   owner editing from two devices; revisit for group features.
+- Mutation results: `APPLIED`, `ALREADY_APPLIED` and `OVERWROTE_NEWER` remove the mutation from
+  the outbox. A network or 5xx error keeps it for a retry with backoff. `REJECTED` is final: the
+  mutation moves to a dead-letter table, the local record is restored from the server, mutations
+  for other records continue, and the user sees what was rejected and why.
+- A pull never overwrites fields of a record that still has pending outbox mutations: pulled
+  values are applied underneath and the pending change stays on top until it is pushed.
+- Version skew: clients ignore unknown JSON fields and decode unknown enum values to a fallback
+  that survives a round trip. `GET /me` returns `minClientVersion`; an older app shows "update
+  required" and stops syncing instead of failing.
 
 ### 6.3 Auth session (`client.account`)
 
@@ -477,7 +516,9 @@ other slice and `client.core` only see this interface.
 
 - **Android actual:** `kotlin-multiplatform-oidc`, Auth Code + PKCE with discovery against
   Keycloak client `gear-app`, custom-scheme redirect `climbinggear://auth`, tokens in
-  `EncryptedSharedPreferences`; the Ktor client installs a bearer provider that refreshes on 401.
+  the library's token store or DataStore encrypted with a Keystore key (`EncryptedSharedPreferences` is
+  deprecated); the Ktor client installs a bearer provider that refreshes on 401. A refresh that fails
+  for lack of network never signs the user out; only an `invalid_grant` answer does, and local data stays.
   Google login needs no app code or Google SDK: the button is on Keycloak's login page, which
   opens in a Custom Tab. Google rejects logins from an embedded WebView, and the library falls
   back to one when no Custom Tabs browser is installed; password login is the way in there.
@@ -487,9 +528,8 @@ other slice and `client.core` only see this interface.
   navigates to `/oauth2/sign_out?rd=<keycloak end-session url>`. The Ktor client sends no
   auth header; the browser attaches the proxy's session cookie automatically (same origin).
   A 401 from `/api/*` (expired session, proxy returns 401 for API routes instead of redirecting)
-  flips `state` to `SignedOut`; the UI shows a "session expired, sign in again" banner and keeps
-  working on the local replica. Sync resumes after re-login. No unsaved work is lost because
-  writes are local-first.
+  flips `state` to `SignedOut`; the UI shows a "session expired, sign in again" banner and
+  blocks edits until the user has signed in again (the web app is online only, §6.1).
 
 ### 6.4 UI (Compose Multiplatform, per slice)
 
@@ -550,29 +590,27 @@ resources; dates via `kotlinx-datetime` + platform formatter.
   SDK 37, compile SDK 37.1. The `TagScanner` Android actual (CameraX `ImageAnalysis` + ML Kit `TextRecognition`,
   Latin, on-device, CAMERA permission flow) lives in `client.scanning`'s `androidMain`, not in
   the app module.
-- `app/web`: wasmJs `main()` → `ComposeViewport`, `index.html` with loading indicator, service
-  worker caching the shell (wasm/js/resources) so the app opens offline. The shell is only
-  cached after a successful login because the proxy gates every path; the service worker must
-  never cache `/oauth2/*` or `/api/*`. The worker is a small hand-written file (not generated
-  by a bundler) with separate `install`/`fetch` handlers so a `push`/`notificationclick`
-  pair can be added later for Web Push reminders. Optionally also a Kotlin/JS fallback build
+- `app/web`: wasmJs `main()` → `ComposeViewport`, `index.html` with loading indicator. No
+  service worker in v1, because the web app is online only (§6.1). Web Push reminders later add
+  a small hand-written worker with `push`/`notificationclick` handlers only. Optionally also a Kotlin/JS fallback build
   for old browsers (decide after first web build).
 
 ## 7. Sync data contract (summary)
 
-- Syncable entities: `GearItem`, `Kit`, `KitItem`, `InspectionSession`, `Inspection` (answers
+- Syncable entities: `GearItem`, `Kit`, `InspectionSession`, `Inspection` (answers
   embedded as JSON), `UserSettings`, and read-only `Material`, `ChecklistQuestion`.
 - Record envelope fields: `id`, `owner` (`ownerType` + `ownerId`; absent for global config),
   `updatedAt` (server clock), `deletedAt?`, `serverSeq`.
-- Client cursor = highest `serverSeq` seen. Pull returns records with `serverSeq > cursor`
+- Client cursor = highest `serverSeq` seen. This is only safe because writes are serialised by the advisory lock (§5). Pull returns records with `serverSeq > cursor`
   where `owner IN user.ownerRefs() OR owner IS NULL`, ordered by `serverSeq`, paginated.
   When groups arrive, a membership change resets the client's cursor for that group's
   records (server sends `resync: true`), so the local replica picks up pre-existing items.
 - Local Room tables are keyed the same way; a user who logs into a different account on the
-  same device gets a separate database file (`gear-<sub>.db`) so replicas never mix.
+  same device gets a separate database file (`gear-<userId>.db`) so replicas never mix.
 - Mutation idempotency: `mutationId` (UUID) stored in `sync_mutations`; replays answer
   `ALREADY_APPLIED`.
-- Deletes are soft everywhere; tombstones are kept (small data set, simplifies sync).
+- Deletes are soft everywhere; tombstones are kept (small data set, simplifies sync). The one
+  hard delete is account deletion (`DELETE /me`), which removes all rows of that user.
 
 ## 8. Deployment (`deploy/`)
 
@@ -584,7 +622,7 @@ browser / Android
   → Cloudflare Tunnel (opened outbound by cloudflared in the cluster)   [prod only]
   → Traefik, plain HTTP inside the cluster       [prod]   /   Traefik on localhost   [dev]
   → Traefik router gear.floribe2000.com
-      middleware forwardAuth → oauth2-proxy /oauth2/auth
+      middleware forwardAuth → oauth2-proxy / (static upstream that answers 202)
         - session cookie valid   → 202, response header Authorization: Bearer <access token>
         - Android bearer token   → 202 (skip_jwt_bearer_tokens), header passed through
         - no session, path /api/ → 401 (api_routes)
@@ -593,14 +631,22 @@ browser / Android
   → server (Ktor) validates the JWT — the only auth path it knows
 ```
 
-`/oauth2/*` is routed by Traefik straight to oauth2-proxy (no middleware). Keycloak has its
-own router `auth.floribe2000.com` without middleware. In production the tunnel is the only way
+`/oauth2/*` is routed by Traefik straight to oauth2-proxy (no middleware).
+`/.well-known/assetlinks.json` is served without the middleware too: Android App Links only verify
+when Google can read it without a login. It lists the fingerprints of the Play signing key and of
+the upload key that signs the GitHub APK. Keycloak has its own router `auth.floribe2000.com`
+without middleware, limited to the paths `/realms/gear/` and `/resources/`; the admin console and
+the `master` realm are not reachable from the internet (admin access, §8.3). In production the tunnel is the only way
 in from the internet; there is no direct path to Traefik or to any host.
 
 ### 8.2 Components
 
-- **Keycloak 26** (`start --optimized`, realm import from a ConfigMap/`realm-export.json`):
-  realm `gear`, self-registration enabled, role `gear-admin`, two clients:
+- **Keycloak 26** (plain `start`, because `start --optimized` needs a custom-built image; realm
+  import from a ConfigMap/`realm-export.json`): realm `gear`, self-registration **off**
+  (invite-only: the admin creates users and Keycloak mails a link to verify the address and set
+  a password), SMTP configured from the first deployment, brute-force detection on, SSO session
+  idle and max set to 30 days (Keycloak's defaults of 30 minutes and 10 hours would make the
+  Android app ask for a login at almost every start), role `gear-admin`, two clients:
   - `gear-app` – public, PKCE, redirect URI `climbinggear://auth` (Android);
   - `gear-web` – confidential (secret from a k8s Secret / `.env`), redirect URI
     `https://gear.floribe2000.com/oauth2/callback` (dev: `http://gear.localhost/oauth2/callback`),
@@ -610,7 +656,7 @@ in from the internet; there is no direct path to Traefik or to any host.
   - `KC_PROXY_HEADERS=xforwarded`, hostname `auth.floribe2000.com`; Keycloak sits behind
     Cloudflare + Traefik and never terminates TLS itself.
 - **Google login (optional, inside Keycloak)**: Keycloak's built-in `google` identity provider in
-  realm `gear` adds a Google button to the login page, next to password login and registration.
+  realm `gear` adds a Google button to the login page, next to password login.
   - Realm export: `enabled`, `clientId` and `clientSecret` are the placeholders
     `${GOOGLE_IDP_ENABLED:false}`, `${GOOGLE_CLIENT_ID:}` and `${GOOGLE_CLIENT_SECRET:}`, so no
     credentials are committed. Default scopes (`openid profile email`), `storeToken=false`.
@@ -621,12 +667,15 @@ in from the internet; there is no direct path to Traefik or to any host.
     *External*, publishing status *In production*. These basic scopes need no Google app
     verification; Google shows the domain instead of the app name until the optional brand
     verification is done.
-  - Accounts: the first Google login creates a normal Keycloak user with its own `sub`.
+  - Accounts: Google never creates an account, because accounts are invite-only. The realm uses a
+    copy of the `first broker login` flow in which *Create User If Unique* is replaced by *Detect
+    Existing Broker User*, so a Google account whose address matches no existing user is refused.
+    Not tested yet: prove it on staging before Google is switched on.
     `trustEmail=true`, because Google reports whether the address is verified. If the
     address already belongs to a Keycloak account, the default `first broker login` flow asks the
     user to prove ownership of that account (e-mail link, or its password without SMTP) before
-    linking. Never use the auto-link authenticator: with open self-registration it allows account
-    takeover. Set up SMTP and e-mail verification before turning Google on in production.
+    linking. Never use the auto-link authenticator. SMTP and verified addresses are there from the
+    first deployment (see above).
   - Dev and CI: Google only accepts redirect hosts with a public top-level domain (or plain
     `localhost`), so `auth.localhost` cannot complete a real Google login. It stays off in dev, CI
     checks the button and the redirect with dummy credentials, and real logins are tested on
@@ -635,21 +684,27 @@ in from the internet; there is no direct path to Traefik or to any host.
     unavailable, password login still works, but only for users who have set a password.
 - **oauth2-proxy 7.x**: provider `keycloak-oidc`, client `gear-web`, `reverse_proxy=true`,
   `cookie_secure=true`, `cookie_samesite=lax`, `cookie_domains=gear.floribe2000.com`,
-  `session_store_type=redis` with `redis_connection_url=redis://valkey:6379` (oauth2-proxy speaks the Redis protocol; Valkey is a drop-in), `set_authorization_header=true`, `skip_jwt_bearer_tokens=true`
+  `session_store_type=redis` with `redis_connection_url=redis://valkey:6379` (oauth2-proxy speaks the Redis protocol; Valkey is a drop-in), `upstreams=static://202`, header injection that builds `Authorization: Bearer` from the **`access_token`** claim (not `set_authorization_header`: it sends the ID token, which has the wrong audience and no roles), `skip_jwt_bearer_tokens=true`
   with `extra_jwt_issuers=<keycloak issuer>=gear-api`, `api_routes=^/api/`,
   `skip_auth_routes=^/healthz$`, `cookie_refresh` shorter than the access-token lifetime
-  (transparent refresh), `whitelist_domains` limited to the app host.
+  (transparent refresh), `whitelist_domains` limited to the app host. oauth2-proxy refuses users whose `email_verified`
+  claim is false, so every account needs a verified address (the invite mail provides it). Dev and CI
+  use a Mailpit container as SMTP server and never set `insecure_oidc_allow_unverified_email`.
 - **Valkey 9** for oauth2-proxy sessions (no persistence; a restart only signs web users out). Chosen over Redis for its BSD-3 license; wire-compatible, so the oauth2-proxy config is unchanged except the hostname.
 - **Postgres** via **CloudNativePG**: one `Cluster` for the app (`gear`), one for Keycloak, each
-  with a `ScheduledBackup` to an S3-compatible bucket (or a PVC target if none exists).
+  with a `ScheduledBackup` through the Barman Cloud plugin to the owner's existing S3-compatible
+  storage, which must sit on hardware separate from the cluster. CloudNativePG cannot back up to a
+  plain PVC. Endpoint and credentials come from a Secret and are never committed.
   Dev: plain `postgres:18` container.
 - **server**: Deployment with 1–2 replicas (stateless), readiness `/readyz`, liveness `/healthz`,
   resources set, non-root image. Connection secret produced by CNPG.
 - **Traefik**: k3s' bundled Traefik v3. Resources: `IngressRoute` (or `Ingress` + annotations)
   for `gear.floribe2000.com` with the `forwardAuth` `Middleware`
-  (`address: http://oauth2-proxy:4180/oauth2/auth`, `trustForwardHeader: true`,
+  (`address: http://oauth2-proxy:4180/`, `trustForwardHeader: true`,
   `authResponseHeaders: [Authorization]`), a second router for `/oauth2` to oauth2-proxy without
-  middleware, and one for `auth.floribe2000.com` to Keycloak.
+  middleware, and one for `auth.floribe2000.com` to Keycloak that matches only `/realms/gear/` and `/resources/`.
+  The forwardAuth address is oauth2-proxy's root, not `/oauth2/auth`: that endpoint only answers 202
+  or 401 and never redirects a browser to the login.
 - **Cloudflare**: `cloudflared` runs in the cluster (existing). The tunnel routes the app and
   Keycloak hostnames (prod and staging) to Traefik's in-cluster Service and to nothing else;
   Traefik does all further routing. Network rules are in §8.3.
@@ -704,13 +759,14 @@ in from the internet; there is no direct path to Traefik or to any host.
   cookie secret, Keycloak admin password, SMTP, Google client ID and secret (optional). Secret tooling follows whatever the cluster
   already uses (decide in M2, one line in the ADR).
 - `deploy/k8s/overlays/{staging,prod}`: hostnames, image tag, replica count, resource limits.
-  Image tags are bumped by CI (commit to the overlay or Flux/Argo image automation).
+  Image tags: CI pins staging on the `deploy/staging` branch (`docs/CI.md` §3); prod is bumped by the promotion PR.
 - `deploy/compose`: `docker-compose.yml` with `traefik` (same `forwardAuth` middleware via a
-  file-provider config), `oauth2-proxy`, `valkey`, `keycloak` (`start-dev --import-realm`),
+  file-provider config), `oauth2-proxy`, `valkey`, `keycloak` (`start-dev --import-realm`), `mailpit` (catches invite and verification mails),
   `postgres`, and optionally `server` (profile `full`; by default the server runs from Gradle
   on the host and Traefik targets `host.docker.internal`). Hostnames `gear.localhost` and
-  `auth.localhost` resolve without `/etc/hosts` edits. `.env.example` lists every variable.
-- Bootstrap doc (`docs/deploy.md`): first registered user is granted `gear-admin` in the
+  `auth.localhost` resolve without `/etc/hosts` edits in the browser; inside the Compose network
+  Traefik carries both names as network aliases, so oauth2-proxy and the server reach the same issuer URL. `.env.example` lists every variable.
+- Bootstrap doc (`docs/deploy.md`): the admin creates users (invite-only) and grants the first one `gear-admin` in the
   Keycloak admin console; how to rotate the client secret; how to set up Google
   login (§8.2); restore from a CNPG backup; tunnel routes, DNS records and the exposure check from §12.
 
@@ -732,8 +788,8 @@ existing Grafana ◀── datasources: Prometheus/Mimir, Tempo, Loki (provision
 - The server knows exactly one endpoint: `OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector.<ns>:4317`,
   `OTEL_SERVICE_NAME=gear-server`, `OTEL_RESOURCE_ATTRIBUTES=deployment.environment=<staging|prod>,service.version=<image tag>`,
   `OTEL_LOGS_EXPORTER=otlp`, `OTEL_METRICS_EXPORTER=otlp`, `OTEL_TRACES_EXPORTER=otlp`,
-  `OTEL_TRACES_SAMPLER=parentbased_traceidratio` with ratio 1.0 on staging and 0.2 on prod
-  (errors are always kept via the collector's tail sampling if traffic ever warrants it).
+  `OTEL_TRACES_SAMPLER=parentbased_always_on` everywhere: traffic is tiny, and the "last sync id"
+  lookup needs every trace.
 - Stdout still carries JSON logs (kubectl logs / docker logs stay useful); Loki receives the
   OTLP copy with trace context. If the cluster later gets Alloy log scraping, switch by
   setting `OTEL_LOGS_EXPORTER=none`; nothing else changes.
@@ -799,7 +855,7 @@ Definition of done per task: code + tests + docs/ADR if a decision was made + gr
 - **Commits:** imperative mood, summary ≤ 72 chars (e.g. `Add next-check-date rule for worn items`).
   Body optional, only when it adds value, brief, separated from the summary by a blank line.
   One logical change per commit.
-- **Branches:** `main` protected; feature branches `feature/<topic>`, fixes `fix/<topic>`; squash or
+- **Branches:** `main` protected; feature branches `feature/<topic>`, fixes `fix/<topic>`, cloud sessions `claude/<topic>`; squash or
   rebase merge via PR with CI green.
 - **Linting / formatting:** ktlint with the `ktlint_official` code style.
   - Gradle: `org.jlleitschuh.gradle.ktlint` plugin applied to every module; `ktlintCheck` is
@@ -833,7 +889,7 @@ Definition of done per task: code + tests + docs/ADR if a decision was made + gr
 Each milestone is shippable and ends with green CI. Estimated sizes are relative (S/M/L).
 
 ### M0 – Repository bootstrap (S)
-- `git init`, copy this plan to `docs/PLAN.md`, `.gitignore`, `README.md`, ADR skeleton.
+- `.gitignore`, `README.md`, ADR skeleton.
 - Gradle version catalog; modules `core`, `contract`, `client`, `server`, `app/android`,
   `app/web` with targets per §3 (empty "hello" per platform); slice packages created empty
   with a `package-info`-style README line each.
@@ -844,10 +900,14 @@ Each milestone is shippable and ends with green CI. Estimated sizes are relative
   profiles and the PR-duplicate gate, `nightly.yml`; `release.yml` can be added in M7 but its
   version plumbing (`-Pversion`, `versionCode` derivation + test) is set up now. Branch
   protection on `main` with the required checks listed there. `renovate.json`.
+  CI jobs are phased in with the code they test (`docs/CI.md` §2), so the image, Compose, staging
+  and Play jobs are not part of M0.
 - Aggregate Gradle tasks `check` (= quick) and `fullCheck` (= full minus Docker) so local and
   CI use the same definition of green.
 - Tests: one trivial `FunSpec` per module and target (JVM, wasmJs, Android unit) so the
   pipeline proves each Kotest runner works, plus one JUnit 4 instrumented smoke test.
+- Web proof: the wasmJs hello opens Room on the in-memory worker driver and renders one list
+  from it, so the web storage path is proven before M3.
 
 ### M1 – Slice contracts (M)
 - `core`: `OwnerRef`, `AccessPolicy`, sync envelope/mutation types, ids/dates.
@@ -872,13 +932,13 @@ Each milestone is shippable and ends with green CI. Estimated sizes are relative
   `deploy/k8s` Kustomize base + overlays (server, oauth2-proxy, Valkey, Keycloak, CNPG
   clusters, Traefik middleware/routes, secret placeholders); `docs/deploy.md` incl. the
   tunnel-only setup from §8.3, the Cloudflare rules from §8.4 and the first-run steps
-  (register user, grant `gear-admin`).
+  (create user, grant `gear-admin`).
 - Tests: Testcontainers Postgres, in-test JWKS issuer, route tests, sync semantics tests,
   cross-user isolation tests (B never pulls or edits A's records; forged owner → `REJECTED`),
   migration-from-empty test, compose integration job for the proxy login path.
 
 ### M3 – Client slices: data (L)
-- `client.core`: `AppDatabase` + drivers (Android/JVM/wasmJs), outbox, `SyncEngine` + handler
+- `client.core` and `client.shell`: `AppDatabase` + drivers (Android/JVM/wasmJs), outbox, `SyncEngine` + handler
   registry, `HttpClient` (with `traceparent` / `X-Request-Id` headers), Kermit loggers, Koin
   root, navigation contracts, theme skeleton.
 - `client.account`: `AuthSession` (Android actual with OIDC library + bearer refresh; web
@@ -911,7 +971,7 @@ Each milestone is shippable and ends with green CI. Estimated sizes are relative
   bitmap containing a tag ID through the ML Kit pipeline; manual test protocol in docs.
 
 ### M7 – Hardening and release v1.0 (M)
-- Offline shell for web (service worker), sync status UX (incl. "last sync id" for trace
+- Sync status UX (incl. "last sync id" for trace
   lookup), conflict notice, error reporting, CNPG backup/restore drill, `release.yml` as
   specified in `docs/CI.md` §4 (validate tag, versioned multi-arch image, signed APK/AAB,
   SBOM + cosign, GitHub Release from CHANGELOG, staging rollout, prod promotion PR),
@@ -961,8 +1021,8 @@ Each milestone is shippable and ends with green CI. Estimated sizes are relative
     due/overdue/retire-soon items with the same contract rules, de-duplicates against a
     `notification_log(userId, itemId, kind, sentAt)` so each transition (due-soon → overdue →
     retire-due) notifies once, and sends through registered channels:
-    - **Web Push** (VAPID, standard `Push API`) for the web app; the existing service worker
-      gets a `push` handler; server side via a small Java Web Push library. Free, no vendor.
+    - **Web Push** (VAPID, standard `Push API`) for the web app; a small service worker
+      with a `push` handler is added; server side via a small Java Web Push library. Free, no vendor.
     - **Android**: Firebase Cloud Messaging as the default transport (free, reliable, needs
       `google-services.json` and the FCM SDK in `app/android` only) with an optional
       **UnifiedPush** distributor (e.g. self-hosted ntfy) behind the same `PushTransport`
@@ -977,9 +1037,7 @@ Each milestone is shippable and ends with green CI. Estimated sizes are relative
     `dueSoonWindowDays`, `timezone` and `locale` (server needs them for R2); every screen has a
     stable deep-link route (`/app/items/<id>`, `/app/dashboard?status=OVERDUE`, Android
     `climbinggear://…`); the dashboard's due computation is a reusable `api` query
-    (`InventoryQueries.dueItems(window)`) rather than screen-local code; the web service worker
-    is written so a `push` event handler can be added without restructuring; `users` table
-    keeps `timezone`/`locale` columns from the first migration.
+    (`InventoryQueries.dueItems(window)`) rather than screen-local code.
   - Cost stays zero: FCM, Web Push and self-hosted ntfy are free; e-mail uses the existing SMTP.
   - Tests: due-transition logic and de-duplication are pure functions in `contract.reminders`
     (property-tested with fake clocks); senders are tested against fake transports; the
@@ -996,12 +1054,12 @@ Each milestone is shippable and ends with green CI. Estimated sizes are relative
    Exposure check: all public hostnames resolve to Cloudflare addresses only, and a port scan of
    the hosts' internet connection from outside the network (IPv4 and IPv6) finds no
    open port that leads to the cluster.
-2. Self-register two users via the Keycloak registration page, log in as user A from the web
+2. Create two users in the Keycloak admin console (invite-only), log in as user A from the web
    app (desktop browser) and from the Android app; both show an empty inventory and `synced`
    status. User B on another browser sees none of A's data at any point (also covered by a
    server test that pulls as B after A pushed).
-   Google login (staging): a new user signs in with Google on web and Android and gets the same
-   empty inventory on both. Signing in with a Google account whose address belongs to user A
+   Google login (staging): a Google account whose address matches no existing user is refused on
+   web and Android. Signing in with a Google account whose address belongs to user A
    does not open A's inventory until A's ownership is confirmed; afterwards both logins lead to
    the same inventory.
 3. On the phone, airplane mode: bulk-create 12 quickdraws `Q01`–`Q12`, create kit *Sport rack*,
@@ -1028,3 +1086,12 @@ Each milestone is shippable and ends with green CI. Estimated sizes are relative
   entity (needed by the future reminder scheduler); the server default applies until set.
 - Exact attribute schema per category (start with rope length/diameter, sling length, carabiner
   gate type, and extend by data, not code, if it grows).
+- Decided 2026-12-29: no iPhone support. The web app targets desktop browsers and is not tested on
+  phone screens.
+- Raised by the 2026-12-29 review, not decided: gate only `/api/` with the login instead of the
+  whole site; drop the REST CRUD routes for items, kits, inspections and sessions in v1 (no client
+  uses them); deploy a hello-world server with login to staging at the end of M2 instead of first
+  in M7; one CloudNativePG cluster with two databases instead of two clusters; lifetimes in months
+  or years instead of days; stable keys with localised labels for `choices`; apply the realm
+  declaratively (keycloak-config-cli) instead of a one-time import; local Android reminders
+  (phase R1) in v1.
