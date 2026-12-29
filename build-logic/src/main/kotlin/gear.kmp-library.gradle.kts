@@ -13,6 +13,11 @@ plugins {
 kotlin {
     jvmToolchain(catalog.version("java").toInt())
 
+    compilerOptions {
+        // Still marked as beta by Kotlin, but Room cannot do without it.
+        freeCompilerArgs.add("-Xexpect-actual-classes")
+    }
+
     jvm()
 
     @OptIn(ExperimentalWasmDsl::class)
