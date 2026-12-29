@@ -1,0 +1,40 @@
+package com.floribe2000.climbinggear.client
+
+import com.floribe2000.climbinggear.contract.account.UserInfo
+import com.floribe2000.climbinggear.contract.gearconfig.Material
+import com.floribe2000.climbinggear.contract.inventory.Category
+import com.floribe2000.climbinggear.contract.inventory.Condition
+import com.floribe2000.climbinggear.contract.inventory.GearItem
+import com.floribe2000.climbinggear.core.ownership.OwnerRef
+import kotlinx.datetime.LocalDate
+import kotlin.time.Clock
+import kotlin.time.Instant
+
+val testUser = UserInfo(id = "0b0e7a52-6d0a-4c39-8c5d-0f3f0c1b6a11", username = "anna")
+
+val testTime = Instant.parse("2026-06-15T10:00:00Z")
+val testDay = LocalDate(2026, 6, 15)
+
+object TestClock : Clock {
+    override fun now(): Instant = testTime
+}
+
+fun material(
+    id: String = "4d9c1df6-55a0-4c37-9f16-b5b0d4e8a001",
+    name: String = "Aluminium",
+) = Material(id = id, name = name, updatedAt = testTime)
+
+fun gearItem(
+    id: String,
+    tagId: String = "A12",
+    condition: Condition = Condition.GOOD,
+) = GearItem(
+    id = id,
+    owner = OwnerRef.user(testUser.id),
+    tagId = tagId,
+    category = Category.CARABINER,
+    materialId = material().id,
+    condition = condition,
+    createdAt = testTime,
+    updatedAt = testTime,
+)

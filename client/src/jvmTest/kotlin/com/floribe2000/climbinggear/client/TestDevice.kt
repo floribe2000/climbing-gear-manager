@@ -1,0 +1,62 @@
+package com.floribe2000.climbinggear.client
+
+import com.floribe2000.climbinggear.client.core.sync.Outbox
+import com.floribe2000.climbinggear.client.core.sync.SyncApiClient
+import com.floribe2000.climbinggear.client.core.sync.Synchronizer
+import com.floribe2000.climbinggear.client.gearconfig.MaterialSyncHandler
+import com.floribe2000.climbinggear.client.inspections.InspectionRepository
+import com.floribe2000.climbinggear.client.inspections.InspectionSyncHandler
+import com.floribe2000.climbinggear.client.inspections.LocalInspectionDates
+import com.floribe2000.climbinggear.client.inventory.GearItemSyncHandler
+import com.floribe2000.climbinggear.client.inventory.InventoryRepository
+import com.floribe2000.climbinggear.client.shell.openDatabase
+import com.floribe2000.climbinggear.contract.inventory.GearItem
+import kotlinx.coroutines.flow.first
+
+/** One installation of the app with its own database, but without the user interface. */
+class TestDevice(
+    server: FakeServer,
+    appVersion: String = "1.0.0",
+) : AutoCloseable {
+    val database = openDatabase()
+    val syncDao = database.syncDao()
+
+    private val outbox = Outbox(syncDao, TestClock)
+    private val dates = LocalInspectionDates(database.inspectionDao())
+
+    val inventory = InventoryRepository(database.gearItemDao(), dates, outbox, database)
+    val inspections =
+        InspectionRepository(database.inspectionDao(), inventory, outbox, database, testUser, TestClock)
+
+    private val api = SyncApiClient(server.api)
+
+    var synchronizer = synchronizer(appVersion)
+        private set
+
+    private fun synchronizer(appVersion: String) =
+        Synchronizer(
+            api = api,
+            dao = syncDao,
+            transactions = database,
+            handlers =
+                listOf(
+                    MaterialSyncHandler(database.materialDao()),
+                    GearItemSyncHandler(database.gearItemDao()),
+                    InspectionSyncHandler(database.inspectionDao()),
+                ),
+            appVersion = appVersion,
+            clock = TestClock,
+        )
+
+    fun updateApp(appVersion: String) {
+        synchronizer = synchronizer(appVersion)
+    }
+
+    suspend fun sync() = synchronizer.sync()
+
+    suspend fun items(): List<GearItem> = inventory.items().first()
+
+    suspend fun pending(): Int = syncDao.pendingCount().first()
+
+    override fun close() = database.close()
+}

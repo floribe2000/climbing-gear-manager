@@ -15,6 +15,12 @@ kotlin {
     )
 }
 
+/** An address that can be replaced for local tests, for example with `-Pgear.serverUrl=http://10.0.2.2:8080`. */
+fun addressOf(
+    property: String,
+    default: String,
+) = "\"" + providers.gradleProperty(property).getOrElse(default) + "\""
+
 configure<ApplicationExtension> {
     namespace = "com.floribe2000.climbinggear.android"
     compileSdk {
@@ -41,7 +47,38 @@ configure<ApplicationExtension> {
             libs.versions.android.targetSdk
                 .get()
                 .toInt()
+        // The scheme of the redirect address climbinggear://auth, which the login library listens to.
+        manifestPlaceholders["oidcRedirectScheme"] = "climbinggear"
+        buildConfigField("String", "SERVER_URL", addressOf("gear.serverUrl", "https://gear.floribe2000.com"))
+        buildConfigField(
+            "String",
+            "OIDC_ISSUER",
+            addressOf("gear.issuer", "https://auth.floribe2000.com/realms/gear"),
+        )
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    signingConfigs {
+        // The key is never in the repository. GitHub Actions gets it from the secrets of the repository.
+        val keystore = providers.environmentVariable("ANDROID_KEYSTORE_PATH").orNull
+        if (keystore != null) {
+            create("release") {
+                storeFile = file(keystore)
+                storePassword = providers.environmentVariable("ANDROID_KEYSTORE_PASSWORD").get()
+                keyAlias = "upload"
+                keyPassword = storePassword
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+            // Can be installed next to the signed app, so that trying something out never touches real data.
+            applicationIdSuffix = ".debug"
+        }
+        release {
+            signingConfig = signingConfigs.findByName("release")
+        }
     }
 
     compileOptions {
@@ -50,6 +87,7 @@ configure<ApplicationExtension> {
     }
 
     buildFeatures {
+        buildConfig = true
         compose = true
     }
 

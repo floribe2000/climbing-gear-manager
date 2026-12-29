@@ -26,21 +26,35 @@ kotlin {
             implementation(libs.compose.material3)
             implementation(libs.compose.resources)
             implementation(libs.compose.ui)
+            implementation(libs.kermit)
+            implementation(libs.koin.compose.viewmodel)
+            implementation(libs.koin.core)
+            implementation(libs.ktor.client.core)
+            implementation(libs.lifecycle.runtime.compose)
+            implementation(libs.lifecycle.viewmodel.compose)
+            implementation(libs.navigation.compose)
+            implementation(libs.navigationevent.compose)
             api(libs.androidx.room.runtime)
         }
         androidMain.dependencies {
             implementation(libs.androidx.sqlite.bundled)
+            implementation(libs.ktor.client.okhttp)
+            implementation(libs.oidc.appsupport)
         }
         jvmMain.dependencies {
             implementation(libs.androidx.sqlite.bundled)
         }
         wasmJsMain.dependencies {
             implementation(libs.androidx.sqlite.web)
+            implementation(libs.ktor.client.js)
             npm("climbing-gear-sqlite-worker", layout.projectDirectory.dir("sqlite-worker").asFile)
         }
         commonTest.dependencies {
             implementation(libs.compose.ui.test)
+            implementation(libs.ktor.client.mock)
         }
+        // Needs a database, which the Android tests on the host cannot open.
+        listOf(jvmTest, wasmJsTest).forEach { it.configure { kotlin.srcDir("src/databaseTest/kotlin") } }
         jvmTest.dependencies {
             implementation(libs.archunit)
         }
