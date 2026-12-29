@@ -35,7 +35,7 @@ below is greenfield.
 | Hosting | Production on the user's existing k3s cluster: Kustomize manifests synced by GitOps (Flux/Argo), Traefik ingress, exposed through a Cloudflare Tunnel with Cloudflare bot/DDoS protection. App at `gear.floribe2000.com`, Keycloak at `auth.floribe2000.com`. Postgres (CloudNativePG) and Keycloak are deployed by this plan. Local development uses Docker Compose with the same Traefik + oauth2-proxy wiring |
 | Auth | Multi-user from v1 against a dedicated Keycloak instance with self-registration; each user has a private inventory. Android: OIDC Auth Code + PKCE in the app (bearer tokens). Web: login enforced by oauth2-proxy as a Traefik ForwardAuth middleware (session cookie, whole site behind login), tokens never reach browser JavaScript |
 | Ownership | Every record has a polymorphic owner (`ownerType` USER now, GROUP later) so club/group-owned gear can be added without a data migration of item tables |
-| Scanning | Android only: camera + on-device OCR (ML Kit Text Recognition), tags are plain printed text, not QR/barcode. Desktop: typed ID / search |
+| Scanning | Android only: camera + on-device OCR (ML Kit Text Recognition), tags are plain printed text, not QR/barcode. Desktop: typed ID / search. Later: manufacturer codes such as Petzl's Data Matrix (see §11, Later) |
 | Config | Categories fixed in code. Materials (intervals, lifetimes) and checklist questions are global, admin-editable data with seeded defaults |
 | Lifetime | Track manufacture date + per-material max lifetime from v1 |
 | Photos | Not in v1; schema keeps room for attachments |
@@ -220,7 +220,8 @@ data class Material(
 
 data class ChecklistQuestion(
   id, category: Category, text: LocalizedText /* en, de */, helpText: LocalizedText?,
-  type: QuestionType, choices: List<String>?, failsIfNo: Boolean /* YES_NO: "no" answer implies FAIL */,
+  type: QuestionType, choices: List<String>?,
+  failAnswer: Boolean?,                                    // YES_NO only: the answer that implies FAIL (true = "yes", false = "no"); null = informational, never fails
   failChoices: List<String>?, sortOrder: Int, archived: Boolean)
 ```
 
@@ -228,6 +229,19 @@ Seeded defaults (Flyway migration on server): materials above; ~5-8 questions pe
 (rope: sheath damage, core feel, length measured, fall history; carabiner: gate action, burrs,
 corrosion, wear grooves; harness: stitching, buckles, tie-in wear; helmet: shell cracks, foam
 dents, straps; etc.). Questions are data, so adding one is an admin action, not a release.
+
+Which answer to a yes/no question is the bad one depends on the question, so it is set per
+question through `failAnswer`. Questions are worded naturally and never negated just to make
+"no" the failing answer:
+
+| Question | `failAnswer` |
+|---|---|
+| "Does the gate close and lock properly?" | `false` ("no" fails) |
+| "Can the gate be opened abnormally?" | `true` ("yes" fails) |
+| "Is the rope's middle mark still visible?" | `null` (recorded only) |
+
+The inspection wizard therefore must not style "yes" as good and "no" as bad; it highlights an
+answer as failing only when it equals `failAnswer`.
 
 ### 4.3 User entities (`contract.inventory`: GearItem, Kit, KitItem; `contract.inspections`: the rest)
 
@@ -290,7 +304,7 @@ object CheckRules {
   fun status(item, material, today, dueSoonWindowDays = 30): DerivedStatus   // precedence: RETIRED > DO_NOT_USE(DAMAGED) > RETIRE_DUE > CHECK_OVERDUE > RETIRE_DUE_SOON > CHECK_DUE_SOON > MISSING_DATA > OK
 }
 object InspectionRules {
-  fun outcomeFromAnswers(questions, answers): InspectionOutcome   // any failing answer → FAIL, else PASS (user can override to PASS_WITH_WEAR / RETIRE)
+  fun outcomeFromAnswers(questions, answers): InspectionOutcome   // any failing answer (YES_NO: value == failAnswer; CHOICE: value in failChoices) → FAIL, else PASS (user can override to PASS_WITH_WEAR / RETIRE)
   fun conditionAfter(outcome, previous): Condition                // PASS→GOOD (NEW stays NEW only if no first use), PASS_WITH_WEAR→WORN, FAIL→DAMAGED, RETIRE→RETIRED
   fun apply(item, inspection): GearItem                            // sets condition, lastInspectionDate, retiredAt
 }
@@ -737,7 +751,8 @@ Each milestone is shippable and ends with green CI. Estimated sizes are relative
 - `contract.inventory`, `contract.inspections`, `contract.gearconfig`: enums, entities,
   `CheckRules`, `InspectionRules`, `TagIds`, category attribute schemas, DTOs.
 - Table-driven tests covering: no dates → null; WORN halves interval; retire-by min of both
-  rules; status precedence; natural ordering; OCR candidate fuzzing; DTO round-trips.
+  rules; status precedence; YES_NO outcome for `failAnswer` true / false / null; natural
+  ordering; OCR candidate fuzzing; DTO round-trips.
 
 ### M2 – Server: auth, persistence, REST, sync (L)
 - `server.core`: JWT auth with Keycloak JWKS, role gating, `AccessPolicy` wiring, CSRF
@@ -780,7 +795,8 @@ Each milestone is shippable and ends with green CI. Estimated sizes are relative
 ### M5 – Client slices: inspections and gearconfig UI (M)
 - `client.inspections`: session creation with scope, wizard, answers → outcome → condition,
   resume, history composable exposed via `api` and embedded in item detail; dashboard counts
-  driven by real data. `client.gearconfig`: admin screens for materials + questions.
+  driven by real data. `client.gearconfig`: admin screens for materials + questions
+  (for YES_NO questions the admin picks the failing answer: yes, no or none).
 - Tests: wizard flow UI tests, `InspectionRules.apply` integration via repository, admin gating.
 
 ### M6 – Scanning slice (M)
@@ -809,6 +825,13 @@ Each milestone is shippable and ends with green CI. Estimated sizes are relative
   item tables is required because `owner_type`/`owner_id` exist from v1.
 - **Attachments/photos**: `Attachment` entity, server disk/S3 storage, upload in outbox.
 - **CSV import** with column mapping and preview.
+- **Manufacturer code scanning**: Petzl marks its PPE with a Data Matrix code (looks similar to
+  a QR code) that contains the individual serial number. Add ML Kit Barcode Scanning
+  (on-device, supports Data Matrix and QR) next to the OCR in the `TagScanner` Android actual,
+  and a nullable `manufacturerSerial` on `GearItem`. Scanning a known serial opens the item, an
+  unknown one offers to create an item with the serial prefilled. The serial is stored in
+  addition to the user's own `tagId` and does not replace it. Check during implementation what
+  other manufacturers encode. Purely additive, so nothing needs to be prepared in v1.
 - **Trip planning (multi-user)**: `Trip`, `TripMember`, `Team`, `GearRequirement(scope:
   INDIVIDUAL|TEAM|GROUP, category, constraints: attribute predicates e.g. rope.lengthM ≥ 60,
   quantity)`, `ItemAvailability(itemId, tripId)`. Matching in a new `contract.trips` slice: satisfy INDIVIDUAL per
