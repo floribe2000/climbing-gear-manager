@@ -25,7 +25,10 @@ import com.floribe2000.climbinggear.client.account.api.AuthState
 import com.floribe2000.climbinggear.client.core.sync.SyncPolicy
 import com.floribe2000.climbinggear.client.core.ui.formatDate
 import com.floribe2000.climbinggear.client.gearItem
+import com.floribe2000.climbinggear.client.gearconfig.api.MaterialQueries
+import com.floribe2000.climbinggear.client.inspections.api.InspectionDates
 import com.floribe2000.climbinggear.client.inventory.api.Inventory
+import com.floribe2000.climbinggear.client.inventory.api.ItemEditorRoute
 import com.floribe2000.climbinggear.client.material
 import com.floribe2000.climbinggear.client.resources.Res
 import com.floribe2000.climbinggear.client.resources.account_login
@@ -51,11 +54,11 @@ import com.floribe2000.climbinggear.contract.account.UserInfo
 import com.floribe2000.climbinggear.contract.gearconfig.Material
 import com.floribe2000.climbinggear.contract.inventory.Category
 import com.floribe2000.climbinggear.contract.inventory.GearItem
+import com.floribe2000.climbinggear.core.Ids
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldNotBeSameInstanceAs
-import io.ktor.client.request.get
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -115,6 +118,7 @@ class AppSpec :
             server: FakeServer = FakeServer(),
             signedIn: Boolean = true,
             onlineOnly: Boolean = true,
+            openedRoute: Any? = null,
             test: suspend ComposeUiTest.(FakeAuthSession) -> Unit,
         ) {
             server.put(Material.ENTITY, Material.serializer(), material())
@@ -123,7 +127,7 @@ class AppSpec :
             val container = AppContainer(platform(server, session, onlineOnly), scope)
             try {
                 runComposeUiTest {
-                    setContent { App(container) }
+                    setContent { App(container, onNavigationReady = { openedRoute?.let(it::navigate) }) }
                     test(session)
                 }
             } finally {
@@ -237,6 +241,25 @@ class AppSpec :
             }
         }
 
+        test("a copy opened by its address leads back to the list, and an archived material has to be replaced") {
+            val archived = material(id = Ids.new(), name = "Hemp").copy(archived = true)
+            val server = FakeServer()
+            server.put(Material.ENTITY, Material.serializer(), archived)
+            server.put(gearItem("i1", tagId = "A1").copy(materialId = archived.id))
+            appTest(server, openedRoute = ItemEditorRoute(copyOf = "i1")) {
+                type(field(Res.string.inventory_tag_id), "A2")
+                click(button(Res.string.core_save))
+                waitUntilAtLeastOneExists(hasText(text(Res.string.inventory_error_required)), TIMEOUT)
+
+                choose(Res.string.inventory_material, material().name)
+                click(button(Res.string.core_save))
+                waitUntilAtLeastOneExists(button(Res.string.inspections_check_action), TIMEOUT)
+
+                click(hasContentDescription(text(Res.string.core_back)))
+                waitUntilAtLeastOneExists(hasText("A1"), TIMEOUT)
+            }
+        }
+
         test("the browser app cannot change anything while the server is unreachable") {
             appTest(FakeServer().apply { isOnline = false }) {
                 waitUntilAtLeastOneExists(hasText(text(Res.string.sync_changes_paused)), TIMEOUT)
@@ -262,9 +285,13 @@ class AppSpec :
             fun session() = UserSession(testUser, number = 1, platform(FakeServer(), FakeAuthSession(signedIn = true)))
             val (first, second) = session() to session()
 
-            first.koin.koin.get<Inventory>() shouldNotBeSameInstanceAs second.koin.koin.get<Inventory>()
-
-            listOf(first, second).forEach { it.close() }
+            try {
+                listOf(Inventory::class, InspectionDates::class, MaterialQueries::class).forEach { type ->
+                    first.koin.koin.get<Any>(type) shouldNotBeSameInstanceAs second.koin.koin.get<Any>(type)
+                }
+            } finally {
+                listOf(first, second).forEach { it.close() }
+            }
         }
 
         test("the dates are written in the user's language") {

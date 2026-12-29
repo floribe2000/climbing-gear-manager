@@ -55,7 +55,7 @@ class ItemEditorViewModel(
     private val clock: Clock = Clock.System,
 ) : ViewModel(scope) {
     private val itemId = route.id
-    private val templateId = route.id ?: route.copyOf
+    private val sourceId = route.id ?: route.copyOf
 
     private data class Editing(
         val initial: ItemForm,
@@ -72,7 +72,7 @@ class ItemEditorViewModel(
     )
 
     // Compose state instead of a flow, because text fields lose the cursor if their text comes back late.
-    private var editing by mutableStateOf(restoreDraft() ?: if (templateId == null) Editing(ItemForm()) else null)
+    private var editing by mutableStateOf(restoreDraft() ?: if (sourceId == null) Editing(ItemForm()) else null)
     private var surroundings by mutableStateOf(Surroundings())
 
     /** Null while the item to edit or to copy is loading. */
@@ -97,19 +97,19 @@ class ItemEditorViewModel(
         viewModelScope.launch {
             combine(otherTags, materials.materials(), engine.canEdit, ::Surroundings).collect { surroundings = it }
         }
-        if (templateId != null && editing == null) {
+        if (sourceId != null && editing == null) {
             viewModelScope.launch {
-                val template = repository.item(templateId).filterNotNull().first()
+                val source = repository.item(sourceId).filterNotNull().first()
                 editing =
-                    Editing(if (itemId == null) template.toFormOfCopy().withoutOldMaterial() else template.toForm())
+                    Editing(if (itemId == null) source.toFormOfCopy().withoutOldMaterial() else source.toForm())
             }
         }
     }
 
-    /** Archived materials are only for items that already have them. */
+    /** Archived materials are only for items that already have them, so the user has to choose another one. */
     private suspend fun ItemForm.withoutOldMaterial(): ItemForm {
-        val isArchived = materials.materials().first().any { it.id == materialId && it.archived }
-        return if (isArchived) copy(materialId = null) else this
+        val canStay = materials.materials().first().any { it.id == materialId && !it.archived }
+        return if (canStay) this else copy(materialId = null)
     }
 
     fun change(update: (ItemForm) -> ItemForm) {

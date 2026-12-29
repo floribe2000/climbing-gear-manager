@@ -568,8 +568,9 @@ Screens (v1), grouped by owning slice:
 4. **Item editor** (`inventory`) – create/edit; **bulk create**: same model, N items, start
    tag ID + increment (`A12`…`A23`), duplicate-ID validation against local data.
    **Copy** (from the item detail): a new item with the general properties of an existing one (category, material,
-   brand, model, name, attributes and the item's own check interval and lifetime). Everything that belongs to the
-   single piece stays empty: tag ID, dates, condition, retirement, notes and inspections.
+   brand, model, name, attributes and the item's own check interval and lifetime). An archived material has to be
+   replaced. Everything that belongs to the single piece starts as for any new item: tag ID, dates, condition,
+   retirement and notes. Inspections are not copied.
 5. **Kits** (`inventory`) – list, editor (multi-select items), kit detail.
 6. **Inspection session** (`inspections`) – choose scope (all / kit / filter / due items),
    then item-by-item wizard: category questions, outcome (auto from answers, editable),

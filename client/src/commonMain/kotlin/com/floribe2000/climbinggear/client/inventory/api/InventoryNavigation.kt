@@ -64,7 +64,7 @@ fun NavGraphBuilder.inventoryGraph(
                     navigation.popBackStack<ItemEditorRoute>(inclusive = true)
                 } else {
                     // The new item instead of the original shows that it worked, and it can be copied again.
-                    navigation.navigate(ItemRoute(id)) { popUpTo<ItemRoute> { inclusive = true } }
+                    navigation.navigate(ItemRoute(id)) { popUpTo<ItemsRoute>() }
                 }
             },
         )
