@@ -13,6 +13,6 @@ data class AppConfig(
     companion object {
         /** The server delivers the web app, and Keycloak runs next to it: `gear.example.org` and `auth.example.org`. */
         fun ofWebApp(origin: String) =
-            AppConfig(serverUrl = origin, issuer = origin.replaceFirst("://gear.", "://auth.") + "/realms/gear")
+            AppConfig(serverUrl = origin, issuer = origin.replaceFirst("://gear", "://auth") + "/realms/gear")
     }
 }

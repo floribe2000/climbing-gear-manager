@@ -8,9 +8,11 @@ import com.floribe2000.climbinggear.contract.inventory.TagIds
 import com.floribe2000.climbinggear.core.Ids
 import com.floribe2000.climbinggear.core.ownership.OwnerRef
 import kotlinx.datetime.LocalDate
+import kotlinx.serialization.Serializable
 import kotlin.time.Instant
 
 /** What the user has entered in the editor, valid or not. */
+@Serializable
 data class ItemForm(
     val tagId: String = "",
     val category: Category? = null,

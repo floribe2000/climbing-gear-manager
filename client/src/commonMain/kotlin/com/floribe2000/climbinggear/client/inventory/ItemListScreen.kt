@@ -44,6 +44,7 @@ import com.floribe2000.climbinggear.client.resources.inventory_loading
 import com.floribe2000.climbinggear.client.resources.inventory_next_check_row
 import com.floribe2000.climbinggear.client.resources.inventory_no_match
 import com.floribe2000.climbinggear.client.resources.inventory_search
+import com.floribe2000.climbinggear.contract.inventory.DerivedStatus
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
@@ -158,7 +159,15 @@ private fun ItemRow(
                 },
             )
         },
-        trailingContent = { StatusChip(row.status) },
+        trailingContent = {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp), horizontalAlignment = Alignment.End) {
+                StatusChip(row.status)
+                // An overdue check, for example, must not hide that the age is unknown as well.
+                if (row.isMissingData && row.status != DerivedStatus.MISSING_DATA) {
+                    StatusChip(DerivedStatus.MISSING_DATA)
+                }
+            }
+        },
         modifier = Modifier.clickable(onClick = onClick),
     ) {
         Text(itemTitle(row.item))

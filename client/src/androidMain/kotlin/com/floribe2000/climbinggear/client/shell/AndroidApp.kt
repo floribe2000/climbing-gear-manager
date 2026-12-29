@@ -2,6 +2,8 @@ package com.floribe2000.climbinggear.client.shell
 
 import android.content.Context
 import androidx.activity.ComponentActivity
+import co.touchlab.kermit.Logger
+import co.touchlab.kermit.Severity
 import com.floribe2000.climbinggear.client.account.OidcIdentityProvider
 import com.floribe2000.climbinggear.client.account.PreferencesUserStore
 import com.floribe2000.climbinggear.client.account.TokenAuthSession
@@ -21,9 +23,10 @@ class AndroidApp(
     config: AppConfig,
     versionName: String,
     versionCode: Int,
+    isDebuggable: Boolean,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private val identityProvider = OidcIdentityProvider(context, config.issuer)
+    private val identityProvider = OidcIdentityProvider(context, config.issuer, scope)
     private val session: TokenAuthSession =
         TokenAuthSession(identityProvider, PreferencesUserStore(context), fetchUser = { api.me().user })
     private val api: ApiClient = ApiClient(HttpClient(OkHttp), config.serverUrl, session)
@@ -44,7 +47,11 @@ class AndroidApp(
             scope = scope,
         )
 
+    /** See [OidcIdentityProvider.isBrowserOpen]. */
+    val expectsActivityResult: Boolean get() = identityProvider.isBrowserOpen
+
     init {
+        Logger.setMinSeverity(if (isDebuggable) Severity.Debug else Severity.Warn)
         scope.launch { session.start() }
     }
 

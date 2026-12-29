@@ -144,6 +144,38 @@ class TokenAuthSessionSpec :
             session.state.value shouldBe AuthState.SignedIn(anna)
         }
 
+        test("a failed end of an interrupted login does not hide the data on the device") {
+            val provider = FakeIdentityProvider(token = "old", interrupted = LoginResult.UNREACHABLE)
+            val session = TokenAuthSession(provider, FakeUserStore(anna)) { anna }
+
+            session.start()
+
+            session.state.value shouldBe AuthState.SignedIn(anna)
+        }
+
+        test("if somebody else signs in after the session has expired, the app changes to that user") {
+            val store = FakeUserStore(anna)
+            val ben = UserInfo(id = "u2", username = "ben")
+            val session = TokenAuthSession(FakeIdentityProvider(token = "old"), store) { ben }
+            session.start()
+            session.onUnauthorized()
+
+            session.onUserLoaded(ben)
+
+            session.state.value shouldBe AuthState.SignedIn(ben)
+            store.user shouldBe ben
+        }
+
+        test("a late answer does not sign anybody in after signing out") {
+            val session = TokenAuthSession(FakeIdentityProvider(token = "old"), FakeUserStore(anna)) { anna }
+            session.start()
+            session.logout()
+
+            session.onUserLoaded(anna)
+
+            session.state.value shouldBe AuthState.SignedOut()
+        }
+
         test("signing out forgets the user and the tokens") {
             val provider = FakeIdentityProvider(token = "old")
             val store = FakeUserStore(anna)

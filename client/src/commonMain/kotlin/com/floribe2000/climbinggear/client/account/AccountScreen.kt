@@ -19,7 +19,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.floribe2000.climbinggear.client.core.database.DeadLetterEntity
 import com.floribe2000.climbinggear.client.core.sync.SyncState
 import com.floribe2000.climbinggear.client.core.ui.ConfirmDialog
 import com.floribe2000.climbinggear.client.core.ui.Screen
@@ -124,12 +123,12 @@ private fun SyncSection(
 
 @Composable
 private fun RejectedChanges(
-    rejected: List<DeadLetterEntity>,
+    rejected: List<RejectedChange>,
     onDismiss: () -> Unit,
 ) {
     HorizontalDivider()
     Text(stringResource(Res.string.account_rejected_title), style = MaterialTheme.typography.titleMedium)
-    rejected.forEach { change ->
+    rejected.forEach { (change, tagId) ->
         val what =
             when (change.entity) {
                 GearItem.ENTITY.name -> Res.string.account_rejected_item
@@ -137,6 +136,7 @@ private fun RejectedChanges(
                 else -> Res.string.account_rejected_other
             }
         Column {
+            tagId?.let { Text(it, style = MaterialTheme.typography.titleSmall) }
             Text(stringResource(what) + " " + reasonLabel(change.reason))
             Text(formatInstant(change.rejectedAt), style = MaterialTheme.typography.bodySmall)
         }

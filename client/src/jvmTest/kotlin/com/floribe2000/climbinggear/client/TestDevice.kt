@@ -2,6 +2,7 @@ package com.floribe2000.climbinggear.client
 
 import com.floribe2000.climbinggear.client.core.sync.Outbox
 import com.floribe2000.climbinggear.client.core.sync.SyncApiClient
+import com.floribe2000.climbinggear.client.core.sync.SyncNotice
 import com.floribe2000.climbinggear.client.core.sync.Synchronizer
 import com.floribe2000.climbinggear.client.gearconfig.MaterialSyncHandler
 import com.floribe2000.climbinggear.client.inspections.InspectionRepository
@@ -28,6 +29,8 @@ class TestDevice(
     val inspections =
         InspectionRepository(database.inspectionDao(), inventory, outbox, database, testUser, TestClock)
 
+    val notices = mutableListOf<SyncNotice>()
+
     private val api = SyncApiClient(server.api)
 
     var synchronizer = synchronizer(appVersion)
@@ -52,7 +55,15 @@ class TestDevice(
         synchronizer = synchronizer(appVersion)
     }
 
-    suspend fun sync() = synchronizer.sync()
+    /** Returns what the user is told. */
+    suspend fun sync(): List<SyncNotice> =
+        notices
+            .also { it.clear() }
+            .also {
+                synchronizer.sync { notice ->
+                    it += notice
+                }
+            }.toList()
 
     suspend fun items(): List<GearItem> = inventory.items().first()
 

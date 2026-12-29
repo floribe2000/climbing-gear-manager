@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -42,6 +43,7 @@ import com.floribe2000.climbinggear.client.resources.inventory_material
 import com.floribe2000.climbinggear.client.resources.inventory_materials_missing
 import com.floribe2000.climbinggear.client.resources.inventory_model
 import com.floribe2000.climbinggear.client.resources.inventory_name
+import com.floribe2000.climbinggear.client.resources.inventory_not_found
 import com.floribe2000.climbinggear.client.resources.inventory_notes
 import com.floribe2000.climbinggear.client.resources.inventory_purchase_date
 import com.floribe2000.climbinggear.client.resources.inventory_tag_duplicate
@@ -87,6 +89,9 @@ internal fun ItemEditorScreen(
             ) {
                 IdentityFields(state, viewModel::change)
                 DateFields(state, viewModel::change)
+                if (state.isDeleted) {
+                    Text(stringResource(Res.string.inventory_not_found), color = MaterialTheme.colorScheme.error)
+                }
                 Button(onClick = save, enabled = state.canSave, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(Res.string.core_save))
                 }

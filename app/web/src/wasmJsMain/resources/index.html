@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <!-- The server also answers deep links such as /app/items/1 with this page. -->
+    <!-- The server answers every address below /app/ with this page. The app keeps its own address after the #. -->
     <base href="/app/">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Climbing Gear</title>
@@ -13,7 +13,7 @@
     </style>
 </head>
 <body>
-    <!-- Compose draws on top of the indicator as soon as it is loaded. -->
+    <!-- The app removes this as soon as it can show something. -->
     <div id="loading" role="status">Loading…</div>
     <div id="app"></div>
     <script src="climbing-gear.js"></script>

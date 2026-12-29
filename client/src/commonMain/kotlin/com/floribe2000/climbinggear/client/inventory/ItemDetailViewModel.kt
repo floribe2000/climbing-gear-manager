@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.floribe2000.climbinggear.client.core.sync.SyncEngine
 import com.floribe2000.climbinggear.client.core.ui.Today
 import com.floribe2000.climbinggear.client.gearconfig.api.MaterialQueries
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -28,7 +29,8 @@ class ItemDetailViewModel(
     materials: MaterialQueries,
     engine: SyncEngine,
     today: Today,
-) : ViewModel() {
+    scope: CoroutineScope,
+) : ViewModel(scope) {
     val state: StateFlow<ItemDetailState> =
         combine(
             repository.items(),

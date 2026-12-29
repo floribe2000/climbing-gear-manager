@@ -5,6 +5,7 @@ import androidx.navigation.ExperimentalBrowserHistoryApi
 import androidx.navigation.NavHostController
 import androidx.navigation.bindToBrowserNavigation
 import co.touchlab.kermit.Logger
+import co.touchlab.kermit.Severity
 import com.floribe2000.climbinggear.client.account.ProxyAuthSession
 import com.floribe2000.climbinggear.client.account.WindowLocation
 import com.floribe2000.climbinggear.client.core.net.ApiClient
@@ -19,6 +20,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import org.w3c.dom.BeforeUnloadEvent
+import kotlin.js.JsException
 
 private val log = Logger.withTag("navigation")
 
@@ -62,16 +64,19 @@ class WebApp(
 
     /** Opens the page that the user had bookmarked or loaded again. */
     private fun NavHostController.openRouteFromAddress() {
-        val route = decodeURIComponent(window.location.hash.removePrefix("#"))
-        if (route.isEmpty() || route == currentDestination?.route) return
+        val hash = window.location.hash.removePrefix("#")
         try {
-            navigate(route)
+            val route = decodeURIComponent(hash)
+            if (route.isNotEmpty() && route != currentDestination?.route) navigate(route)
+        } catch (malformed: JsException) {
+            log.i { "The address is malformed: ${malformed::class.simpleName}" }
         } catch (unknown: IllegalArgumentException) {
             log.i { "The address leads nowhere: ${unknown::class.simpleName}" }
         }
     }
 
     init {
+        Logger.setMinSeverity(Severity.Warn)
         scope.launch { session.start() }
         warnAboutUnsentChanges()
     }

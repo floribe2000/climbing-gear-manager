@@ -98,6 +98,7 @@ internal fun ItemDetailScreen(
             confirmLabel = stringResource(Res.string.core_delete),
             onConfirm = { viewModel.delete(onDeleted = onBack) },
             onDismiss = { deleting = false },
+            canConfirm = state.canEdit,
         )
     }
 }

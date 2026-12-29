@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.datetime.LocalDate
 import kotlin.time.Clock
+import kotlin.time.Instant
 
 /** Separate from the repository, because the inventory needs the dates and the repository needs the inventory. */
 class LocalInspectionDates(
@@ -91,4 +92,9 @@ class InspectionSyncHandler(
     override suspend fun localIds(): List<String> = dao.ids()
 
     override suspend fun remove(id: String) = dao.remove(id)
+
+    override suspend fun confirm(
+        id: String,
+        updatedAt: Instant,
+    ) = dao.confirm(id, updatedAt)
 }

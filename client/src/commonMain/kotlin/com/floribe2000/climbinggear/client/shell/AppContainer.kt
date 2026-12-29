@@ -14,6 +14,7 @@ class AppContainer(
     val platform: AppPlatform,
     private val scope: CoroutineScope,
 ) {
+    private var sessions = 0
     private val currentSession = MutableStateFlow<UserSession?>(null)
 
     /** Null while nobody is signed in. */
@@ -29,7 +30,7 @@ class AppContainer(
                     currentSession.value = null
                     // First the old one, because the same user may come back and needs the same database file.
                     previous?.close()
-                    currentSession.value = user?.let { UserSession(it, platform) }
+                    currentSession.value = user?.let { UserSession(it, number = ++sessions, platform) }
                 }
         }
     }

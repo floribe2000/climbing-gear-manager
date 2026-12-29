@@ -14,6 +14,7 @@ class GearApplication : Application() {
             config = AppConfig(serverUrl = BuildConfig.SERVER_URL, issuer = BuildConfig.OIDC_ISSUER),
             versionName = packageInfo.versionName.orEmpty(),
             versionCode = PackageInfoCompat.getLongVersionCode(packageInfo).toInt(),
+            isDebuggable = BuildConfig.DEBUG,
         )
     }
 }

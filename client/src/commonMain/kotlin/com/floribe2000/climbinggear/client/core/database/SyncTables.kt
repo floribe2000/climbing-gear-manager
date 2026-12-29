@@ -111,6 +111,9 @@ interface SyncDao {
     @Query("SELECT * FROM dead_letter ORDER BY rejectedAt")
     fun deadLetters(): Flow<List<DeadLetterEntity>>
 
+    @Query("SELECT COUNT(*) FROM dead_letter")
+    fun deadLetterCount(): Flow<Int>
+
     @Query("DELETE FROM dead_letter")
     suspend fun clearDeadLetters()
 }

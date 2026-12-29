@@ -6,12 +6,14 @@ import com.floribe2000.climbinggear.client.account.api.LoginProblem
 import com.floribe2000.climbinggear.client.core.net.ApiException
 import com.floribe2000.climbinggear.client.core.net.ApiSession
 import com.floribe2000.climbinggear.contract.account.UserInfo
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /**
  * The session of an app that has its own tokens, which is the Android app.
@@ -35,13 +37,15 @@ class TokenAuthSession(
     /** Restores the session of the last run. Call it once, when the app starts. */
     suspend fun start() =
         loginMutex.withLock {
-            val interrupted = identityProvider.resumeLogin()
             val user = userStore.load()
+            val isSignedIn = identityProvider.accessToken() != null
+            // First of all show the user's own data, whatever happens to a login that is not finished yet.
+            if (isSignedIn && user != null) mutableState.value = AuthState.SignedIn(user)
+            val interrupted = identityProvider.resumeLogin()
             when {
                 interrupted != null -> finishLogin(interrupted)
-                identityProvider.accessToken() == null -> mutableState.value = AuthState.SignedOut()
-                user != null -> mutableState.value = AuthState.SignedIn(user)
-                else -> loadUser()
+                !isSignedIn -> mutableState.value = AuthState.SignedOut()
+                user == null -> loadUser()
             }
         }
 
@@ -84,15 +88,19 @@ class TokenAuthSession(
     private fun showProblem(problem: LoginProblem?) =
         mutableState.update { if (it is AuthState.SignedIn) it else AuthState.SignedOut(problem) }
 
-    override suspend fun logout() {
-        identityProvider.logout()
-        userStore.clear()
-        mutableState.value = AuthState.SignedOut()
-    }
+    override suspend fun logout() = endSession(problem = null)
 
+    /** Never stops halfway, because the screen that asked for it disappears together with the session. */
+    private suspend fun endSession(problem: LoginProblem?) =
+        withContext(NonCancellable) {
+            identityProvider.logout()
+            userStore.clear()
+            mutableState.value = AuthState.SignedOut(problem)
+        }
+
+    /** If somebody else signed in to renew an expired session, the app changes to that user. */
     override fun onUserLoaded(user: UserInfo) {
-        val current = mutableState.value
-        if (current !is AuthState.SignedIn || current.user.id != user.id) return
+        if (mutableState.value !is AuthState.SignedIn) return
         userStore.save(user)
         mutableState.value = AuthState.SignedIn(user)
     }
@@ -110,9 +118,7 @@ class TokenAuthSession(
             }
 
             Renewal.SessionEnded -> {
-                identityProvider.logout()
-                userStore.clear()
-                mutableState.value = AuthState.SignedOut(LoginProblem.SESSION_EXPIRED)
+                endSession(LoginProblem.SESSION_EXPIRED)
                 null
             }
         }

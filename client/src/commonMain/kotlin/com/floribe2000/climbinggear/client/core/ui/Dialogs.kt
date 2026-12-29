@@ -19,6 +19,7 @@ fun ConfirmDialog(
     confirmLabel: String,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
+    canConfirm: Boolean = true,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -30,6 +31,7 @@ fun ConfirmDialog(
                     onDismiss()
                     onConfirm()
                 },
+                enabled = canConfirm,
             ) {
                 Text(confirmLabel)
             }

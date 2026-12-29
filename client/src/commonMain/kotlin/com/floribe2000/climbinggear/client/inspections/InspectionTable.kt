@@ -77,6 +77,12 @@ interface InspectionDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun save(inspection: InspectionEntity)
 
+    @Query("UPDATE inspection SET serverUpdatedAt = :updatedAt WHERE id = :id")
+    suspend fun confirm(
+        id: String,
+        updatedAt: Instant,
+    )
+
     @Query("DELETE FROM inspection WHERE id = :id")
     suspend fun remove(id: String)
 }

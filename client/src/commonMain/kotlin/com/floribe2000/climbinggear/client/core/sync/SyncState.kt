@@ -22,12 +22,14 @@ enum class SyncProblem {
  * @property problem of the last attempt, null if it succeeded or there was none yet
  * @property pendingChanges number of changes that the server has not confirmed yet
  * @property syncedAt the last time everything was up to date, null if this device never was
+ * @property rejectedChanges number of changes that the server has refused and the user has not dismissed yet
  */
 data class SyncState(
     val isSyncing: Boolean = false,
     val problem: SyncProblem? = null,
     val pendingChanges: Int = 0,
     val syncedAt: Instant? = null,
+    val rejectedChanges: Int = 0,
 ) {
     val hasSynced: Boolean get() = syncedAt != null
 }

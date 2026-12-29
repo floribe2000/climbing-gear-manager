@@ -18,7 +18,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -83,12 +82,18 @@ class SyncEngine(
     val notices: SharedFlow<SyncNotice> = noticeEvents.asSharedFlow()
 
     val state: StateFlow<SyncState> =
-        combine(progress, dao.pendingCount(), dao.observeState()) { progress, pendingChanges, stored ->
+        combine(
+            progress,
+            dao.pendingCount(),
+            dao.deadLetterCount(),
+            dao.observeState(),
+        ) { progress, pendingChanges, rejectedChanges, stored ->
             SyncState(
                 isSyncing = progress.isSyncing,
                 problem = progress.problem,
                 pendingChanges = pendingChanges,
                 syncedAt = stored?.syncedAt,
+                rejectedChanges = rejectedChanges,
             )
         }.stateIn(scope, SharingStarted.Eagerly, SyncState())
 
@@ -110,7 +115,7 @@ class SyncEngine(
     private suspend fun run(): Unit =
         coroutineScope {
             launch { syncAfterChanges() }
-            launch { networkAvailable.filter { it }.collect { requestSync() } }
+            launch { networkAvailable.collect(::onNetworkChanged) }
             requestSync()
             var failures = 0
             while (true) {
@@ -124,6 +129,12 @@ class SyncEngine(
                 failures = if (syncOnce()) 0 else failures + 1
             }
         }
+
+    private fun onNetworkChanged(isAvailable: Boolean) {
+        // Losing the network is a problem right away and not only at the next attempt. Otherwise the browser app would
+        // accept a change that it can neither send nor store.
+        if (isAvailable) requestSync() else progress.update { it.copy(problem = SyncProblem.OFFLINE) }
+    }
 
     private suspend fun syncAfterChanges() {
         var newest = 0L
@@ -146,7 +157,7 @@ class SyncEngine(
         val problem =
             try {
                 gate.check() ?: run {
-                    synchronizer.sync().forEach { noticeEvents.emit(it) }
+                    synchronizer.sync(notify = noticeEvents::emit)
                     null
                 }
             } catch (failure: ApiException) {
@@ -154,7 +165,8 @@ class SyncEngine(
                 failure.toProblem()
             } catch (failure: Exception) {
                 currentCoroutineContext().ensureActive()
-                log.e(failure) { "Synchronisation failed unexpectedly" }
+                // Without the message, because it could quote stored data.
+                log.e { "Synchronisation failed unexpectedly: ${failure::class.simpleName}" }
                 SyncProblem.FAILED
             }
         progress.value = Progress(isSyncing = false, problem = problem)

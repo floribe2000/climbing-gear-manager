@@ -37,25 +37,27 @@ class Synchronizer(
     private val handlers = handlers.associateBy { it.entity.name }
 
     /**
-     * @return what the user should be told about
+     * @param notify called with everything the user should be told about, also if the synchronisation fails later
      * @throws ApiException if the server could not be reached or did not answer properly. Everything confirmed up to
      * then is kept, the rest is repeated the next time.
      */
-    suspend fun sync(): Set<SyncNotice> = push().also { pull() }
+    suspend fun sync(notify: suspend (SyncNotice) -> Unit) {
+        push(notify)
+        pull()
+    }
 
-    private suspend fun push(): Set<SyncNotice> {
-        val notices = mutableSetOf<SyncNotice>()
+    private suspend fun push(notify: suspend (SyncNotice) -> Unit) {
         // Not simply "until the outbox is empty", because mutations that an older server does not know stay in it.
         var position = 0L
         while (true) {
             val batch = dao.mutationsAfter(position, SyncApi.PUSH_LIMIT)
-            if (batch.isEmpty()) return notices
+            if (batch.isEmpty()) return
             val results = api.push(batch.map { it.toMutation() }).associateBy { it.mutationId }
             if (batch.any { it.mutationId !in results }) throw ApiException.Failed(HTTP_OK, "missing results")
             transactions.write {
                 batch.forEach { mutation -> settle(mutation, results.getValue(mutation.mutationId)) }
             }
-            results.values.mapNotNullTo(notices) { it.notice }
+            results.values.mapNotNullTo(mutableSetOf()) { it.notice }.forEach { notify(it) }
             position = batch.last().position
         }
     }
@@ -67,7 +69,13 @@ class Synchronizer(
         when {
             result.result.isApplied -> {
                 dao.remove(mutation.mutationId)
-                result.updatedAt?.let { dao.rebase(mutation.entity, mutation.recordId, it) }
+                result.updatedAt?.let {
+                    dao.rebase(mutation.entity, mutation.recordId, it)
+                    handlers[mutation.entity]?.confirm(mutation.recordId, it)
+                }
+                if (result.result == MutationStatus.OVERWROTE_NEWER) {
+                    log.i { "A change of ${mutation.entity} ${mutation.recordId} replaced a newer one" }
+                }
             }
 
             result.reason != RejectionReason.UNKNOWN_ENTITY -> {
@@ -192,9 +200,17 @@ class Synchronizer(
     private val MutationResult.notice: SyncNotice?
         get() =
             when (result) {
-                MutationStatus.OVERWROTE_NEWER -> SyncNotice.OVERWROTE_NEWER
-                MutationStatus.REJECTED -> SyncNotice.CHANGE_REJECTED
-                MutationStatus.APPLIED, MutationStatus.ALREADY_APPLIED -> null
+                MutationStatus.OVERWROTE_NEWER -> {
+                    SyncNotice.OVERWROTE_NEWER
+                }
+
+                MutationStatus.REJECTED -> {
+                    SyncNotice.CHANGE_REJECTED.takeIf { reason != RejectionReason.UNKNOWN_ENTITY }
+                }
+
+                MutationStatus.APPLIED, MutationStatus.ALREADY_APPLIED -> {
+                    null
+                }
             }
 
     private companion object {

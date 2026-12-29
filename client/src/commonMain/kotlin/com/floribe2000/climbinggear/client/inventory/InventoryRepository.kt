@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlin.time.Instant
 
 class InventoryRepository(
     private val dao: GearItemDao,
@@ -35,17 +36,19 @@ class InventoryRepository(
             outbox.create(GearItem.ENTITY, GearItem.serializer(), item)
         }
 
-    /** Changes an item and sends the changed fields. Does nothing if the item does not exist. */
+    /** Changes an item and sends the changed fields. Returns false if the item does not exist any more. */
     suspend fun update(
         id: String,
         change: (GearItem) -> GearItem,
-    ) = transactions.write {
-        val entity = dao.find(id) ?: return@write
-        val before = entity.toItem(inspectionDates.lastInspectionDate(id))
-        val after = change(before)
-        dao.save(after.toEntity(entity.serverUpdatedAt))
-        outbox.update(GearItem.ENTITY, GearItem.serializer(), before, after, entity.serverUpdatedAt)
-    }
+    ): Boolean =
+        transactions.write {
+            val entity = dao.find(id) ?: return@write false
+            val before = entity.toItem(inspectionDates.lastInspectionDate(id))
+            val after = change(before)
+            dao.save(after.toEntity(entity.serverUpdatedAt))
+            outbox.update(GearItem.ENTITY, GearItem.serializer(), before, after, entity.serverUpdatedAt)
+            true
+        }
 
     override suspend fun applyInspection(
         inspection: Inspection,
@@ -72,4 +75,9 @@ class GearItemSyncHandler(
     override suspend fun localIds(): List<String> = dao.ids()
 
     override suspend fun remove(id: String) = dao.remove(id)
+
+    override suspend fun confirm(
+        id: String,
+        updatedAt: Instant,
+    ) = dao.confirm(id, updatedAt)
 }

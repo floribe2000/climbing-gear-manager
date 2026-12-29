@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModelStoreOwner
 import com.floribe2000.climbinggear.client.account.AccountGate
 import com.floribe2000.climbinggear.client.account.accountModule
 import com.floribe2000.climbinggear.client.core.database.LocalTransactions
+import com.floribe2000.climbinggear.client.core.database.SessionTransactions
 import com.floribe2000.climbinggear.client.core.net.ApiClient
 import com.floribe2000.climbinggear.client.core.sync.Outbox
 import com.floribe2000.climbinggear.client.core.sync.SyncApiClient
@@ -30,9 +31,13 @@ import org.koin.dsl.module
  * Everything that belongs to one signed-in user: the database, the synchronisation and the objects of all slices.
  *
  * Another user gets a new instance, so nothing of the previous one can be mixed up with it.
+ *
+ * @property number counts the sessions since the app was started. After Android has ended the app in the background,
+ * the first session has the same number as before, which lets the screens find their saved state.
  */
 class UserSession(
     val user: UserInfo,
+    val number: Int,
     platform: AppPlatform,
 ) : ViewModelStoreOwner {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -58,14 +63,18 @@ class UserSession(
             single { platform.session }
             single { platform.syncPolicy }
             single { Today() }
-            single<LocalTransactions> { database }
+            single<LocalTransactions> { SessionTransactions(database, scope) }
+            // For the view models. As children of the session they have ended before the database is closed.
+            factory<CoroutineScope> {
+                CoroutineScope(SupervisorJob(scope.coroutineContext.job) + Dispatchers.Main.immediate)
+            }
             single { database.syncDao() }
             single { database.materialDao() }
             single { database.gearItemDao() }
             single { database.inspectionDao() }
             single { Outbox(get()) }
             single<SyncGate> {
-                AccountGate(platform.session, platform.userUpdates, platform.versionCode) { platform.api.me() }
+                AccountGate(user, platform.session, platform.userUpdates, platform.versionCode) { platform.api.me() }
             }
             single {
                 Synchronizer(

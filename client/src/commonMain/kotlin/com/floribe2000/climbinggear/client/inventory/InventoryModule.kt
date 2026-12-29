@@ -10,7 +10,9 @@ val inventoryModule =
     module {
         single { InventoryRepository(get(), get(), get(), get()) } bind Inventory::class
         single { GearItemSyncHandler(get()) } bind SyncHandler::class
-        viewModel { ItemListViewModel(get(), get(), get(), get()) }
-        viewModel { (itemId: String) -> ItemDetailViewModel(itemId, get(), get(), get(), get()) }
-        viewModel { params -> ItemEditorViewModel(params.getOrNull(), get(), get(), get(), get(), get()) }
+        viewModel { ItemListViewModel(get(), get(), get(), get(), get()) }
+        viewModel { (itemId: String) -> ItemDetailViewModel(itemId, get(), get(), get(), get(), get()) }
+        viewModel { params ->
+            ItemEditorViewModel(params.getOrNull(), get(), get(), get(), get(), get(), get(), get())
+        }
     }

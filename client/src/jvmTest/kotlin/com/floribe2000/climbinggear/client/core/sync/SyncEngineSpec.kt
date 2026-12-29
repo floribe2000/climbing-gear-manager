@@ -90,6 +90,18 @@ class SyncEngineSpec :
             }
         }
 
+        test("losing the network counts at once, before the next attempt fails") {
+            val network = MutableStateFlow(true)
+            withEngine(policy, networkAvailable = network) { engine, _, _ ->
+                eventually(5.seconds) { engine.canEdit.value shouldBe true }
+
+                network.value = false
+
+                eventually(1.seconds) { engine.canEdit.value shouldBe false }
+                engine.state.value.problem shouldBe SyncProblem.OFFLINE
+            }
+        }
+
         test("an app that is too old does not send anything") {
             withEngine(policy, gate = { SyncProblem.UPDATE_REQUIRED }) { engine, device, server ->
                 device.inventory.add(gearItem("i1"))

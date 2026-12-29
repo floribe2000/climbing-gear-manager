@@ -61,6 +61,12 @@ interface GearItemDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun save(item: GearItemEntity)
 
+    @Query("UPDATE item SET serverUpdatedAt = :updatedAt WHERE id = :id")
+    suspend fun confirm(
+        id: String,
+        updatedAt: Instant,
+    )
+
     @Query("DELETE FROM item WHERE id = :id")
     suspend fun remove(id: String)
 }

@@ -11,6 +11,7 @@ import com.floribe2000.climbinggear.client.core.ui.Today
 import com.floribe2000.climbinggear.client.gearconfig.api.MaterialQueries
 import com.floribe2000.climbinggear.contract.inventory.GearItem
 import com.floribe2000.climbinggear.contract.inventory.TagIds
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -28,7 +29,8 @@ class ItemListViewModel(
     materials: MaterialQueries,
     private val engine: SyncEngine,
     today: Today,
-) : ViewModel() {
+    scope: CoroutineScope,
+) : ViewModel(scope) {
     // Compose state instead of a flow, because text fields lose the cursor if their text comes back late.
     var query by mutableStateOf("")
         private set

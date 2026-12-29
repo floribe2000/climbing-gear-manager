@@ -5,14 +5,21 @@ import com.floribe2000.climbinggear.client.account.api.AuthState
 import com.floribe2000.climbinggear.client.core.sync.SyncGate
 import com.floribe2000.climbinggear.client.core.sync.SyncProblem
 import com.floribe2000.climbinggear.contract.account.MeResponse
+import com.floribe2000.climbinggear.contract.account.UserInfo
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 
 /**
- * Checks once per start, and again after the session had expired, who is signed in and whether the server still
- * supports this app.
+ * Makes sure that the server still supports this app, and that it answers for the same user the app shows.
  *
+ * Android asks once per start, and again after the session had expired, because then somebody else may sign in. In the
+ * browser that can happen in any other tab, so the web app asks every time.
+ *
+ * @param user whose data is on the screen and in the database
  * @param versionCode null for the web app, which always has the version of the server
  */
 class AccountGate(
+    private val user: UserInfo,
     private val session: AuthSession,
     private val updates: UserUpdates,
     private val versionCode: Int?,
@@ -21,11 +28,17 @@ class AccountGate(
     private var passed = false
 
     override suspend fun check(): SyncProblem? {
-        if (passed && !session.isExpired) return null
+        if (passed && versionCode != null && !session.isExpired) return null
+        passed = false
         val me = fetchMe()
+        // The session of this user may have been closed while the server answered.
+        currentCoroutineContext().ensureActive()
         updates.onUserLoaded(me.user)
-        passed = versionCode == null || versionCode >= me.minClientVersion
-        return if (passed) null else SyncProblem.UPDATE_REQUIRED
+        return when {
+            me.user.id != user.id -> SyncProblem.SIGNED_OUT
+            versionCode != null && versionCode < me.minClientVersion -> SyncProblem.UPDATE_REQUIRED
+            else -> null.also { passed = true }
+        }
     }
 
     private val AuthSession.isExpired get() = (state.value as? AuthState.SignedIn)?.sessionExpired ?: false

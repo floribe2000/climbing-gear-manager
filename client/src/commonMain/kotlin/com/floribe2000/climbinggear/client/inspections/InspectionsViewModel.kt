@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.floribe2000.climbinggear.client.core.sync.SyncEngine
 import com.floribe2000.climbinggear.client.core.ui.Today
 import com.floribe2000.climbinggear.contract.inspections.Inspection
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -17,7 +18,8 @@ class InspectionsViewModel(
     private val repository: InspectionRepository,
     engine: SyncEngine,
     today: Today,
-) : ViewModel() {
+    scope: CoroutineScope,
+) : ViewModel(scope) {
     /** Null while loading. */
     val inspections: StateFlow<List<Inspection>?> =
         repository.inspectionsOf(itemId).stateIn(viewModelScope, SharingStarted.Eagerly, null)

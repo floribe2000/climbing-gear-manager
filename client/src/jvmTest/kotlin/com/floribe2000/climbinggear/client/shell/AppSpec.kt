@@ -48,6 +48,7 @@ import com.floribe2000.climbinggear.client.testUser
 import com.floribe2000.climbinggear.contract.account.UserInfo
 import com.floribe2000.climbinggear.contract.gearconfig.Material
 import com.floribe2000.climbinggear.contract.inventory.Category
+import com.floribe2000.climbinggear.contract.inventory.GearItem
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
@@ -95,7 +96,7 @@ class AppSpec :
             server: FakeServer = FakeServer(),
             signedIn: Boolean = true,
             onlineOnly: Boolean = true,
-            test: suspend ComposeUiTest.() -> Unit,
+            test: suspend ComposeUiTest.(FakeAuthSession) -> Unit,
         ) {
             server.put(Material.ENTITY, Material.serializer(), material())
             val scope = CoroutineScope(Job() + Dispatchers.Main)
@@ -117,7 +118,7 @@ class AppSpec :
             try {
                 runComposeUiTest {
                     setContent { App(container) }
-                    test()
+                    test(session)
                 }
             } finally {
                 scope.cancel()
@@ -205,6 +206,20 @@ class AppSpec :
             appTest(FakeServer().apply { isOnline = false }) {
                 waitUntilAtLeastOneExists(hasText(text(Res.string.sync_changes_paused)), TIMEOUT)
                 waitUntilDoesNotExist(hasContentDescription(text(Res.string.inventory_add)), TIMEOUT)
+            }
+        }
+
+        test("nobody sees the data of the previous user") {
+            val server = FakeServer()
+            server.put(gearItem("i1", tagId = "A1"))
+            appTest(server) { session ->
+                waitUntilAtLeastOneExists(hasText("A1"), TIMEOUT)
+                server.forget(GearItem.ENTITY, "i1")
+
+                session.state.value = AuthState.SignedIn(UserInfo(id = "u2", username = "ben"))
+                waitUntilAtLeastOneExists(hasText(text(Res.string.inventory_empty)), TIMEOUT)
+
+                onNode(hasText("A1")).assertDoesNotExist()
             }
         }
 

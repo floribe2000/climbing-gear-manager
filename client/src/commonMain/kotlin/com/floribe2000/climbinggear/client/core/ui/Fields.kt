@@ -2,6 +2,7 @@ package com.floribe2000.climbinggear.client.core.ui
 
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -134,11 +135,12 @@ fun DateField(
         label = { Text(label) },
         interactionSource = interactions,
         trailingIcon = {
-            if (value != null && onClear != null) {
-                IconButton(onClick = onClear) {
-                    Icon(painterResource(Res.drawable.ic_close), stringResource(Res.string.core_clear))
+            Row {
+                if (value != null && onClear != null) {
+                    IconButton(onClick = onClear) {
+                        Icon(painterResource(Res.drawable.ic_close), stringResource(Res.string.core_clear))
+                    }
                 }
-            } else {
                 IconButton(onClick = { choosing = true }) {
                     Icon(painterResource(Res.drawable.ic_calendar), stringResource(Res.string.core_choose_date))
                 }

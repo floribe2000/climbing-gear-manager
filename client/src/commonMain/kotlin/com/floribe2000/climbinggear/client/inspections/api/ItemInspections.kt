@@ -94,6 +94,7 @@ fun ItemInspections(
         CheckDialog(
             isDamaged = item.condition == Condition.DAMAGED,
             today = today,
+            canConfirm = canEdit,
             onDismiss = { checking = false },
             onConfirm = { date, notes ->
                 checking = false
@@ -108,6 +109,7 @@ fun ItemInspections(
             confirmLabel = stringResource(Res.string.core_delete),
             onConfirm = { viewModel.delete(inspection) },
             onDismiss = { deleting = null },
+            canConfirm = canEdit,
         )
     }
 }
@@ -150,6 +152,7 @@ private fun outcomeLabel(outcome: InspectionOutcome): String =
 private fun CheckDialog(
     isDamaged: Boolean,
     today: LocalDate,
+    canConfirm: Boolean,
     onDismiss: () -> Unit,
     onConfirm: (date: LocalDate, notes: String) -> Unit,
 ) {
@@ -185,7 +188,9 @@ private fun CheckDialog(
             }
         },
         confirmButton = {
-            Button(onClick = { onConfirm(date, notes) }) { Text(stringResource(Res.string.inspections_check_action)) }
+            Button(onClick = { onConfirm(date, notes) }, enabled = canConfirm) {
+                Text(stringResource(Res.string.inspections_check_action))
+            }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.core_cancel)) } },
     )

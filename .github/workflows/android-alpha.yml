@@ -1,4 +1,4 @@
-# Builds the signed Android app for the alpha test, until the Play Store takes over (docs/CI.md §5).
+# Builds the signed Android app for the alpha test, until the Play Store takes over (docs/CI.md §3).
 # Every build is signed with the same key, so it updates the installed app and keeps its data.
 name: Android alpha
 
@@ -9,13 +9,22 @@ on:
 
 concurrency:
   group: android-alpha-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
   contents: read
 
 jobs:
+  # Nothing that fails a test gets the signature, including the test that starts the app in an emulator.
+  build:
+    uses: ./.github/workflows/_build.yml
+    with: { profile: full, force_emulator: true }
+    secrets:
+      CACHE_ENCRYPTION_KEY: ${{ secrets.CACHE_ENCRYPTION_KEY }}
+    permissions: { contents: read }
+
   apk:
+    needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 30
     # Holds the key, and only main and feature/alpha-app may use it.

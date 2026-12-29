@@ -2,13 +2,20 @@ package com.floribe2000.climbinggear.client.shell
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -65,7 +72,10 @@ fun App(
                 }
 
                 state is AuthState.SignedIn && session != null && session.user.id == state.user.id -> {
-                    key(session) { SignedInApp(session, container, state.sessionExpired, onNavigationReady) }
+                    key(
+                        session.user.id,
+                        session.number,
+                    ) { SignedInApp(session, container, state.sessionExpired, onNavigationReady) }
                 }
 
                 else -> {
@@ -96,12 +106,18 @@ private fun SignedInApp(
     WithSession(session) {
         val navigation = rememberNavController()
         Column(Modifier.fillMaxSize()) {
-            Box(Modifier.weight(1f)) {
+            // The banner already keeps its distance from the navigation bar of the system.
+            val hasBanner = sessionExpired || sync.problem != null
+            val insets = if (hasBanner) WindowInsets.navigationBars else WindowInsets(0)
+            Box(Modifier.weight(1f).consumeWindowInsets(insets)) {
                 NavHost(navigation, startDestination = ItemsRoute) {
-                    inventoryGraph(navigation, listActions = { AccountButton { navigation.navigate(AccountRoute) } })
+                    inventoryGraph(
+                        navigation,
+                        listActions = { AccountButton(sync.rejectedChanges) { navigation.navigate(AccountRoute) } },
+                    )
                     accountGraph(navigation, container.platform.versionName)
                 }
-                SnackbarHost(snackbars, Modifier.align(Alignment.BottomCenter))
+                SnackbarHost(snackbars, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
             }
             SyncBanner(
                 sync = sync,
@@ -143,9 +159,14 @@ private fun SyncNotices(
 }
 
 @Composable
-private fun AccountButton(onClick: () -> Unit) {
+private fun AccountButton(
+    rejectedChanges: Int,
+    onClick: () -> Unit,
+) {
     IconButton(onClick = onClick) {
-        Icon(painterResource(Res.drawable.ic_account), stringResource(Res.string.account_title))
+        BadgedBox(badge = { if (rejectedChanges > 0) Badge { Text(rejectedChanges.toString()) } }) {
+            Icon(painterResource(Res.drawable.ic_account), stringResource(Res.string.account_title))
+        }
     }
 }
 

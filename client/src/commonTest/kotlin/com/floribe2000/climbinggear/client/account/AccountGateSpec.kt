@@ -31,18 +31,41 @@ class AccountGateSpec :
             val session = FakeSession()
 
             suspend fun check(versionCode: Int?) =
-                AccountGate(session, session, versionCode) { MeResponse(anna, minClientVersion = 10) }.check()
+                AccountGate(anna, session, session, versionCode) { MeResponse(anna, minClientVersion = 10) }.check()
 
             check(versionCode = 9) shouldBe SyncProblem.UPDATE_REQUIRED
             check(versionCode = 10) shouldBe null
             check(versionCode = null) shouldBe null
         }
 
+        test("nothing is synchronised if the server answers for somebody else") {
+            val session = FakeSession()
+            val ben = UserInfo(id = "u2", username = "ben")
+            val gate = AccountGate(anna, session, session, versionCode = 1) { MeResponse(ben, minClientVersion = 0) }
+
+            gate.check() shouldBe SyncProblem.SIGNED_OUT
+            gate.check() shouldBe SyncProblem.SIGNED_OUT
+
+            session.state.value shouldBe AuthState.SignedIn(ben)
+        }
+
+        test("the web app notices at once that somebody else signed in from another tab") {
+            val session = FakeSession()
+            var user = anna
+            val gate =
+                AccountGate(anna, session, session, versionCode = null) { MeResponse(user, minClientVersion = 0) }
+            gate.check() shouldBe null
+
+            user = UserInfo(id = "u2", username = "ben")
+
+            gate.check() shouldBe SyncProblem.SIGNED_OUT
+        }
+
         test("the server is asked once, and again after the session had expired") {
             val session = FakeSession()
             var calls = 0
             val gate =
-                AccountGate(session, session, versionCode = null) {
+                AccountGate(anna, session, session, versionCode = 1) {
                     calls++
                     MeResponse(anna, minClientVersion = 0)
                 }

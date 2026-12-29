@@ -10,6 +10,7 @@ event and how a release is cut and promoted. All workflows live in `.github/work
 | Push to `feature/**`, `fix/**` (no PR yet) | `ci.yml` (`quick` profile) | Fast feedback: lint + all unit tests, no Docker, no emulator | ~6–8 min |
 | Pull request → `main` | `ci.yml` (`full` profile) | Everything that must be green before merge (required checks) | ~15–20 min |
 | Push to `main` (merge) | `ci.yml` (`full`) + `roll-staging` + `play-internal` jobs | Full validation, then publish `edge` image, roll staging, and upload the signed AAB to the Play **internal testing** track | ~22 min |
+| Push to `main` or `feature/alpha-app` | `android-alpha.yml` | Signed APK for the alpha test as an artifact, until the Play track exists | ~20 min |
 | Tag `v*.*.*` | `release.yml` | Versioned image + APK, GitHub Release, staging rollout, prod promotion PR | ~25 min |
 | Nightly 03:00 UTC | `nightly.yml` | Slow/flaky-prone jobs: Android emulator suite, full compose integration, dependency audit | ~30 min |
 | Manual | `workflow_dispatch` on any of the above | Re-run with chosen profile | |
@@ -146,8 +147,6 @@ jobs:
         env:
           ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/upload.jks
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
           # GOOGLE_APPLICATION_CREDENTIALS is exported by the auth step; GPP picks it up as ADC
 ```
 
@@ -167,6 +166,11 @@ jobs:
   (e.g. `v0.3.0-14-gabc123` on main, exactly `1.2.0` on a release tag). Both come from the
   `versioning.gradle.kts` convention plugin; the same commit always yields the same numbers,
   and a release tagged on `main` naturally gets a higher code than every earlier internal build.
+- **Alpha test:** until the Play app exists, `android-alpha.yml` builds a signed APK in the same `play-internal`
+  environment, after the full build including the emulator tests. It has the same key and the same numbers, so each
+  build updates the one before and keeps its data. Android refuses a lower `versionCode`: merge the alpha branch with a
+  merge commit, because a squash merge makes the commit count of `main` smaller than that of the branch. When the Play
+  app is created, enrol this key as its app signing key; otherwise Play builds cannot update the alpha app.
 - **Runs after** the `full` build succeeded, in parallel with `roll-staging`. It builds
   `bundleRelease` again with release signing rather than reusing the debug APK from CI.
 - **Internal track only.** Testers on the internal list get the build within minutes with no
@@ -223,8 +227,7 @@ Jobs, in order:
    `service.version` for OTLP resource attributes, the `/healthz` payload and the web app's
    about screen.
 3. **`android-release`** – `./gradlew :app:android:assembleRelease :app:android:publishBundle --track internal`
-   with the upload keystore from secrets (`ANDROID_KEYSTORE_B64`, `ANDROID_KEYSTORE_PASSWORD`,
-   `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`) and the same workload-identity auth step as
+   with the upload keystore from secrets (`ANDROID_KEYSTORE_B64`, `ANDROID_KEYSTORE_PASSWORD`) and the same workload-identity auth step as
    `play-internal`. `versionName = 1.2.0` (from the tag via `git describe`),
    `versionCode = 2 × commit count + 1` (see the versioning note in §3). Produces
    `climbing-gear-1.2.0.apk` (attached to the GitHub Release) and the AAB, which is uploaded to
@@ -281,7 +284,7 @@ Renovate PRs run the normal PR profile.
 | Secret | Used by | Notes |
 |---|---|---|
 | `GITHUB_TOKEN` (automatic) | all | GHCR push, release creation, artifacts, check annotations |
-| `ANDROID_KEYSTORE_B64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` | `play-internal`, `android-release` | Upload keystore (Play App Signing holds the app signing key); generated once, backed up outside GitHub; stored in the `play-internal` environment |
+| `ANDROID_KEYSTORE_B64`, `ANDROID_KEYSTORE_PASSWORD` | `android-alpha`, `play-internal`, `android-release` | PKCS12 keystore with one key, alias `upload`, same password for both; also the app signing key of the alpha builds; generated once, backed up outside GitHub; stored in the `play-internal` environment |
 | `GCP_WIF_PROVIDER`, `PLAY_PUBLISHER_SA` (repository **variables**, not secrets) | `play-internal`, `android-release` | Workload identity provider resource name and the service account to impersonate; the job's OIDC token (`id-token: write`) is exchanged at runtime, no key material |
 | `RELEASE_BOT_TOKEN` | `promote-prod` | Fine-grained PAT (contents + pull-requests on this repo) so the promotion PR triggers CI |
 | `CACHE_ENCRYPTION_KEY` | all build jobs | Encrypts Gradle's configuration cache; without it only that part is not cached. Passed to `_build.yml` by name, so later secrets do not reach the build jobs |

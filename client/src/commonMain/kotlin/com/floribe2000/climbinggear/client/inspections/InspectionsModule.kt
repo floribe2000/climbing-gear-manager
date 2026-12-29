@@ -11,5 +11,5 @@ val inspectionsModule =
         single<InspectionDates> { LocalInspectionDates(get()) }
         single { InspectionRepository(get(), get(), get(), get(), get()) }
         single { InspectionSyncHandler(get()) } bind SyncHandler::class
-        viewModel { (itemId: String) -> InspectionsViewModel(itemId, get(), get(), get()) }
+        viewModel { (itemId: String) -> InspectionsViewModel(itemId, get(), get(), get(), get()) }
     }

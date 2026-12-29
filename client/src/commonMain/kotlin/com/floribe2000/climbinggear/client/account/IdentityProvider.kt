@@ -20,7 +20,7 @@ interface IdentityProvider {
     /** Replaces [rejected] with a new access token. Safe to call from several coroutines with the same token. */
     suspend fun renewAccessToken(rejected: String): Renewal
 
-    /** Ends the session at the login server if it can be reached, and forgets the tokens in any case. */
+    /** Forgets the tokens, and ends the session at the login server in the background if it can be reached. */
     suspend fun logout()
 }
 

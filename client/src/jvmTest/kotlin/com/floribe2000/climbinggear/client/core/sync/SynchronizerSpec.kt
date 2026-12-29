@@ -20,6 +20,7 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import kotlinx.coroutines.flow.first
 import kotlinx.datetime.LocalDate
+import kotlinx.io.IOException
 
 class SynchronizerSpec :
     FunSpec({
@@ -172,7 +173,7 @@ class SynchronizerSpec :
             phone.inventory.add(gearItem("i1"))
             phone.inventory.update("i1") { it.copy(notes = "later") }
 
-            phone.sync() shouldContainExactly setOf(SyncNotice.CHANGE_REJECTED)
+            phone.sync() shouldContainExactly listOf(SyncNotice.CHANGE_REJECTED)
 
             phone.items().shouldBeEmpty()
             phone.pending() shouldBe 0
@@ -214,11 +215,29 @@ class SynchronizerSpec :
             phone.inventory.add(gearItem("i1"))
             phone.inventory.add(gearItem("i2"))
 
-            phone.sync()
+            phone.sync().shouldBeEmpty()
 
             phone.pending() shouldBe 1
             phone.items().map { it.id } shouldContainExactlyInAnyOrder listOf("i1", "i2")
             server.item("i2") shouldNotBe null
+        }
+
+        test("if only the pull fails, the push still counts") {
+            server.put(gearItem("i1"))
+            phone.sync()
+            phone.inventory.update("i1") { it.copy(notes = "first") }
+            server.refusals["i2"] = RejectionReason.FORBIDDEN
+            phone.inventory.add(gearItem("i2"))
+            server.beforeAnswer = { path -> if (path == SyncApi.PULL_PATH) throw IOException("connection lost") }
+
+            shouldThrow<ApiException.Unreachable> { phone.sync() }
+            phone.notices shouldContainExactly listOf(SyncNotice.CHANGE_REJECTED)
+
+            server.beforeAnswer = {}
+            phone.inventory.update("i1") { it.copy(notes = "second") }
+            phone.sync()
+            val (first, second) = server.pushed.flatten().filter { it.recordId == "i1" }
+            second.baseUpdatedAt shouldNotBe first.baseUpdatedAt
         }
 
         test("many changes arrive in several pages") {
