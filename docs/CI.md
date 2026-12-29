@@ -11,7 +11,7 @@ event and how a release is cut and promoted. All workflows live in `.github/work
 
 | Event | Workflow | Purpose | Typical duration |
 |---|---|---|---|
-| Push to `feature/**`, `fix/**`, `claude/**` (no PR yet) | `ci.yml` (`quick` profile) | Fast feedback: lint + all unit tests, no Docker, no emulator | ~6–8 min |
+| Push to `feature/**`, `fix/**` (no PR yet) | `ci.yml` (`quick` profile) | Fast feedback: lint + all unit tests, no Docker, no emulator | ~6–8 min |
 | Pull request → `main` | `ci.yml` (`full` profile) | Everything that must be green before merge (required checks) | ~15–20 min |
 | Push to `main` (merge) | `ci.yml` (`full`) + `roll-staging` + `play-internal` jobs | Full validation, then publish `edge` image, roll staging, and upload the signed AAB to the Play **internal testing** track | ~22 min |
 | Tag `v*.*.*` | `release.yml` | Versioned image + APK, GitHub Release, staging rollout, prod promotion PR | ~25 min |
@@ -24,38 +24,43 @@ Principles:
   `release.yml` and `nightly.yml` only decide *which* jobs run and what happens afterwards.
 - Least-privilege `permissions:` per job; `GITHUB_TOKEN` only, except the Android signing
   keystore and a bot token for opening the prod promotion PR.
-- Third-party actions are pinned to a commit SHA (Renovate updates the pins); the snippets below
+- The repository only allows actions from GitHub and `gradle/actions/*`. A workflow that uses any
+  other action does not start at all (`startup_failure`), so test reports, the emulator and the
+  check for Android changes are scripts in `scripts/ci/`. The `image`, `play-internal` and release
+  jobs below need the actions of Docker, Google and others: allow them in the repository settings
+  when those jobs are added, or replace them with scripts.
+- Actions are pinned to a commit SHA (Renovate updates the pins); the snippets below
   show version tags for readability. Write permissions go to the single job that needs them, not
   to the whole reusable workflow.
 - `concurrency: { group: ci-${{ github.ref }}, cancel-in-progress: true }` for branches and
   PRs; never cancel on `main` or tags.
 - Every job has `timeout-minutes`; Gradle uses `gradle/actions/setup-gradle` with the
   read-only cache on PRs and write on `main`; Docker builds use `cache-from/to: type=gha`.
-- Tests publish JUnit XML (Kotest writes it through the JUnit Platform reporter on JVM; the
-  Kotest engine writes its own XML on wasmJs/Android) and are annotated on the PR with
-  `mikepenz/action-junit-report`. Kover coverage XML is uploaded as an artifact and summarised
+- Tests publish JUnit XML; `scripts/ci/report-tests.py` turns failures into annotations on the PR
+  and a job summary. Kover coverage XML is uploaded as an artifact and summarised
   in the job summary; no external coverage service.
 
 ## 2. Jobs in `_build.yml`
 
-Inputs: `profile: quick | full`, `publish_image: boolean`, `image_tags: string`.
+Inputs: `profile: quick | full`, `force_emulator: boolean`, and from M2 `publish_image: boolean`, `image_tags: string`.
 
 | Job | Runs on | quick | full | What it does |
 |---|---|---|---|---|
 | `lint` | ubuntu | ✓ | ✓ | `./gradlew ktlintCheck detekt` on all modules; also `kustomize build` for every overlay + `deploy/k8s/observability` piped through `kubeconform -strict`; `yamllint` on `deploy/`; `actionlint` on the workflows themselves |
 | `test-jvm` | ubuntu | ✓ | ✓ | `./gradlew :core:jvmTest :contract:jvmTest :client:jvmTest :server:test -PexcludeTags=integration` — Kotest on JVM incl. ArchUnit specs, Room JVM tests, Compose UI tests on the JVM target; Testcontainers **is** available on ubuntu runners, so server tests that need Postgres run here too (they are fast, ~1 min) |
 | `test-wasm` | ubuntu | ✓ | ✓ | `./gradlew :core:wasmJsTest :contract:wasmJsTest :client:wasmJsTest` in headless Chromium (Kotlin's Karma setup) |
-| `test-android-unit` | ubuntu | ✓ | ✓ | `./gradlew :client:testAndroidHostTest :app:android:testDebugUnitTest` |
+| `test-android-unit` | ubuntu | ✓ | ✓ | `./gradlew :core:testAndroidHostTest :contract:testAndroidHostTest :client:testAndroidHostTest :app:android:testDebugUnitTest` |
 | `build-android` | ubuntu | – | ✓ | `./gradlew :app:android:assembleDebug :app:android:lintDebug`; uploads the debug APK as artifact (14 days) |
 | `build-web` | ubuntu | – | ✓ | `./gradlew :app:web:wasmJsBrowserDistribution`; fails if the wasm bundle exceeds the budget in `app/web/bundle-budget.json` (initial: 12 MB uncompressed); uploads the distribution |
-| `build-server` | ubuntu | – | ✓ | `./gradlew :server:installDist` (depends on `build-web`, copies the web distribution into the server's static resources); uploads the distribution |
+| `build-server` | ubuntu | – | ✓ | `./gradlew :server:installDist` (from M2 it depends on `build-web` and copies the web distribution into the server's static resources); uploads the distribution |
 | `image` | ubuntu | – | ✓ | `docker/build-push-action`: multi-stage `server/Dockerfile` copying the `installDist` output and the pinned OTel agent jar; `linux/amd64` on PRs, `linux/amd64,linux/arm64` on `main` and tags; pushes only when `publish_image` (PRs load the image locally for the next job) |
 | `integration-compose` | ubuntu | – | ✓ | Starts `deploy/compose` with profile `ci` (Traefik, Keycloak with realm import, oauth2-proxy, Valkey, Postgres, otel-lgtm, and the just-built server image), adds `gear.localhost`/`auth.localhost` to `/etc/hosts`, waits for `/healthz`, then runs `./gradlew :server:test -PincludeTags=integration`: registers a user through Keycloak's admin API, asserts that a page request without a session is redirected to the Keycloak login (302, not 401), walks the browser login (HTTP client with cookie jar), asserts that `/api/v1/me` with the session cookie returns the user's roles (proves that the access token and not the ID token reaches the server), asserts 401 on `/api/v1/me` without session, 200 with an Android-style bearer token, does one `/sync/push` + `/sync/pull`, checks that the Keycloak login page offers Google and that the button redirects to `accounts.google.com` with the right redirect URI (dummy credentials, `GOOGLE_IDP_ENABLED=true` in profile `ci`; the redirect is not followed), then queries Tempo and Loki inside otel-lgtm for the trace and a log line with the same `trace_id`. Uploads compose logs on failure |
-| `test-android-instrumented` | ubuntu (KVM) | – | PR: only when `app/android/**` or `client/src/androidMain/**` changed (`dorny/paths-filter`); main: always | `reactivecircus/android-emulator-runner` (API 34, x86_64) running `connectedDebugAndroidTest`: launch smoke test, scanner pipeline test with the synthetic bitmap |
+| `test-android-instrumented` | ubuntu (KVM) | – | PR: only when Android code, the database schema, the library versions or the build logic changed (`scripts/ci/android-changed.sh`); main: always | `scripts/ci/emulator-tests.sh` (API 34, x86_64) running `connectedDebugAndroidTest`: launch smoke test, scanner pipeline test with the synthetic bitmap |
 
 Required status checks for the `main` branch protection rule: `lint`, `test-jvm`,
 `test-wasm`, `test-android-unit`, `build-android`, `build-web`, `image`,
-`integration-compose`. `test-android-instrumented` is required only when it ran (GitHub
+`integration-compose`. GitHub shows them with the name of the calling job in front, so the names to
+enter are `build / lint`, `build / test-jvm` and so on. `test-android-instrumented` is required only when it ran (GitHub
 treats a skipped job as passing when the check is listed by name and the job used `if:`).
 
 Jobs are added with the code they test: `lint` and the test jobs in M0, the `build-*` jobs once
@@ -68,7 +73,7 @@ once the Play app and the staging environment exist. A job becomes a required ch
 name: CI
 on:
   push:
-    branches: [main, 'feature/**', 'fix/**', 'claude/**']
+    branches: [main, 'feature/**', 'fix/**']
     paths-ignore: ['docs/**', '*.md', 'deploy/k8s/overlays/**']   # overlay bumps by CI must not retrigger
   pull_request:
     branches: [main]
@@ -104,7 +109,7 @@ jobs:
       image_tags: |
         ghcr.io/${{ github.repository }}/server:edge
         ghcr.io/${{ github.repository }}/server:main-${{ github.sha }}
-    permissions: { contents: read, packages: write, checks: write, pull-requests: write }
+    permissions: { contents: read, packages: write }
 
   roll-staging:
     needs: build
@@ -186,7 +191,7 @@ jobs:
 
 Behaviour per event:
 
-- **Push to a `feature/**`, `fix/**` or `claude/**` branch without an open PR**: `quick` profile. Lint and
+- **Push to a `feature/**` or `fix/**` branch without an open PR**: `quick` profile. Lint and
   every unit-test target, roughly 6–8 minutes. No image, no emulator, no compose. A second push
   cancels the running one. Once a PR is open, the `gate` job skips the push run so each commit
   is tested exactly once (by the PR run).
@@ -201,9 +206,8 @@ Behaviour per event:
   `main` plus one commit. GitOps (Flux or Argo) watches that branch for staging. CI never pushes
   to the protected `main`, so its tip is always a commit that ran CI and release tags pass `validate`.
 - **Docs-only changes** skip CI entirely (`paths-ignore`); a PR that touches only docs still
-  gets the required checks satisfied through a tiny `docs-only` job that is added to the
-  required list and succeeds when nothing else ran (GitHub's standard pattern for path filters
-  with required checks).
+  gets the required checks satisfied through the normal PR run, which has no path
+  filter.
 
 ## 4. `release.yml`
 
@@ -214,7 +218,9 @@ Jobs, in order:
 
 1. **`validate`** – tag is on `main`'s history (`git merge-base --is-ancestor`), `CHANGELOG.md`
    has a `## [1.2.0]` section, the tag's commit has a successful `CI` run (queried via
-   `gh run list --commit`). Fails fast otherwise; nothing is published.
+   `gh run list --commit`). It also fails if the commit already
+   has another release tag: both would get the same `versionCode`, so a release needs a commit after its last release
+   candidate (the changelog entry provides one). Fails fast otherwise; nothing is published.
 2. **`build`** – `_build.yml` with `profile: full`, `publish_image: true`, tags
    `server:v1.2.0`, `server:1.2`, and `server:latest` (the `latest` and `1.2` moving tags only
    for non-rc releases). Gradle gets `-Pversion=1.2.0`; the version is baked into
@@ -252,7 +258,7 @@ changes).
 
 Versioning: the Android `versionCode`/`versionName` derivation and the Gradle `-Pversion`
 flow live in the convention plugin `versioning.gradle.kts`, with a unit test covering: the
-code of a tag build is exactly one higher than the code of the `main` build of the same commit, `git describe` on a tag yields the bare version, on a
+code of a tag build (the tag name comes from `GITHUB_REF_NAME`) is exactly one higher than the code of the `main` build of the same commit, `git describe` on a tag yields the bare version, on a
 non-tagged commit yields `<tag>-<n>-g<sha>`, and a shallow checkout fails fast with a clear
 message (CI uses `fetch-depth: 0`).
 
@@ -261,12 +267,11 @@ message (CI uses `fetch-depth: 0`).
 Runs at 03:00 UTC on `main` and on `workflow_dispatch`:
 
 - `_build.yml` with `profile: full` plus the emulator job forced on, against the current
-  `main`; failures open (or update) a single issue labelled `nightly-failure` via
-  `JasonEtco/create-an-issue` so flakiness is visible without blocking PRs.
+  `main`; failures open (or update) a single issue labelled `nightly-failure` so flakiness is visible without blocking PRs.
 - Dependency audit: `gradle/actions/dependency-submission` feeds the Gradle dependency graph
   to GitHub so Dependabot alerts cover the JVM/KMP dependencies (free for public repos);
-  `./gradlew dependencyUpdates` report uploaded as an artifact. CodeQL (Kotlin) runs weekly
-  as a separate `codeql.yml`, also free on public repos.
+  CodeQL (Kotlin) as a separate weekly `codeql.yml`, also free on public repos, follows once it supports the Kotlin
+  version in use.
 - Docker base image freshness: rebuilds the `edge` image so OS patches in the base image
   reach staging even without code changes.
 
@@ -283,6 +288,7 @@ Renovate PRs run the normal PR profile.
 | `ANDROID_KEYSTORE_B64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` | `play-internal`, `android-release` | Upload keystore (Play App Signing holds the app signing key); generated once, backed up outside GitHub; stored in the `play-internal` environment |
 | `GCP_WIF_PROVIDER`, `PLAY_PUBLISHER_SA` (repository **variables**, not secrets) | `play-internal`, `android-release` | Workload identity provider resource name and the service account to impersonate; the job's OIDC token (`id-token: write`) is exchanged at runtime, no key material |
 | `RELEASE_BOT_TOKEN` | `promote-prod` | Fine-grained PAT (contents + pull-requests on this repo) so the promotion PR triggers CI |
+| `CACHE_ENCRYPTION_KEY` | all build jobs | Encrypts Gradle's configuration cache; without it only that part is not cached. Passed to `_build.yml` by name, so later secrets do not reach the build jobs |
 | none | `roll-staging` | Pushes to the unprotected `deploy/staging` branch with `GITHUB_TOKEN`, never to `main` |
 
 No cluster credentials exist in GitHub. Deployment is pull-based through GitOps; CI only
