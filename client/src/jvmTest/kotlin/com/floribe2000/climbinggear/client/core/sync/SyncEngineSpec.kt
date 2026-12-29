@@ -7,6 +7,7 @@ import io.kotest.assertions.nondeterministic.eventually
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -92,13 +93,42 @@ class SyncEngineSpec :
 
         test("losing the network counts at once, before the next attempt fails") {
             val network = MutableStateFlow(true)
-            withEngine(policy, networkAvailable = network) { engine, _, _ ->
+            withEngine(policy, networkAvailable = network) { engine, _, server ->
                 eventually(5.seconds) { engine.canEdit.value shouldBe true }
 
+                // A second synchronisation may still be waiting. It must not reach the server without a network.
+                server.isOnline = false
                 network.value = false
 
                 eventually(1.seconds) { engine.canEdit.value shouldBe false }
                 engine.state.value.problem shouldBe SyncProblem.OFFLINE
+            }
+        }
+
+        test("a synchronisation that was already running does not hide that the network is lost") {
+            val network = MutableStateFlow(true)
+            val answerIsHeld = CompletableDeferred<Unit>()
+            val release = CompletableDeferred<Unit>()
+            val server = FakeServer()
+            withEngine(policy, server, networkAvailable = network) { engine, _, _ ->
+                eventually(5.seconds) {
+                    engine.canEdit.value shouldBe true
+                    engine.state.value.isSyncing shouldBe false
+                }
+                server.beforeAnswer = {
+                    answerIsHeld.complete(Unit)
+                    release.await()
+                }
+                engine.requestSync()
+                answerIsHeld.await()
+
+                network.value = false
+                eventually(5.seconds) { engine.state.value.problem shouldBe SyncProblem.OFFLINE }
+                release.complete(Unit)
+
+                eventually(5.seconds) { engine.state.value.isSyncing shouldBe false }
+                engine.state.value.problem shouldBe SyncProblem.OFFLINE
+                engine.canEdit.value shouldBe false
             }
         }
 
