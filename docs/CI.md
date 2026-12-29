@@ -38,7 +38,7 @@ Inputs: `profile: quick | full`, `publish_image: boolean`, `image_tags: string`.
 | `lint` | ubuntu | ✓ | ✓ | `./gradlew ktlintCheck detekt` on all modules; also `kustomize build` for every overlay + `deploy/k8s/observability` piped through `kubeconform -strict`; `yamllint` on `deploy/`; `actionlint` on the workflows themselves |
 | `test-jvm` | ubuntu | ✓ | ✓ | `./gradlew :core:jvmTest :contract:jvmTest :client:jvmTest :server:test -PexcludeTags=integration` — Kotest on JVM incl. ArchUnit specs, Room JVM tests, Compose UI tests on the JVM target; Testcontainers **is** available on ubuntu runners, so server tests that need Postgres run here too (they are fast, ~1 min) |
 | `test-wasm` | ubuntu | ✓ | ✓ | `./gradlew :core:wasmJsTest :contract:wasmJsTest :client:wasmJsTest` in headless Chromium (Kotlin's Karma setup) |
-| `test-android-unit` | ubuntu | ✓ | ✓ | `./gradlew :client:testDebugUnitTest :app:android:testDebugUnitTest` |
+| `test-android-unit` | ubuntu | ✓ | ✓ | `./gradlew :client:testAndroidHostTest :app:android:testDebugUnitTest` |
 | `build-android` | ubuntu | – | ✓ | `./gradlew :app:android:assembleDebug :app:android:lintDebug`; uploads the debug APK as artifact (14 days) |
 | `build-web` | ubuntu | – | ✓ | `./gradlew :app:web:wasmJsBrowserDistribution`; fails if the wasm bundle exceeds the budget in `app/web/bundle-budget.json` (initial: 12 MB uncompressed); uploads the distribution |
 | `build-server` | ubuntu | – | ✓ | `./gradlew :server:installDist` (depends on `build-web`, copies the web distribution into the server's static resources); uploads the distribution |
@@ -101,11 +101,11 @@ jobs:
     runs-on: ubuntu-latest
     permissions: { contents: write }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: |
           cd deploy/k8s/overlays/staging
           kustomize edit set image ghcr.io/${{ github.repository }}/server=ghcr.io/${{ github.repository }}/server:main-${{ github.sha }}
-      - uses: stefanzweifel/git-auto-commit-action@v5
+      - uses: stefanzweifel/git-auto-commit-action@v7
         with:
           commit_message: "Roll staging to main-${{ github.sha }}"
           file_pattern: deploy/k8s/overlays/staging/kustomization.yaml
@@ -118,13 +118,13 @@ jobs:
     permissions: { contents: read, id-token: write }     # id-token for GCP workload identity
     environment: play-internal                            # holds the keystore secrets + WIF variables
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with: { fetch-depth: 0 }                          # versionCode/versionName need git history
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with: { distribution: temurin, java-version: 21 }
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
       - id: auth
-        uses: google-github-actions/auth@v2
+        uses: google-github-actions/auth@v3
         with:
           workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}   # projects/…/locations/global/workloadIdentityPools/…/providers/…
           service_account: ${{ vars.PLAY_PUBLISHER_SA }}            # SA with "Release manager" on the Play app
@@ -261,7 +261,8 @@ Runs at 03:00 UTC on `main` and on `workflow_dispatch`:
 
 Dependency updates themselves come from **Renovate** (`renovate.json` in the repo, GitHub
 app), grouped: Kotlin/Compose/KSP as one group, AndroidX as one, OpenTelemetry as one,
-GitHub Actions weekly. Renovate PRs run the normal PR profile.
+GitHub Actions weekly. AGP is held at 9.4.x and Gradle at 9.8.x (`docs/PLAN.md` §2).
+Renovate PRs run the normal PR profile.
 
 ## 6. Secrets and permissions
 
@@ -289,6 +290,7 @@ repository is **public** (open source). Everything below is free for public repo
 | GitHub arm64 hosted runners | native arm64 image build (no QEMU) | Free for public repos | paid |
 | GitHub Container Registry (GHCR) | server images | Free storage + bandwidth for public packages | 500 MB / 1 GB quota, then paid |
 | Actions artifacts + cache | APKs, distributions, Gradle/Docker cache | Free for public repos; cache capped at 10 GB per repo (eviction, not billing) | storage quota |
+| `gradle/actions` v6 caching | Gradle cache | Free for public repos (closed-source component; `cache-provider: basic` is the open-source option) | Free preview; `basic` stays free |
 | Sigstore / cosign keyless | image signing | Free | free |
 | anchore sbom-action (syft) | SBOM | Free | free |
 | Renovate (Mend GitHub app) or Dependabot | dependency PRs | Free for open source | Renovate free; Dependabot free |
