@@ -25,6 +25,7 @@ import com.floribe2000.climbinggear.client.core.ui.ConfirmDialog
 import com.floribe2000.climbinggear.client.core.ui.DateField
 import com.floribe2000.climbinggear.client.core.ui.FormTextField
 import com.floribe2000.climbinggear.client.core.ui.Screen
+import com.floribe2000.climbinggear.client.inventory.api.ItemEditorRoute
 import com.floribe2000.climbinggear.client.resources.Res
 import com.floribe2000.climbinggear.client.resources.core_save
 import com.floribe2000.climbinggear.client.resources.inventory_brand
@@ -56,22 +57,23 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
-/** @param itemId null to create a new item */
+/** @param onSaved called with the id of the item */
 @Composable
 internal fun ItemEditorScreen(
-    itemId: String?,
+    route: ItemEditorRoute,
     onClose: () -> Unit,
+    onSaved: (id: String) -> Unit,
 ) {
-    val viewModel = koinViewModel<ItemEditorViewModel> { parametersOf(itemId) }
+    val viewModel = koinViewModel<ItemEditorViewModel> { parametersOf(route) }
     val state = viewModel.state
     var discarding by rememberSaveable { mutableStateOf(false) }
-    val save = { viewModel.save(onSaved = onClose) }
+    val save = { viewModel.save(onSaved) }
     val close = { if (state?.isChanged == true) discarding = true else onClose() }
     BackInterceptor(enabled = state?.isChanged == true) { discarding = true }
     Screen(
         title =
             stringResource(
-                if (itemId == null) Res.string.inventory_editor_add_title else Res.string.inventory_editor_edit_title,
+                if (route.id == null) Res.string.inventory_editor_add_title else Res.string.inventory_editor_edit_title,
             ),
         onBack = close,
         actions = {

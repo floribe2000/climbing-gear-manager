@@ -38,6 +38,7 @@ import com.floribe2000.climbinggear.client.resources.inspections_outcome_pass
 import com.floribe2000.climbinggear.client.resources.inventory_add
 import com.floribe2000.climbinggear.client.resources.inventory_category
 import com.floribe2000.climbinggear.client.resources.inventory_category_rope
+import com.floribe2000.climbinggear.client.resources.inventory_copy
 import com.floribe2000.climbinggear.client.resources.inventory_discard_action
 import com.floribe2000.climbinggear.client.resources.inventory_empty
 import com.floribe2000.climbinggear.client.resources.inventory_error_required
@@ -205,6 +206,34 @@ class AppSpec :
 
                 waitUntilDoesNotExist(hasText("A1"), TIMEOUT)
                 waitUntilAtLeastOneExists(hasText("A2"), TIMEOUT)
+            }
+        }
+
+        test("a copy only needs a tag and is shown after it was saved") {
+            val server = FakeServer()
+            server.put(gearItem("i1", tagId = "A1").copy(brand = "Petzl", model = "Spirit", notes = "Has a scratch"))
+            appTest(server) {
+                click(hasText("A1"))
+                click(hasContentDescription(text(Res.string.inventory_copy)))
+                type(field(Res.string.inventory_tag_id), "A2")
+                click(button(Res.string.core_save))
+
+                waitUntilAtLeastOneExists(button(Res.string.inspections_check_action), TIMEOUT)
+                onNode(hasText("A2")).assertExists()
+                onNode(hasText("Has a scratch")).assertDoesNotExist()
+                waitUntil(timeoutMillis = TIMEOUT) { server.pushed.isNotEmpty() }
+                val copy =
+                    server
+                        .item(
+                            server.pushed
+                                .single()
+                                .single()
+                                .recordId,
+                        ).shouldNotBeNull()
+                copy.run { Triple(tagId, brand, model) } shouldBe Triple("A2", "Petzl", "Spirit")
+
+                click(hasContentDescription(text(Res.string.core_back)))
+                waitUntilAtLeastOneExists(hasText("A1"), TIMEOUT)
             }
         }
 
