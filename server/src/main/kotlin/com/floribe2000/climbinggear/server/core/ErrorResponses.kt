@@ -1,7 +1,9 @@
 package com.floribe2000.climbinggear.server.core
 
 import com.floribe2000.climbinggear.core.ApiError
+import com.floribe2000.climbinggear.server.core.database.DatabaseException
 import com.floribe2000.climbinggear.server.core.logging.logger
+import io.ktor.http.BadContentTypeFormatException
 import io.ktor.http.ContentType
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
@@ -39,11 +41,14 @@ private val errors =
 /** Gives every error of the API an [ApiError] as body. Handlers only have to set the status. */
 fun Application.installErrorResponses() {
     install(StatusPages) {
-        status(*errors.keys.toTypedArray()) { call, status ->
-            if (call.request.path().startsWith(API_PREFIX)) call.respond(status, errors.getValue(status))
-        }
-        exception<Throwable> { call, cause -> call.respond(statusFor(cause)) }
+        status(*errors.keys.toTypedArray()) { call, status -> call.respondError(status) }
+        // Not covered by the handler above, which only sees what a route responds.
+        exception<Throwable> { call, cause -> call.respondError(statusFor(cause)) }
     }
+}
+
+private suspend fun ApplicationCall.respondError(status: HttpStatusCode) {
+    if (request.path().startsWith(API_PREFIX)) respond(status, errors.getValue(status)) else respond(status)
 }
 
 private fun statusFor(cause: Throwable): HttpStatusCode =
@@ -63,7 +68,12 @@ private fun statusFor(cause: Throwable): HttpStatusCode =
 
         // Not a 401: the token may be fine, and the app must not sign the user out because Keycloak is restarting.
         is IOException -> {
-            log.e(cause) { "A service this server depends on cannot be reached" }
+            log.w { "Request failed: ${cause.message}" }
+            HttpStatusCode.ServiceUnavailable
+        }
+
+        is DatabaseException if cause.isTemporary -> {
+            log.w { "Request failed: ${cause.message}" }
             HttpStatusCode.ServiceUnavailable
         }
 
@@ -88,4 +98,9 @@ val JsonOnlyWrites =
 
 private val readOnlyMethods = setOf(HttpMethod.Get, HttpMethod.Head, HttpMethod.Options)
 
-private fun ApplicationCall.sendsJson() = request.contentType().withoutParameters() == ContentType.Application.Json
+private fun ApplicationCall.sendsJson() =
+    try {
+        request.contentType().withoutParameters() == ContentType.Application.Json
+    } catch (_: BadContentTypeFormatException) {
+        false
+    }

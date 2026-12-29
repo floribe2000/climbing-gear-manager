@@ -17,6 +17,8 @@ import com.floribe2000.climbinggear.core.sync.MutationResult
 import com.floribe2000.climbinggear.core.sync.OwnedRecord
 import com.floribe2000.climbinggear.core.sync.PullResponse
 import com.floribe2000.climbinggear.core.sync.PushRequest
+import com.floribe2000.climbinggear.core.sync.PushResponse
+import com.floribe2000.climbinggear.core.sync.RecordPatch
 import com.floribe2000.climbinggear.core.sync.SyncApi
 import com.floribe2000.climbinggear.core.sync.SyncEntity
 import com.floribe2000.climbinggear.server.core.ServerConfig
@@ -38,7 +40,6 @@ import kotlinx.datetime.LocalDate
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.jsonObject
 import java.io.File
 import kotlin.time.Instant
 
@@ -76,7 +77,7 @@ class TestUser(
                 setBody(GearJson.encodeToString(PushRequest(mutations.toList())))
             }
         response.status shouldBe HttpStatusCode.OK
-        return GearJson.decodeFromString(response.bodyAsText())
+        return GearJson.decodeFromString<PushResponse>(response.bodyAsText()).results
     }
 
     suspend fun pull(
@@ -151,7 +152,7 @@ private fun <T : OwnedRecord> create(
     entity = entity.name,
     op = MutationOp.CREATE,
     recordId = record.id,
-    payload = GearJson.encodeToJsonElement(serializer, record).jsonObject,
+    payload = RecordPatch.createPayload(entity, serializer, record),
 )
 
 fun update(

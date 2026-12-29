@@ -71,21 +71,73 @@ class InspectionSyncSpec :
             }
         }
 
-        test("moving an inspection to another item corrects both") {
+        test("item and inspector of an inspection are fixed") {
             withServer {
                 val user = newUser()
-                val (wrong, right) = user.newItem("A1") to user.newItem("A2")
-                val inspection = user.newInspection(wrong.id)
-                user.push(create(wrong), create(right), create(inspection))
+                val (first, second) = user.newItem("A1") to user.newItem("A2")
+                val inspection = user.newInspection(first.id)
+                user.push(create(first), create(second), create(inspection))
 
-                user.push(update(Inspection.ENTITY, inspection.id, null, "itemId" to JsonPrimitive(right.id)))
+                user.push(
+                    update(
+                        Inspection.ENTITY,
+                        inspection.id,
+                        null,
+                        "itemId" to JsonPrimitive(second.id),
+                        "inspectorId" to JsonPrimitive(Ids.new()),
+                    ),
+                )
 
-                user.items().associate { it.tagId to it.lastInspectionDate } shouldBe
-                    mapOf("A1" to null, "A2" to inspection.inspectedAt)
+                user.inspections().single().run { itemId to inspectorId } shouldBe (first.id to user.userId)
             }
         }
 
-        test("checking an item and changing its condition in one go is no conflict") {
+        test("the server updates the condition, and an old check that arrives late does not undo it") {
+            withServer {
+                val user = newUser()
+                val item = user.newItem()
+                val damaged =
+                    user.newInspection(item.id, LocalDate(2026, 12, 10)).copy(
+                        outcome = InspectionOutcome.FAIL,
+                        resultingCondition = Condition.DAMAGED,
+                    )
+                user.push(create(item), create(damaged), create(user.newInspection(item.id, LocalDate(2026, 12, 1))))
+
+                val stored = user.items().single()
+                stored.condition shouldBe Condition.DAMAGED
+                stored.lastInspectionDate shouldBe LocalDate(2026, 12, 10)
+            }
+        }
+
+        test("an inspection can retire an item") {
+            withServer {
+                val user = newUser()
+                val item = user.newItem()
+                val last =
+                    user.newInspection(item.id).copy(
+                        outcome = InspectionOutcome.RETIRE,
+                        resultingCondition = Condition.RETIRED,
+                    )
+                user.push(create(item), create(last))
+
+                user.items().single().run { condition to retiredAt } shouldBe (Condition.RETIRED to last.inspectedAt)
+            }
+        }
+
+        test("correcting an inspection leaves a condition alone that the user has set since") {
+            withServer {
+                val user = newUser()
+                val item = user.newItem()
+                val inspection = user.newInspection(item.id)
+                user.push(create(item), create(inspection), update(GearItem.ENTITY, item.id, null, worn))
+
+                user.push(update(Inspection.ENTITY, inspection.id, null, "notes" to JsonPrimitive("typo fixed")))
+
+                user.items().single().condition shouldBe Condition.WORN
+            }
+        }
+
+        test("checking an item and editing it in one go is no conflict") {
             withServer {
                 val user = newUser()
                 val item = user.newItem()
@@ -109,6 +161,24 @@ class InspectionSyncSpec :
                 user
                     .push(create(user.newInspection(item.id)), update(GearItem.ENTITY, item.id, base, worn))
                     .map { it.result } shouldContainExactly listOf(APPLIED, OVERWROTE_NEWER)
+            }
+        }
+
+        test("nobody sees or changes inspections of somebody else") {
+            withServer {
+                val (user, stranger) = newUser() to newUser()
+                val item = user.newItem()
+                val inspection = user.newInspection(item.id)
+                user.push(create(item), create(inspection))
+
+                stranger.inspections().shouldBeEmpty()
+                stranger
+                    .push(
+                        update(Inspection.ENTITY, inspection.id, null, "notes" to JsonPrimitive("x")),
+                        delete(Inspection.ENTITY, inspection.id),
+                    ).map { it.reason to it.current } shouldContainExactly
+                    List(2) { RejectionReason.FORBIDDEN to null }
+                user.inspections().single().notes shouldBe null
             }
         }
 
@@ -141,6 +211,7 @@ class InspectionSyncSpec :
                         create(valid.copy(outcome = InspectionOutcome.UNKNOWN)),
                         create(valid.copy(resultingCondition = Condition.UNKNOWN)),
                         create(valid.copy(notes = "x".repeat(10_001))),
+                        create(valid.copy(inspectedAt = LocalDate(2999, 1, 1))),
                     ).map { it.reason }
                     .distinct() shouldContainExactly listOf(RejectionReason.INVALID_PAYLOAD)
 

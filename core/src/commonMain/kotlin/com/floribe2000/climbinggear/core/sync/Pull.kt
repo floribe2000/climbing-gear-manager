@@ -12,10 +12,14 @@ data class Tombstone(
 )
 
 /**
- * The current state of one record. Exactly one of [record] and [tombstone] is set.
+ * The current state of one record. Exactly one of [record] and [tombstone] is set. A deleted record is always sent as
+ * a tombstone, never as a record with `deletedAt`.
  *
  * Clients skip an [entity] they do not know. After an app update they pull again from the start, because the older
  * version may have skipped or simplified something the new one understands.
+ *
+ * @property serverSeq grows with every write. It must not become visible before all lower ones are, otherwise a client
+ * whose cursor is already past it never gets the record. The server therefore writes one transaction at a time.
  */
 @Serializable
 data class Change(
@@ -34,7 +38,9 @@ data class Change(
  *
  * @property next the cursor for the next pull; the requested one if there are no changes
  * @property hasMore whether to pull again right away
- * @property resync the client must drop its cursor and pull everything again, for example after joining a group
+ * @property resync the client has to pull everything again, for example after leaving a group. [changes] is empty then.
+ * The client starts over at [SyncApi.INITIAL_CURSOR] and afterwards removes local records that were not part of the
+ * complete pull, except those with mutations in the outbox. A pull from the initial cursor never asks for a resync.
  */
 @Serializable
 data class PullResponse(

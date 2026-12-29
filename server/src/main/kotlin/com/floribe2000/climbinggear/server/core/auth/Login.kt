@@ -1,6 +1,5 @@
 package com.floribe2000.climbinggear.server.core.auth
 
-import com.auth0.jwk.JwkProviderBuilder
 import com.auth0.jwt.interfaces.Payload
 import com.floribe2000.climbinggear.core.ownership.Principal
 import com.floribe2000.climbinggear.server.core.logging.USER_ID_FIELD
@@ -16,8 +15,6 @@ import io.ktor.util.AttributeKey
 import kotlinx.coroutines.slf4j.MDCContext
 import kotlinx.coroutines.withContext
 import org.slf4j.MDC
-import java.net.URI
-import java.util.concurrent.TimeUnit
 
 /** What an access token says about the person. Contains personal data: never log it. */
 data class TokenIdentity(
@@ -41,10 +38,6 @@ class SignedInUser(
 )
 
 private const val PROVIDER = "keycloak"
-private const val KEY_CACHE_SIZE = 10L
-private const val KEY_CACHE_HOURS = 24L
-private const val KEY_REQUESTS_PER_MINUTE = 10L
-private const val TIMEOUT_MILLIS = 5_000
 private const val CLOCK_SKEW_SECONDS = 10L
 
 private val directoryKey = AttributeKey<UserDirectory>("UserDirectory")
@@ -53,8 +46,6 @@ private val userKey = AttributeKey<SignedInUser>("SignedInUser")
 /**
  * Accepts access tokens of the Keycloak realm [issuer] that are meant for [audience]. This is the only way to sign in:
  * Android sends its own token, and for browsers oauth2-proxy adds the token of the session.
- *
- * The signing keys are fetched when the first token arrives, so the server starts without Keycloak.
  */
 fun Application.installLogin(
     issuer: String,
@@ -62,14 +53,7 @@ fun Application.installLogin(
     users: UserDirectory,
 ) {
     attributes[directoryKey] = users
-    val keys =
-        JwkProviderBuilder(URI("$issuer/protocol/openid-connect/certs").toURL())
-            .cached(KEY_CACHE_SIZE, KEY_CACHE_HOURS, TimeUnit.HOURS)
-            .rateLimited(KEY_REQUESTS_PER_MINUTE, 1, TimeUnit.MINUTES)
-            .timeouts(TIMEOUT_MILLIS, TIMEOUT_MILLIS)
-            // Cloudflare may refuse the default user agent of Java.
-            .headers(mapOf("Accept" to "application/json", "User-Agent" to "climbing-gear-server"))
-            .build()
+    val keys = SigningKeys.ofRealm(issuer)
 
     install(Authentication) {
         jwt(PROVIDER) {

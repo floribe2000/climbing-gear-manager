@@ -43,7 +43,8 @@ object AccountApi {
 }
 
 /**
- * Settings that follow the user to every device. There is exactly one record per user.
+ * Settings that follow the user to every device. There is exactly one record per user. The server creates it at the
+ * first login, and clients only update it, so two new devices cannot create it twice.
  *
  * @property id the id of the user
  * @property timezone IANA name, for example `Europe/Berlin`

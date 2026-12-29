@@ -89,7 +89,7 @@ class LoggingSpec :
                 Ids.isValid(it.mdcPropertyMap["callId"].orEmpty()) shouldBe true
             }
             val everything = events.joinToString("\n") { "${it.formattedMessage} ${it.mdcPropertyMap}" }
-            for (secret in listOf("top secret", "bad tag", "climber", "example.org", "eyJ")) {
+            for (secret in listOf("top secret", "bad tag", "my secret", "climber", "example.org", "eyJ")) {
                 everything shouldNotContain secret
             }
             MDC.getCopyOfContextMap().orEmpty() shouldBe emptyMap()

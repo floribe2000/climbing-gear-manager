@@ -23,8 +23,8 @@ come later. Every physical piece of gear carries a tough tag with a sequential I
 - later: plan outdoor trips with a group, define required gear per person / per team / per
   group by *type* (not model), and get suggestions who can lend what.
 
-The repository `climbing-gear-manager` holds only planning files. Everything
-below is greenfield.
+The project was planned before any code existed. The module READMEs show what is
+implemented so far.
 
 ## 2. Decisions made in this session
 
@@ -146,6 +146,7 @@ Base package: `com.floribe2000.climbinggear`.
 ```
 climbing-gear/
   settings.gradle.kts, build.gradle.kts, gradle/libs.versions.toml
+  build-logic/                  # convention plugins: KMP library, linters + coverage, app version from git
   docs/PLAN.md, docs/CI.md, docs/adr/, docs/deploy.md, docs/testing.md
   scripts/ci/                   # integration-compose.sh, validate-manifests.sh (same commands CI runs)
   core/                         # KMP (android, jvm, wasmJs). Cross-cutting, Compose-free, tiny:
@@ -168,6 +169,7 @@ climbing-gear/
                                 #   navigation contracts, design system/theme, string resources
     …client.shell               #   composition root, exempt from the slice rules: AppDatabase (@Database listing
                                 #   all slices' entities), Koin root, navigation graph assembly
+  client/sqlite-worker/         # own web worker around @sqlite.org/sqlite-wasm, the script the Room web driver talks to
   server/                       # Ktor 3.6, JVM 21. One package per slice + core:
     …server.inventory           #   Exposed tables, routes, sync handlers, seed data for this slice
     …server.inspections, …server.gearconfig, …server.account, …server.export
@@ -190,9 +192,8 @@ Module dependency direction: `app/*` → `client` → `contract` → `core`; `se
 
 Slice rules (enforced by ArchUnit on the JVM target of `client`, `contract` and `server`):
 
-- A slice may import `core`, its own contract package, and `client.core` / `server.core`.
-- Contract packages are the public part of their slice: client and server slices may import any of them. Which contract
-  packages may import each other is listed in the `ArchitectureSpec` of `contract`.
+- A slice may import `core`, any contract package, and `client.core` / `server.core`.
+- Contract packages are the public part of their slice. Which contract packages may import each other is listed in the `ArchitectureSpec` of `contract`.
 - A slice may import **another slice only through that slice's `api` sub-package**
   (e.g. `client.inventory.api.InventoryQueries` used by `dashboard` and `inspections`);
   never its entities, DAOs, tables or screens.
@@ -250,6 +251,8 @@ enum class Condition { NEW, GOOD, WORN, DAMAGED /* do not use until inspected */
 enum class InspectionOutcome { PASS, PASS_WITH_WEAR, FAIL, RETIRE }
 
 enum class QuestionType { YES_NO, CHOICE, NUMBER, TEXT }
+
+// Category, Condition, InspectionOutcome and QuestionType also have UNKNOWN: what a newer version sent. It is never a valid new value.
 
 enum class DerivedStatus { OK, CHECK_DUE_SOON, CHECK_OVERDUE, RETIRE_DUE_SOON, RETIRE_DUE,
   DO_NOT_USE, RETIRED, MISSING_DATA }
@@ -342,8 +345,8 @@ object CheckRules {
     if (item.condition == RETIRED) return null
     val base = item.lastInspectionDate ?: item.firstUseDate ?: item.purchaseDate ?: return null
     val interval = when (item.condition) {
-      WORN -> half of the item's override, else material.wornCheckIntervalDays ?: material.checkIntervalDays / 2;
-              never longer than the regular interval     // otherwise wear could lengthen a short manufacturer interval
+      WORN -> the shortest of: material.wornCheckIntervalDays, half of the item's override, the regular interval;
+              half of material.checkIntervalDays if neither of the first two is set    // wear never lengthens an interval
       else -> item.checkIntervalDaysOverride ?: material.checkIntervalDays
     }
     return base.plus(interval, DAY)
@@ -354,12 +357,13 @@ object CheckRules {
   ).minOrNull()
   fun status(item, material, today, dueSoonWindowDays = 30): DerivedStatus   // precedence: RETIRED > DO_NOT_USE(DAMAGED) > RETIRE_DUE > CHECK_OVERDUE > RETIRE_DUE_SOON > CHECK_DUE_SOON > MISSING_DATA > OK
   fun missingData(item, material): Boolean   // a rule cannot be evaluated: no base date for the next check, or the lifetime is limited but
-                                             // manufactureDate is missing. Shown as a marker next to the status, never hidden by it
+                                             // manufactureDate is missing, or it counts from the first use and a used item has no
+                                             // firstUseDate, or the condition is UNKNOWN. Shown as a marker next to the status, never hidden by it
 }
 object InspectionRules {
   fun outcomeFromAnswers(questions, answers): InspectionOutcome   // any failing answer (YES_NO: value == failAnswer; CHOICE: value in failChoices) → FAIL, else PASS (user can override to PASS_WITH_WEAR / RETIRE)
-  fun conditionAfter(outcome, previous, used): Condition             // PASS keeps the previous condition (WORN stays WORN, wear does not heal; NEW→GOOD once used; DAMAGED→GOOD after a repair), PASS_WITH_WEAR→WORN, FAIL→DAMAGED, RETIRE→RETIRED
-  fun apply(item, inspection): GearItem                            // sets condition and retiredAt; an inspection older than the newest one changes nothing. lastInspectionDate is derived from the inspections
+  fun conditionAfter(outcome, previous, used): Condition?             // PASS keeps the previous condition (WORN stays WORN, wear does not heal; NEW→GOOD once used; DAMAGED→GOOD after a repair), RETIRED stays RETIRED for every outcome, UNKNOWN → null (the user has to choose), PASS_WITH_WEAR→WORN, FAIL→DAMAGED, RETIRE→RETIRED
+  fun apply(item, inspection, others): GearItem                            // sets condition and retiredAt; only the newest inspection (by inspectedAt, then createdAt) decides, so a late offline check cannot replace a newer result. Also sets lastInspectionDate
 }
 object TagIds {
   fun normalise(raw: String): String                               // trim, uppercase, collapse inner whitespace
@@ -372,7 +376,7 @@ object TagIds {
 
 Slice packages (`server.inventory`, `server.inspections`, `server.gearconfig`,
 `server.account`, `server.export`) each contain their Exposed tables, Flyway migrations
-(prefixed by slice, e.g. `V2_1__inventory_items.sql`), routes, request handlers and a
+(one running number and the slice, e.g. `V4__inventory_items.sql`), routes, request handlers and a
 `SyncHandler` implementation. `server.core` provides what every slice needs and registers the
 slices in `Application.module()`.
 
@@ -395,15 +399,17 @@ slices in `Application.module()`.
 - **Persistence:** Postgres 18, Exposed DSL, Flyway migrations in `server/src/main/resources/db/migration`.
   Tables mirror §4 plus `users` (id, issuer, sub, username, e-mail), `user_settings` (the only place for timezone and locale), `sync_mutations` (idempotency). There is no change log: pull reads the entity tables by `server_seq`.
   Every syncable table has `server_seq BIGINT` from one global sequence, set on every insert/update/soft-delete.
-  Every writing transaction first takes one advisory lock (`pg_advisory_xact_lock`) and only then draws
+  Every transaction that changes synchronised records (also in a migration) first takes one advisory lock (`pg_advisory_xact_lock`) and only then draws
   sequence values. Transactions therefore commit in sequence order, and a client that stores the highest
   `server_seq` it has seen can never skip a record that commits late. Write volume is tiny, so serialising
   writes costs nothing. `last_inspection_date` on items is set by the server from the newest non-deleted
-  inspection and is never taken from a client.
+  inspection and is never taken from a client. When the server accepts a new inspection, it also updates the item's
+  condition and retirement with `InspectionRules.apply` in the same transaction. Clients send only the inspection and
+  apply the rule locally for display.
 - **Routes (`/api/v1`)**, DTOs in each slice's `contract` package; the sync endpoint lives in
   `server.core` and dispatches per entity to the slice's `SyncHandler`:
   - `GET  /me` → user + roles + `minClientVersion` (§6.2)
-  - `POST /sync/push` `{ mutations: [ { mutationId, entity, op: CREATE|UPDATE|DELETE, recordId, payload /* UPDATE: changed fields only */, baseUpdatedAt? } ] }` → `[ { mutationId, result: APPLIED|ALREADY_APPLIED|OVERWROTE_NEWER|REJECTED, reason?, current? /* only for REJECTED: the server's record, so the client can undo its change */ } ]`
+  - `POST /sync/push` `{ mutations: [ { mutationId, entity, op: CREATE|UPDATE|DELETE, recordId, payload /* UPDATE: changed fields only */, baseUpdatedAt? } ] }` → `{ results: [ { mutationId, result: APPLIED|ALREADY_APPLIED|OVERWROTE_NEWER|REJECTED, updatedAt?, reason?, current? /* only for REJECTED: the server's record or tombstone, so the client can undo its change */ } ] }`, at most 500 mutations
   - `GET  /sync/pull?since=<seq>&limit=500` → `{ changes: [ { entity, record | tombstone, serverSeq } ], next: <seq>, hasMore }` (own records + global config)
   - Plain REST for non-sync clients and admin tooling: `GET/POST/PUT/DELETE /items`, `/kits`, `/inspections`, `/sessions`; `GET /config/materials|questions`, admin-only `POST/PUT/DELETE` on those.
   - `GET /export` → JSON of the user's full data (same schema as client-side export).
@@ -411,22 +417,22 @@ slices in `Application.module()`.
   - `GET /healthz`, `GET /readyz`.
 - Serves the `app/web` distribution from the directory in `WEB_ROOT` as static files under `/app/` (single container), with `/`
   redirecting to `/app/` until a landing page exists. CORS only needed for local dev.
-- Config via env vars: `DATABASE_URL`, `OIDC_ISSUER`, `OIDC_AUDIENCE`, `PORT`, `LOG_LEVEL`, `WEB_ROOT` (set by the image),
+- Config via env vars: `DATABASE_URL` (JDBC URL including the login), `OIDC_ISSUER`, `OIDC_AUDIENCE`, `PORT`, `LOG_LEVEL`, `WEB_ROOT` (directory of the built web app; without it only the API is served),
   plus the standard `OTEL_*` variables read by the agent.
 - **Logging:** Kermit, same API as the clients. `server.core.logging` provides
   `Slf4jLogWriter : LogWriter` (~20 lines): `isLoggable(tag, severity)` delegates to
   `LoggerFactory.getLogger(tag).isXxxEnabled` so lazy message lambdas are skipped when Logback
   has the level off; `log()` maps Verbose→trace, Debug→debug, Info→info, Warn→warn,
-  Error/Assert→error and passes the throwable. Startup sets
-  `Logger.setLogWriters(Slf4jLogWriter())` and `Logger.setMinSeverity(Severity.Verbose)`, so
+  Error/Assert→error and passes the throwable. Each
+  logger asks Logback for its level, because Kermit builds the message before it asks the writer.
   Logback alone decides levels. Tag = fully qualified class name
   (`Logger.withTag(this::class.qualifiedName!!)` via a small `logger()` helper) so per-package
   levels in Logback keep working. MDC set by Ktor is picked up unchanged because the writer
   logs on the calling coroutine's thread. Logback config
   in `server/src/main/resources/logback.xml` with a stdout appender using the logstash JSON
   encoder (one JSON line per event, MDC included; a `logback-dev.xml` with a plain pattern for
-  local runs). Ktor `CallId` (generated per request, echoed as `X-Request-Id`) and
-  `CallLogging` put `callId`, `userId` (internal id, never e-mail) and route into MDC; the OTel agent
+  local runs). Ktor `CallId` (taken from the client's `X-Request-Id` or generated, echoed as `X-Request-Id`) and
+  `CallLogging` put `callId`, `userId` (internal id, never e-mail) into MDC; the OTel agent
   adds `trace_id`/`span_id` to MDC automatically. Levels: `INFO` for lifecycle and sync
   summaries, `DEBUG` for per-record sync detail (off in prod), `WARN` for `OVERWROTE_NEWER`
   and rejected mutations, `ERROR` only for failures that need a human. Never log payloads,
@@ -468,8 +474,8 @@ slices in `Application.module()`.
 
 Each slice declares its own Room entities and DAOs in its `client.<slice>` package (§4 tables
 1:1). `client.shell` owns `AppDatabase` (`@Database` listing every slice's entities); `client.core` owns the
-`sync_state(cursor)` and `outbox(mutationId, entity, op, payloadJson, createdAt, attempts,
-lastError)` tables, drivers (`BundledSQLiteDriver` on Android/JVM, `WebWorkerSQLiteDriver` with
+`sync_state(cursor, appVersion)`, `outbox(position, mutationId, entity, op, recordId, payloadJson, baseUpdatedAt, createdAt,
+attempts, lastError)` and dead-letter tables, drivers (`BundledSQLiteDriver` on Android/JVM, `WebWorkerSQLiteDriver` with
 an in-memory database on wasmJs), schema export and migrations (one schema, versioned centrally; each migration
 names the slice it serves). Migrations are tested with `MigrationTestHelper` (JVM). DAOs expose
 `Flow` for lists and `suspend` for writes. Derived status is computed by the contract rules
@@ -499,16 +505,18 @@ proves that the worker driver opens an in-memory database.
   touch (for example an inspection result recorded on another device), and an older app version
   cannot wipe fields it does not know. If the server record's `updatedAt` is newer than the
   mutation's `baseUpdatedAt`, the server still applies the changed fields but answers
-  `OVERWROTE_NEWER`; the client logs it and shows a non-blocking notice. Good enough for one
+  `OVERWROTE_NEWER`; earlier mutations of the same push do not count, and after every push the client sets
+  `baseUpdatedAt` of its remaining mutations to the returned `updatedAt`, so a user's own edits never conflict; the client logs it and shows a non-blocking notice. Good enough for one
   owner editing from two devices; revisit for group features.
 - Mutation results: `APPLIED`, `ALREADY_APPLIED` and `OVERWROTE_NEWER` remove the mutation from
-  the outbox. A network or 5xx error keeps it for a retry with backoff. `REJECTED` is final: the
+  the outbox. A network or 5xx error keeps it for a retry with backoff. `REJECTED` is final, and a retry
+  gets the same answer (only `UNKNOWN_ENTITY`, a server older than the app, keeps the mutation in the outbox): the
   mutation moves to a dead-letter table, the local record is restored from the server, mutations
   for other records continue, and the user sees what was rejected and why.
 - A pull never overwrites fields of a record that still has pending outbox mutations: pulled
   values are applied underneath and the pending change stays on top until it is pushed.
-- Version skew: clients ignore unknown JSON fields and decode unknown enum values to `UNKNOWN`, which is never sent
-  because an update has only changed fields. After an app update the client pulls everything again. `GET /me` returns `minClientVersion`; an older app shows "update
+- Version skew: clients ignore unknown JSON fields and decode unknown enum values to `UNKNOWN`. An update does not
+  send it, because it has only changed fields, and shared validation refuses it in new records. After an app update the client pulls everything again. `GET /me` returns `minClientVersion` (an Android `versionCode`); an older app shows "update
   required" and stops syncing instead of failing.
 
 ### 6.3 Auth session (`client.account`)
@@ -739,8 +747,9 @@ in from the internet; there is no direct path to Traefik or to any host.
 
 ### 8.4 Cloudflare consequences to configure (not code)
 
-- **Cache rules:** bypass cache for `/api/*` and `/oauth2/*`; cache wasm/js/resources
-  aggressively (hashed filenames from the Compose build; `index.html` short TTL).
+- **Cache rules:** bypass cache for `/api/*` and `/oauth2/*`; cache `*.wasm`
+  aggressively (hashed filenames). `index.html`, the `*.js` files and `composeResources/` keep their names between
+  builds, so they need a short TTL or revalidation, otherwise a deployment mixes old and new files.
 - **Bot protection:** the Android app is a non-browser client and has no way around Cloudflare.
   Do not challenge requests to `/api/*` carrying an `Authorization: Bearer` header, nor
   Keycloak's discovery, token, JWKS, userinfo and logout endpoints, which the Android app,
@@ -830,7 +839,7 @@ Definition of done per task: code + tests + docs/ADR if a decision was made + gr
 
 **Kotest setup (write it once in M0, copy nowhere else):**
 
-- Root `build.gradle.kts` applies `io.kotest` 6.x to every module with tests; per module:
+- The convention plugin `gear.kmp-library` applies `io.kotest` 6.x to every multiplatform module; per module:
   `commonTest`: `kotest-framework-engine`, `kotest-assertions-core`, `kotest-property`,
   `kotlinx-coroutines-test`; `jvmTest`: `kotest-runner-junit5`, plus `kotest-extensions-testcontainers`
   and `kotest-extensions-koin` where used. JVM tests run through JUnit Platform
@@ -839,9 +848,9 @@ Definition of done per task: code + tests + docs/ADR if a decision was made + gr
   declares `binaries.executable()` for wasmJs, otherwise Compose refuses to run its browser tests.
 - Spec style: `FunSpec` everywhere; one spec per production class or use case, named
   `<Subject>Spec`, sentence-style test names (`test("worn items get half the interval")`).
-  Tables via `withData`, property tests via `checkAll`/`forAll` with a fixed seed in CI.
+  Tables via `withData`, property tests via `checkAll`/`forAll` with a fixed seed in CI (JVM and Android; not available in the browser).
 - No annotation-based configuration (does not work on Wasm). Project-wide config lives in a
-  `ProjectConfig : AbstractProjectConfig` in `jvmTest` only (parallelism, timeouts, Testcontainers).
+  `ProjectConfig : AbstractProjectConfig` in `jvmTest` only (parallelism, timeouts, Testcontainers), added once a module needs one.
 - Android instrumented tests (`androidTest` in `app/android`) use JUnit 4 + `createComposeRule`;
   everything else is Kotest.
 - Fallback, only if the Wasm engine blocks a test: mark it `.config(enabledIf = { !isWasm })`
@@ -874,8 +883,8 @@ Definition of done per task: code + tests + docs/ADR if a decision was made + gr
     actions that override `.editorconfig`. `.idea/codeStyles` is not committed.
   - Static analysis beyond formatting: detekt (Gradle plugin, `detekt` in `check`) with the
     `detekt-rules-ktlint-wrapper` rule set (formerly `detekt-formatting`) **left out** so
-    ktlint stays the only formatter. Baseline file
-    committed so existing warnings never block CI unexpectedly.
+    ktlint stays the only formatter. No baseline file:
+    the code starts without findings and stays that way.
   - Alternatives considered: ktfmt (opinionated, no `.editorconfig` alignment) and
     detekt's ktlint wrapper alone (lags ktlint releases). ktlint chosen.
 - **Architecture:** Vertical Slice Architecture as described in §3. New behaviour goes into
@@ -909,7 +918,7 @@ Each milestone is shippable and ends with green CI. Estimated sizes are relative
   CI use the same definition of green.
 - Tests: one trivial `FunSpec` per module and target (JVM, wasmJs, Android unit) so the
   pipeline proves each Kotest runner works, plus one JUnit 4 instrumented smoke test.
-- Web proof: the wasmJs hello opens Room on the in-memory worker driver and renders one list
+- Web proof: the wasmJs hello opens Room on the in-memory worker driver and renders data
   from it, so the web storage path is proven before M3.
 
 ### M1 – Slice contracts (M)
@@ -962,7 +971,7 @@ Each milestone is shippable and ends with green CI. Estimated sizes are relative
 
 ### M5 – Client slices: inspections and gearconfig UI (M)
 - `client.inspections`: session creation with scope, wizard, answers → outcome → condition,
-  resume, history composable exposed via `api` and embedded in item detail; dashboard counts
+  resume, a hint about unanswered questions before suggesting PASS, history composable exposed via `api` and embedded in item detail; dashboard counts
   driven by real data. `client.gearconfig`: admin screens for materials + questions
   (for YES_NO questions the admin picks the failing answer: yes, no or none).
 - Tests: wizard flow UI tests, `InspectionRules.apply` integration via repository, admin gating.

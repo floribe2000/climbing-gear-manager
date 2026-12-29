@@ -1,14 +1,21 @@
 package com.floribe2000.climbinggear.server.core.auth
 
 import com.floribe2000.climbinggear.contract.account.AccountApi
+import com.floribe2000.climbinggear.contract.account.MeResponse
 import com.floribe2000.climbinggear.core.ApiError
 import com.floribe2000.climbinggear.core.GearJson
+import com.floribe2000.climbinggear.core.Ids
+import com.floribe2000.climbinggear.core.sync.PushRequest
 import com.floribe2000.climbinggear.core.sync.SyncApi
 import com.floribe2000.climbinggear.server.TestIssuer
+import com.floribe2000.climbinggear.server.TestUser
+import com.floribe2000.climbinggear.server.create
 import com.floribe2000.climbinggear.server.withServer
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.datatest.withData
+import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
+import io.ktor.client.HttpClient
 import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.get
 import io.ktor.client.request.post
@@ -21,6 +28,9 @@ import kotlin.time.Duration.Companion.minutes
 
 class LoginSpec :
     FunSpec({
+        suspend fun HttpClient.me(token: String): String =
+            GearJson.decodeFromString<MeResponse>(get(AccountApi.ME_PATH) { bearerAuth(token) }.bodyAsText()).user.id
+
         context("every API route needs a login") {
             withData(AccountApi.ME_PATH, SyncApi.PULL_PATH) { path ->
                 withServer {
@@ -29,6 +39,17 @@ class LoginSpec :
                     response.status shouldBe HttpStatusCode.Unauthorized
                     GearJson.decodeFromString<ApiError>(response.bodyAsText()).code shouldBe "unauthorized"
                 }
+            }
+        }
+
+        test("a push needs a login as well") {
+            withServer {
+                val response =
+                    client.post(SyncApi.PUSH_PATH) {
+                        contentType(ContentType.Application.Json)
+                        setBody("""{"mutations":[]}""")
+                    }
+                response.status shouldBe HttpStatusCode.Unauthorized
             }
         }
 
@@ -55,21 +76,26 @@ class LoginSpec :
             withServer(issuer = unreachable) {
                 val token = TestIssuer.token("a", issuer = unreachable)
 
-                client.get(AccountApi.ME_PATH) { bearerAuth(token) }.status shouldBe HttpStatusCode.ServiceUnavailable
+                val response = client.get(AccountApi.ME_PATH) { bearerAuth(token) }
+                response.status shouldBe HttpStatusCode.ServiceUnavailable
+                GearJson.decodeFromString<ApiError>(response.bodyAsText()).code shouldBe "unavailable"
             }
         }
 
         test("a form of another website cannot use the session of the browser") {
             withServer {
-                val token = TestIssuer.token("a")
+                val token = TestIssuer.token(Ids.new())
+                val user = TestUser(client, client.me(token), token)
+                val body = GearJson.encodeToString(PushRequest(listOf(create(user.newItem()))))
                 for (type in listOf(ContentType.Application.FormUrlEncoded, ContentType.Text.Plain)) {
                     client
                         .post(SyncApi.PUSH_PATH) {
                             bearerAuth(token)
                             contentType(type)
-                            setBody("""{"mutations":[]}""")
+                            setBody(body)
                         }.status shouldBe HttpStatusCode.UnsupportedMediaType
                 }
+                user.items().shouldBeEmpty()
                 client.post(SyncApi.PUSH_PATH) { bearerAuth(token) }.status shouldBe HttpStatusCode.UnsupportedMediaType
             }
         }

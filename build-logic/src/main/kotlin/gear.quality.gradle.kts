@@ -12,6 +12,13 @@ ktlint {
     }
 }
 
+kover {
+    currentProject {
+        // The same tests run on the JVM, so running them again adds time but no coverage.
+        instrumentation { disabledForTestTasks.add("testAndroidHostTest") }
+    }
+}
+
 detekt {
     buildUponDefaultConfig.set(true)
     config.setFrom(rootProject.file("config/detekt.yml"))

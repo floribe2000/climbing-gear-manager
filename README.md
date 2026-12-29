@@ -26,8 +26,9 @@ You need Java 21 and the Android SDK (`ANDROID_HOME`). Browser tests need Chrome
 
 ```
 ./gradlew check          # linters and all unit tests
-./gradlew fullCheck      # the same plus the Android, web and server builds; what CI checks before a merge
+./gradlew fullCheck      # the same plus the Android, web and server builds
 ./gradlew ktlintFormat   # fix the formatting
+scripts/ci/emulator-tests.sh   # tests on an Android emulator, needs KVM
 ```
 
 ```

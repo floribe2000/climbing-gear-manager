@@ -6,15 +6,11 @@ import com.floribe2000.climbinggear.contract.inspections.InspectionOutcome
 import com.floribe2000.climbinggear.contract.inventory.Condition
 import com.floribe2000.climbinggear.core.GearJson
 import com.floribe2000.climbinggear.server.core.sync.OwnedSyncTable
-import kotlinx.datetime.LocalDate
 import org.jetbrains.exposed.v1.core.ResultRow
-import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
-import org.jetbrains.exposed.v1.core.isNull
-import org.jetbrains.exposed.v1.core.max
 import org.jetbrains.exposed.v1.core.statements.UpdateBuilder
 import org.jetbrains.exposed.v1.datetime.date
-import org.jetbrains.exposed.v1.jdbc.select
+import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.json.jsonb
 import kotlin.uuid.Uuid
 
@@ -30,13 +26,7 @@ internal object InspectionsTable : OwnedSyncTable<Inspection>("inspections") {
     private val notes = text("notes").nullable()
     private val answers = jsonb<List<InspectionAnswer>>("answers", GearJson)
 
-    /** The day of the newest inspection that has not been deleted. */
-    fun lastInspectionDate(item: String): LocalDate? {
-        val newest = inspectedAt.max()
-        return select(newest)
-            .where { (itemId eq Uuid.parse(item)) and deletedAt.isNull() }
-            .single()[newest]
-    }
+    fun ofItem(item: String): List<Inspection> = selectAll().where { itemId eq Uuid.parse(item) }.map(::toRecord)
 
     override fun toRecord(row: ResultRow) =
         Inspection(

@@ -6,7 +6,7 @@ import io.kotest.matchers.shouldBe
 
 class MainActivitySpec :
     FunSpec({
-        test("the launcher activity can host Compose") {
+        test("Kotest runs in the Android unit tests") {
             ComponentActivity::class.java.isAssignableFrom(MainActivity::class.java) shouldBe true
         }
     })

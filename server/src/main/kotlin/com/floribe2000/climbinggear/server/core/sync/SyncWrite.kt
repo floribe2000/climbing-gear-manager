@@ -2,6 +2,9 @@ package com.floribe2000.climbinggear.server.core.sync
 
 import com.floribe2000.climbinggear.core.ownership.Principal
 import com.floribe2000.climbinggear.core.sync.SyncEntity
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.exposed.v1.jdbc.JdbcTransaction
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Instant
@@ -22,6 +25,9 @@ class SyncWrite internal constructor(
      * Milliseconds, because clients may not store more.
      */
     internal val now: Instant
+
+    /** The date in UTC. Where the user is, it can already be tomorrow, which the rules of the contracts allow for. */
+    val today: LocalDate get() = now.toLocalDateTime(TimeZone.UTC).date
 
     /** When the records changed by this push were last changed by somebody else; null if never. */
     private val lastForeignChange = mutableMapOf<RecordKey, Instant?>()

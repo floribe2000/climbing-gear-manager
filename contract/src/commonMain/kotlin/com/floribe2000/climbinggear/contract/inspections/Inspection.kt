@@ -30,6 +30,8 @@ internal object InspectionOutcomeSerializer :
 /**
  * One item checked once. "Mark as checked" creates one with [InspectionOutcome.PASS] and no answers.
  *
+ * The client sends only the inspection. The server changes the item with [InspectionRules.apply] when it accepts it.
+ *
  * @property owner the owner of the item, not the person who checked it
  * @property sessionId the session it was part of, or null if the item was checked on its own
  * @property inspectorId the user who checked the item. The server only accepts the signed-in user here.
@@ -52,7 +54,7 @@ data class Inspection(
     override val deletedAt: Instant? = null,
 ) : OwnedRecord {
     companion object {
-        val ENTITY = SyncEntity("inspection")
+        val ENTITY = SyncEntity("inspection", immutable = setOf("itemId", "inspectorId"))
     }
 }
 

@@ -1,7 +1,10 @@
 package com.floribe2000.climbinggear.server.core.sync
 
 import com.floribe2000.climbinggear.contract.gearconfig.Material
+import com.floribe2000.climbinggear.contract.inspections.InspectionAnswer
 import com.floribe2000.climbinggear.contract.inventory.GearItem
+import com.floribe2000.climbinggear.core.ApiError
+import com.floribe2000.climbinggear.core.GearJson
 import com.floribe2000.climbinggear.core.Ids
 import com.floribe2000.climbinggear.core.ownership.OwnerRef
 import com.floribe2000.climbinggear.core.sync.Mutation
@@ -29,6 +32,7 @@ import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.get
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
+import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
@@ -49,9 +53,11 @@ class SyncSpec :
                 val user = newUser()
                 val item = user.newItem()
 
-                user.push(create(item)).single().result shouldBe APPLIED
+                val answer = user.push(create(item)).single()
 
+                answer.result shouldBe APPLIED
                 val stored = user.items().single()
+                stored.updatedAt shouldBe answer.updatedAt
                 stored shouldBe item.copy(updatedAt = stored.updatedAt)
                 (stored.updatedAt > item.updatedAt) shouldBe true
             }
@@ -76,9 +82,17 @@ class SyncSpec :
 
         test("fields that only the server may set are ignored") {
             withServer {
-                val user = newUser()
+                val (user, victim) = newUser() to newUser()
                 val item = user.newItem()
-                user.push(create(item))
+                val forged =
+                    mapOf(
+                        "updatedAt" to JsonPrimitive("2000-01-01T00:00:00Z"),
+                        "deletedAt" to JsonPrimitive("2000-01-01T00:00:00Z"),
+                        "lastInspectionDate" to JsonPrimitive("2000-01-01"),
+                    )
+                val creation = create(item)
+                user.push(creation.copy(payload = JsonObject(creation.payload + forged)))
+                user.items().single().run { this shouldBe item.copy(updatedAt = updatedAt) }
 
                 user.push(
                     update(
@@ -87,9 +101,9 @@ class SyncSpec :
                         null,
                         "id" to JsonPrimitive(Ids.new()),
                         "createdAt" to JsonPrimitive("2000-01-01T00:00:00Z"),
-                        "updatedAt" to JsonPrimitive("2000-01-01T00:00:00Z"),
-                        "deletedAt" to JsonPrimitive("2000-01-01T00:00:00Z"),
-                        "lastInspectionDate" to JsonPrimitive("2000-01-01"),
+                        "owner" to
+                            JsonObject(mapOf("type" to JsonPrimitive("USER"), "id" to JsonPrimitive(victim.userId))),
+                        *forged.toList().toTypedArray(),
                     ),
                 )
 
@@ -106,8 +120,10 @@ class SyncSpec :
                 user.push(*mutations)
                 val before = user.pull()
 
-                user.push(*mutations).map { it.result } shouldContainExactly listOf(ALREADY_APPLIED, ALREADY_APPLIED)
+                val answers = user.push(*mutations)
 
+                answers.map { it.result } shouldContainExactly listOf(ALREADY_APPLIED, ALREADY_APPLIED)
+                answers.map { it.updatedAt }.distinct() shouldContainExactly listOf(user.items().single().updatedAt)
                 user.pull() shouldBe before
             }
         }
@@ -224,18 +240,11 @@ class SyncSpec :
         test("a forged owner is rejected") {
             withServer {
                 val (user, victim) = newUser() to newUser()
-                val item = user.newItem()
-                user.push(create(item))
-                val foreignOwner =
-                    JsonObject(
-                        mapOf("type" to JsonPrimitive("USER"), "id" to JsonPrimitive(victim.userId)),
-                    )
 
                 user
                     .push(
                         create(user.newItem().copy(owner = victim.owner)),
                         create(user.newItem().copy(owner = OwnerRef.user("nobody"))),
-                        update(GearItem.ENTITY, item.id, null, "owner" to foreignOwner),
                     ).map { it.reason }
                     .distinct() shouldContainExactly listOf(RejectionReason.FORBIDDEN)
 
@@ -338,6 +347,22 @@ class SyncSpec :
             }
         }
 
+        test("a record that is far too large is rejected") {
+            withServer {
+                val user = newUser()
+                val item = user.newItem()
+                val answers = List(200) { InspectionAnswer(Ids.new(), "x".repeat(1000)) }
+
+                user
+                    .push(
+                        create(item),
+                        create(user.newInspection(item.id).copy(answers = answers)),
+                    ).last()
+                    .reason shouldBe
+                    RejectionReason.INVALID_PAYLOAD
+            }
+        }
+
         test("a cursor from the future makes the client start over") {
             withServer {
                 val response = newUser().pull(since = Long.MAX_VALUE)
@@ -350,12 +375,14 @@ class SyncSpec :
             withServer {
                 val token = TestIssuer.token(Ids.new())
                 for (body in listOf("", "{", "[]", """{"mutations":[{"op":"EXPLODE"}]}""")) {
-                    client
-                        .post(SyncApi.PUSH_PATH) {
+                    val response =
+                        client.post(SyncApi.PUSH_PATH) {
                             bearerAuth(token)
                             contentType(ContentType.Application.Json)
                             setBody(body)
-                        }.status shouldBe HttpStatusCode.BadRequest
+                        }
+                    response.status shouldBe HttpStatusCode.BadRequest
+                    GearJson.decodeFromString<ApiError>(response.bodyAsText()).code shouldBe "bad_request"
                 }
                 for (query in listOf("since=x", "since=-1", "limit=0", "limit=many")) {
                     client.get("${SyncApi.PULL_PATH}?$query") { bearerAuth(token) }.status shouldBe
