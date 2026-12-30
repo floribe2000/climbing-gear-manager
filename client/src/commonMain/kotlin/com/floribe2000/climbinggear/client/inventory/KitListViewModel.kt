@@ -7,6 +7,7 @@ import com.floribe2000.climbinggear.client.core.sync.SyncEngine
 import com.floribe2000.climbinggear.client.core.sync.SyncState
 import com.floribe2000.climbinggear.client.core.ui.Today
 import com.floribe2000.climbinggear.client.gearconfig.api.MaterialQueries
+import com.floribe2000.climbinggear.core.ownership.OwnerRef
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -23,7 +24,7 @@ data class KitListState(
 class KitListViewModel(
     kits: KitRepository,
     inventory: InventoryRepository,
-    private val inventories: Inventories,
+    inventories: Inventories,
     materials: MaterialQueries,
     private val engine: SyncEngine,
     today: Today,
@@ -31,14 +32,13 @@ class KitListViewModel(
 ) : ViewModel(scope) {
     val state: StateFlow<KitListState> =
         combine(
-            kitsWithItems(kits.kits(), itemsWithStatus(inventory.items(), materials, today)),
+            kitsWithItems(kits.kits(), itemsWithStatus(inventory.allItems(), materials, today)),
             engine.canEdit,
             engine.state,
             ::KitListState,
         ).stateIn(viewModelScope, SharingStarted.Eagerly, KitListState())
 
-    /** The club whose kits are shown, or null for the user's own ones. */
-    val clubId: String? get() = inventories.chosen.value.clubId
+    val owner: StateFlow<OwnerRef> = inventories.chosen
 
     fun refresh() = engine.requestSync()
 }

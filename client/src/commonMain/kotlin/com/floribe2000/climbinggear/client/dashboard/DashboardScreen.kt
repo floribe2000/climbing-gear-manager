@@ -19,6 +19,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -62,8 +63,10 @@ internal fun DashboardScreen(
 ) {
     val viewModel = koinViewModel<DashboardViewModel>()
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val list = rememberLazyListState()
-    var selected by rememberSaveable { mutableStateOf<DerivedStatus?>(null) }
+    val owner by viewModel.owner.collectAsStateWithLifecycle()
+    // Another inventory starts from the top and with everything that is urgent.
+    val list = key(owner) { rememberLazyListState() }
+    var selected by rememberSaveable(owner) { mutableStateOf<DerivedStatus?>(null) }
     val open = state.sections.find { it.status == selected }
     LaunchedEffect(state.isLoading, open) {
         // The last item of the chosen section was checked, for example.
@@ -82,7 +85,7 @@ internal fun DashboardScreen(
                 item { Loading() }
                 return@RefreshableList
             }
-            item { Summary(state, onAddItem = { onAddItem(viewModel.clubId) }) }
+            item { Summary(state, onAddItem = { onAddItem(owner.clubId) }) }
             if (state.sections.isEmpty()) return@RefreshableList
             item {
                 Counts(

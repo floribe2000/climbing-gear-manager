@@ -61,7 +61,8 @@
     <string name="clubs_add">Verein hinzufügen</string>
     <string name="clubs_edit_title">Verein bearbeiten</string>
     <string name="clubs_empty">Es gibt noch keine Vereine.</string>
-    <string name="clubs_load_failed">Die Vereine konnten nicht geladen werden. Diese Seite braucht eine Verbindung zum Server.</string>
+    <string name="clubs_left">Gehört einem Verein, auf den du keinen Zugriff hast</string>
+    <string name="clubs_load_failed">Die Vereine konnten nicht geladen werden. Diese Seite braucht eine Verbindung zum Server, und nur Admins können sie benutzen.</string>
     <string name="clubs_member_count">Mitglieder: %1$d</string>
     <string name="clubs_members">Mitglieder</string>
     <string name="clubs_members_hint">Mitglieder können die gesamte Ausrüstung des Vereins sehen, ändern und prüfen. Aufgeführt ist nur, wer sich schon einmal angemeldet hat.</string>
@@ -197,11 +198,11 @@
     <string name="inventory_unknown_material">Unbekanntes Material</string>
 
     <string name="dashboard_add">Ersten Gegenstand eintragen</string>
-    <string name="dashboard_all_fine">Deine Ausrüstung ist in Ordnung.</string>
+    <string name="dashboard_all_fine">Die Ausrüstung hier ist in Ordnung.</string>
     <string name="dashboard_empty">Hier ist noch keine Ausrüstung eingetragen.</string>
     <string name="dashboard_incomplete">Die Ausrüstung konnte nicht vollständig geladen werden. Hier kann also etwas fehlen.</string>
     <string name="dashboard_next_check">Die nächste Prüfung steht am %1$s an: %2$s</string>
-    <string name="dashboard_none_in_use">Du hast keine Ausrüstung mehr in Gebrauch.</string>
+    <string name="dashboard_none_in_use">Von der Ausrüstung hier ist nichts mehr in Gebrauch.</string>
     <string name="dashboard_show_all">Alle anzeigen (%1$d)</string>
     <string name="dashboard_title">Übersicht</string>
 </resources>

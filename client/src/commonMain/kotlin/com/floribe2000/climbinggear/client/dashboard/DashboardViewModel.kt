@@ -8,6 +8,7 @@ import com.floribe2000.climbinggear.client.core.sync.SyncState
 import com.floribe2000.climbinggear.client.inventory.api.ItemStatuses
 import com.floribe2000.climbinggear.client.inventory.api.ItemWithStatus
 import com.floribe2000.climbinggear.contract.inventory.DerivedStatus
+import com.floribe2000.climbinggear.core.ownership.OwnerRef
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -37,7 +38,7 @@ internal data class DashboardState(
 
 internal class DashboardViewModel(
     statuses: ItemStatuses,
-    private val inventories: Inventories,
+    inventories: Inventories,
     private val engine: SyncEngine,
     scope: CoroutineScope,
 ) : ViewModel(scope) {
@@ -45,8 +46,7 @@ internal class DashboardViewModel(
         combine(statuses.itemsWithStatus(), engine.canEdit, engine.state, ::DashboardState)
             .stateIn(viewModelScope, SharingStarted.Eagerly, DashboardState())
 
-    /** The club whose gear is shown, or null for the user's own one. */
-    val clubId: String? get() = inventories.chosen.value.clubId
+    val owner: StateFlow<OwnerRef> = inventories.chosen
 
     fun refresh() = engine.requestSync()
 }

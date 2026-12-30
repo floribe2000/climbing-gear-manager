@@ -140,6 +140,17 @@ class FakeServer {
         put(Club.ENTITY, Club.serializer(), Club(id, OwnerRef.club(id), name, now(), now()))
     }
 
+    /** What another admin does in the meantime. Does not add the memberships to the sync, see [join]. */
+    fun changeClub(
+        id: String,
+        name: String,
+        vararg memberIds: String,
+    ) {
+        clubs[id] = ClubDetails(id, name, memberIds.toSet())
+    }
+
+    fun club(id: String): ClubDetails? = clubs[id]
+
     fun join(clubId: String) {
         val membership = ClubMembership("in-$clubId", OwnerRef.user(testUser.id), clubId, now(), now())
         put(ClubMembership.ENTITY, ClubMembership.serializer(), membership)

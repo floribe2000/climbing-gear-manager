@@ -61,7 +61,8 @@
     <string name="clubs_add">Add club</string>
     <string name="clubs_edit_title">Edit club</string>
     <string name="clubs_empty">There are no clubs yet.</string>
-    <string name="clubs_load_failed">The clubs could not be loaded. This page needs a connection to the server.</string>
+    <string name="clubs_left">Belongs to a club that is not available to you</string>
+    <string name="clubs_load_failed">The clubs could not be loaded. This page needs a connection to the server, and only admins can use it.</string>
     <string name="clubs_member_count">Members: %1$d</string>
     <string name="clubs_members">Members</string>
     <string name="clubs_members_hint">Members can see, change and check all gear of the club. Only people who have signed in at least once are listed.</string>
@@ -197,11 +198,11 @@
     <string name="inventory_unknown_material">Unknown material</string>
 
     <string name="dashboard_add">Add the first item</string>
-    <string name="dashboard_all_fine">All of your gear is fine.</string>
+    <string name="dashboard_all_fine">All gear here is fine.</string>
     <string name="dashboard_empty">There is no gear here yet.</string>
     <string name="dashboard_incomplete">The gear could not be loaded completely, so something may be missing here.</string>
     <string name="dashboard_next_check">The next check is due on %1$s: %2$s</string>
-    <string name="dashboard_none_in_use">None of your gear is in use any more.</string>
+    <string name="dashboard_none_in_use">None of the gear here is in use any more.</string>
     <string name="dashboard_show_all">Show all (%1$d)</string>
     <string name="dashboard_title">Overview</string>
 </resources>

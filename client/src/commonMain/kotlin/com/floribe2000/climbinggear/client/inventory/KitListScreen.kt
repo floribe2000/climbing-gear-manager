@@ -2,12 +2,14 @@ package com.floribe2000.climbinggear.client.inventory
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.floribe2000.climbinggear.client.clubs.api.InventorySwitcher
@@ -35,6 +37,7 @@ internal fun KitListScreen(
 ) {
     val viewModel = koinViewModel<KitListViewModel>()
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val owner by viewModel.owner.collectAsStateWithLifecycle()
     val kits = state.kits
     val isLoading = kits == null || (kits.isEmpty() && state.sync.isFirstSync)
     val title = stringResource(Res.string.inventory_kits_title)
@@ -44,10 +47,10 @@ internal fun KitListScreen(
         titleContent = { InventorySwitcher(title) },
         actions = { actions() },
         floatingActionButton = {
-            if (state.canAdd) AddButton(stringResource(Res.string.inventory_kit_add)) { onAddKit(viewModel.clubId) }
+            if (state.canAdd) AddButton(stringResource(Res.string.inventory_kit_add)) { onAddKit(owner.clubId) }
         },
     ) {
-        RefreshableList(isLoading, state.sync.isSyncing, viewModel::refresh) {
+        RefreshableList(isLoading, state.sync.isSyncing, viewModel::refresh, key(owner) { rememberLazyListState() }) {
             when {
                 isLoading -> {
                     item { Loading() }

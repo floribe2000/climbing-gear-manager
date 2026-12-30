@@ -7,6 +7,7 @@ import com.floribe2000.climbinggear.client.gearItem
 import com.floribe2000.climbinggear.client.testDay
 import com.floribe2000.climbinggear.client.testTime
 import com.floribe2000.climbinggear.client.testUser
+import com.floribe2000.climbinggear.contract.clubs.ClubMembership
 import com.floribe2000.climbinggear.contract.inventory.Kit
 import com.floribe2000.climbinggear.core.ownership.OwnerRef
 import com.floribe2000.climbinggear.core.sync.RejectionReason
@@ -18,7 +19,6 @@ import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.nulls.shouldBeNull
-import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.flow.first
@@ -199,8 +199,9 @@ class ClubSyncSpec :
             ids() shouldContainExactly listOf("own")
         }
 
-        test("a club that cannot be pulled does not keep the others from arriving") {
-            listOf(HttpStatusCode.Forbidden, HttpStatusCode.NotFound).forEachIndexed { index, status ->
+        test("a club that cannot be pulled is reported, but does not keep the others from arriving") {
+            val problems = listOf(HttpStatusCode.Forbidden, HttpStatusCode.NotFound, HttpStatusCode.InternalServerError)
+            problems.forEachIndexed { index, status ->
                 server.addClub("c$index")
                 server.put(gearItem("item of c$index", owner = OwnerRef.club("c$index")))
                 server.join("c$index")
@@ -208,29 +209,44 @@ class ClubSyncSpec :
             }
             server.join("club")
 
-            phone.sync()
+            shouldThrow<ApiException.Failed> { phone.sync() }
 
             ids() shouldContainExactlyInAnyOrder listOf("own", "shared")
             phone.syncDao
                 .state()
                 ?.syncedAt
-                .shouldNotBeNull()
+                .shouldBeNull()
 
             server.clubProblems.clear()
             phone.sync()
-            ids() shouldContainExactlyInAnyOrder listOf("own", "shared", "item of c0", "item of c1")
+            ids() shouldContainExactlyInAnyOrder listOf("own", "shared", "item of c0", "item of c1", "item of c2")
         }
 
-        test("other failures of a club are reported") {
+        test("being removed from a club during a synchronisation is not a failure") {
             server.join("club")
-            server.clubProblems["club"] = HttpStatusCode.InternalServerError
+            phone.sync()
+            server.beforeAnswer = { path ->
+                if (path == SyncApi.PULL_PATH) {
+                    server.beforeAnswer = {}
+                    server.leave("club")
+                }
+            }
 
-            shouldThrow<ApiException.Failed> { phone.sync() }
+            phone.sync()
 
-            phone.syncDao
-                .state()
-                ?.syncedAt
-                .shouldBeNull()
+            ids() shouldContainExactly listOf("own")
+            phone.clubNames().shouldBeEmpty()
+        }
+
+        test("a club is also removed if the server has forgotten that the user belonged to it") {
+            server.join("club")
+            phone.sync()
+            server.forget(ClubMembership.ENTITY, "in-club")
+            server.resyncOnce = true
+
+            phone.sync()
+
+            ids() shouldContainExactly listOf("own")
         }
 
         test("a refused change and an app update pull the clubs again from the beginning") {

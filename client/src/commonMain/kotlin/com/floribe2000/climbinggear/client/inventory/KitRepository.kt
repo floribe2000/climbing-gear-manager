@@ -18,8 +18,7 @@ class KitRepository(
     private val outbox: Outbox,
     private val transactions: LocalTransactions,
 ) : Kits {
-    /** The kits of the chosen inventory, sorted for display. */
-    fun kits(): Flow<List<Kit>> =
+    override fun kits(): Flow<List<Kit>> =
         combine(allKits(), inventories.chosen) { kits, owner -> kits.filter { it.owner == owner } }
 
     override fun allKits(): Flow<List<Kit>> = dao.all().map { kits -> kits.map { it.toKit() } }

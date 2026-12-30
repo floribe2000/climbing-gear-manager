@@ -597,26 +597,26 @@ class AppSpec :
 
         test("a member of a club can switch to its gear and add something there") {
             val server = FakeServer()
-            server.put(gearItem("i1", tagId = "Mine"))
+            server.put(gearItem("i1", tagId = "M1"))
             server.addClub("club", name = "Alpine club")
-            server.put(gearItem("i2", tagId = "Shared", owner = OwnerRef.club("club")))
+            server.put(gearItem("i2", tagId = "S1", owner = OwnerRef.club("club")))
             server.join("club")
             appTest(server) {
-                type(hasSetTextAction() and hasText(text(Res.string.inventory_search)), "min")
-                onNode(hasText("Shared")).assertDoesNotExist()
+                type(hasSetTextAction() and hasText(text(Res.string.inventory_search)), "m")
+                onNode(hasText("S1")).assertDoesNotExist()
 
                 // The choice is the same everywhere, and the search of the other inventory does not stay.
                 click(tab(Res.string.dashboard_title))
                 click(button(Res.string.clubs_own_gear))
                 click(hasText("Alpine club") and hasClickAction())
                 click(tab(Res.string.inventory_items_title))
-                waitUntilAtLeastOneExists(hasText("Shared"), TIMEOUT)
-                onNode(hasText("Mine")).assertDoesNotExist()
+                waitUntilAtLeastOneExists(hasText("S1"), TIMEOUT)
+                onNode(hasText("M1")).assertDoesNotExist()
 
                 click(hasContentDescription(text(Res.string.inventory_add)))
                 waitUntilAtLeastOneExists(hasText(text(Res.string.clubs_owner, "Alpine club")), TIMEOUT)
                 // Another inventory may use the same tag.
-                type(field(Res.string.inventory_tag_id), "Mine")
+                type(field(Res.string.inventory_tag_id), "M1")
                 choose(Res.string.inventory_category, text(Res.string.inventory_category_rope))
                 choose(Res.string.inventory_material, material().name)
                 onNode(hasText(text(Res.string.inventory_tag_duplicate))).assertDoesNotExist()
@@ -633,8 +633,70 @@ class AppSpec :
                 click(hasContentDescription(text(Res.string.account_title)))
                 click(button(Res.string.account_sync_now))
                 click(hasContentDescription(text(Res.string.core_back)))
-                waitUntilDoesNotExist(hasText("Shared"), TIMEOUT)
+                waitUntilDoesNotExist(hasText("S1"), TIMEOUT)
                 waitUntilDoesNotExist(button(Res.string.clubs_own_gear), TIMEOUT)
+            }
+        }
+
+        fun serverWithClub() =
+            FakeServer().apply {
+                put(gearItem("i1", tagId = "M1"))
+                addClub("club", name = "Alpine club")
+                put(gearItem("i2", tagId = "S1", owner = OwnerRef.club("club")))
+                join("club")
+            }
+
+        test("a copy stays in the club of the original, and the list shows that club afterwards") {
+            val server = serverWithClub()
+            appTest(server, openedRoute = ItemEditorRoute(copyOf = "i2")) {
+                type(field(Res.string.inventory_tag_id), "S1")
+                waitUntilAtLeastOneExists(hasText(text(Res.string.inventory_tag_duplicate)), TIMEOUT)
+                onNode(field(Res.string.inventory_tag_id)).performTextReplacement("N1")
+                click(button(Res.string.core_save))
+                waitUntilAtLeastOneExists(button(Res.string.inspections_check_action), TIMEOUT)
+                waitUntil(timeoutMillis = TIMEOUT) { server.pushed.isNotEmpty() }
+                val id =
+                    server.pushed
+                        .single()
+                        .single()
+                        .recordId
+                server.item(id)?.owner shouldBe OwnerRef.club("club")
+
+                click(hasContentDescription(text(Res.string.core_back)))
+                waitUntilAtLeastOneExists(hasText("N1"), TIMEOUT)
+                onNode(hasText("S1")).assertExists()
+                onNode(hasText("M1")).assertDoesNotExist()
+            }
+        }
+
+        test("a kit of a club can only contain items of the club") {
+            val server = serverWithClub()
+            appTest(server, openedRoute = KitEditorRoute(clubId = "club")) {
+                type(field(Res.string.inventory_kit_name), "Ropes")
+                click(hasText("S1"))
+                onNode(hasText("M1")).assertDoesNotExist()
+                click(button(Res.string.core_save))
+
+                waitUntil(timeoutMillis = TIMEOUT) { server.kits().isNotEmpty() }
+                server.kits().single().run { owner to itemIds } shouldBe (OwnerRef.club("club") to listOf("i2"))
+            }
+        }
+
+        test("the first page shows everything urgent again after switching to another inventory") {
+            val server = serverWithClub()
+            (1..6).forEach { server.put(gearItem("d$it", tagId = "A$it", condition = Condition.DAMAGED)) }
+            appTest(server, openedRoute = null) {
+                click(hasText(text(Res.string.dashboard_show_all, 6)))
+                waitUntilAtLeastOneExists(hasText("A6"), TIMEOUT)
+
+                click(button(Res.string.clubs_own_gear))
+                click(hasText("Alpine club") and hasClickAction())
+                waitUntilDoesNotExist(hasText("A6"), TIMEOUT)
+                click(hasText("Alpine club") and hasClickAction())
+                click(button(Res.string.clubs_own_gear))
+
+                waitUntilAtLeastOneExists(hasText(text(Res.string.dashboard_show_all, 6)), TIMEOUT)
+                onNode(hasText("A6")).assertDoesNotExist()
             }
         }
 
@@ -649,6 +711,7 @@ class AppSpec :
                 type(field(Res.string.clubs_name), "Alpine club")
                 click(hasText(testUser.username) and isToggleable())
                 click(button(Res.string.core_save))
+                waitUntilDoesNotExist(field(Res.string.clubs_name), TIMEOUT)
                 click(hasText("Alpine club"))
                 waitUntilAtLeastOneExists(hasText(text(Res.string.clubs_edit_title)), TIMEOUT)
                 onNode(hasText(testUser.username) and isToggleable()).assertIsOn()

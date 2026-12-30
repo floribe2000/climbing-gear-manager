@@ -20,13 +20,14 @@ fun inventoryModule() =
         viewModel { ItemListViewModel(get(), get(), get(), get(), get(), get(), get(), get()) }
         viewModel { (itemId: String) -> ItemDetailViewModel(itemId, get(), get(), get(), get(), get(), get()) }
         viewModel { params ->
-            ItemEditorViewModel(params.get<ItemEditorRoute>(), get(), get(), get(), get(), get(), get(), get())
+            ItemEditorViewModel(params.get<ItemEditorRoute>(), get(), get(), get(), get(), get(), get(), get(), get())
         }
         viewModel { KitListViewModel(get(), get(), get(), get(), get(), get(), get()) }
         viewModel { (kitId: String) -> KitDetailViewModel(kitId, get(), get(), get(), get(), get(), get()) }
         viewModel { params ->
             KitEditorViewModel(
                 params.get<KitEditorRoute>(),
+                get(),
                 get(),
                 get(),
                 get(),

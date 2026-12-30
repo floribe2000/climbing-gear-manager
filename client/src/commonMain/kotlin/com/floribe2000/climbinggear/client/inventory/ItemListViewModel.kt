@@ -14,11 +14,11 @@ import com.floribe2000.climbinggear.client.gearconfig.api.MaterialQueries
 import com.floribe2000.climbinggear.client.inventory.api.ItemWithStatus
 import com.floribe2000.climbinggear.contract.inventory.Kit
 import com.floribe2000.climbinggear.core.GearJson
+import com.floribe2000.climbinggear.core.ownership.OwnerRef
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -33,7 +33,7 @@ data class ItemListState(
 class ItemListViewModel(
     repository: InventoryRepository,
     kits: KitRepository,
-    private val inventories: Inventories,
+    inventories: Inventories,
     materials: MaterialQueries,
     private val engine: SyncEngine,
     private val savedState: SavedStateHandle,
@@ -53,14 +53,15 @@ class ItemListViewModel(
             ::ItemListState,
         ).stateIn(viewModelScope, SharingStarted.Eagerly, ItemListState())
 
-    /** The club whose items are shown, or null for the user's own ones. */
-    val clubId: String? get() = inventories.chosen.value.clubId
+    val owner: StateFlow<OwnerRef> = inventories.chosen
 
     init {
         viewModelScope.launch {
             // What was searched for in one inventory would only hide the items of the next one.
-            inventories.chosen.drop(1).collect {
-                change { ItemListOptions(sort = it.sort, isGrouped = it.isGrouped) }
+            inventories.chosen.collect { owner ->
+                if (options.clubId != owner.clubId) {
+                    change { ItemListOptions(owner.clubId, sort = it.sort, isGrouped = it.isGrouped) }
+                }
             }
         }
     }

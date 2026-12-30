@@ -28,8 +28,8 @@ data class ItemWithStatus(
 /** Which items need something, for example because a check is overdue. */
 interface ItemStatuses {
     /**
-     * The items of the chosen inventory, see `Inventories.chosen`. Emits again when the day changes, because a check can
-     * become overdue.
+     * The items of the chosen inventory, see `Inventories.chosen`. Emits again when the day changes, because a check
+     * can become overdue.
      */
     fun itemsWithStatus(): Flow<List<ItemWithStatus>>
 }

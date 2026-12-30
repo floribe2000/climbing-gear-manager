@@ -14,6 +14,7 @@ enum class ItemSort { TAG, NEXT_CHECK }
 /**
  * Which items the list shows, and how.
  *
+ * @property clubId the club whose items these are for, or null for the user's own ones
  * @property query words that have to occur somewhere in the item
  * @property category null for all, like [status] and [kitId]
  * @property isGrouped shows items of the same model as one row that can be opened
@@ -21,6 +22,7 @@ enum class ItemSort { TAG, NEXT_CHECK }
  */
 @Serializable
 data class ItemListOptions(
+    val clubId: String? = null,
     val query: String = "",
     val category: Category? = null,
     val status: DerivedStatus? = null,

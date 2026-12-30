@@ -24,4 +24,5 @@ of them the user looks at.
 
 - `items()` and `kits()` return only the chosen inventory. Lists and everything that counts or exports gear use these.
 - `allItems()` and `allKits()` return everything. They are for finding a single record, whoever it belongs to.
-- A new record gets the owner that was chosen when its editor was opened, and never moves to another one.
+- A new record gets the owner that was chosen when its editor was opened, a copy the owner of the original. It never
+  moves to another one.

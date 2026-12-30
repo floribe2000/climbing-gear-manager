@@ -57,7 +57,7 @@ import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
-/** All items of the chosen inventory, which is the start screen. */
+/** All items of the chosen inventory. */
 @Composable
 internal fun ItemListScreen(
     onOpenItem: (id: String) -> Unit,
@@ -66,6 +66,7 @@ internal fun ItemListScreen(
 ) {
     val viewModel = koinViewModel<ItemListViewModel>()
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val owner by viewModel.owner.collectAsStateWithLifecycle()
     val title = stringResource(Res.string.inventory_items_title)
     Screen(
         title = title,
@@ -74,17 +75,20 @@ internal fun ItemListScreen(
         actions = { actions() },
         floatingActionButton = {
             if (state.canAdd) {
-                AddButton(stringResource(Res.string.inventory_add)) { onAddItem(viewModel.clubId) }
+                AddButton(stringResource(Res.string.inventory_add)) { onAddItem(owner.clubId) }
             }
         },
     ) {
-        ItemList(
-            state,
-            viewModel.options,
-            onChangeOptions = viewModel::change,
-            onRefresh = viewModel::refresh,
-            onOpenItem = onOpenItem,
-        )
+        // The list of another inventory starts at the top.
+        key(owner) {
+            ItemList(
+                state,
+                viewModel.options,
+                onChangeOptions = viewModel::change,
+                onRefresh = viewModel::refresh,
+                onOpenItem = onOpenItem,
+            )
+        }
     }
 }
 

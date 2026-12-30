@@ -80,7 +80,7 @@ private fun ClubListPage(
     ) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
             when {
-                clubs == null && state.hasFailed -> item { LoadingFailed(onRetry) }
+                clubs == null && state.hasLoadingFailed -> item { LoadingFailed(onRetry) }
                 clubs == null -> item { Loading() }
                 clubs.isEmpty() -> item { Message(stringResource(Res.string.clubs_empty)) }
                 else -> items(clubs, key = { it.id }) { club -> ClubRow(club, onClick = { onEdit(club) }) }
@@ -127,14 +127,14 @@ private fun ClubEditorPage(
         canSave = !state.isSaving,
         problems =
             listOfNotNull(
-                stringResource(Res.string.clubs_save_failed).takeIf { state.hasFailed },
-                stringResource(Res.string.clubs_name_invalid).takeIf { state.showErrors && !draft.isNameValid },
+                stringResource(Res.string.clubs_save_failed).takeIf { draft.hasFailed },
+                stringResource(Res.string.clubs_name_invalid).takeIf { draft.isInvalid && !draft.isNameValid },
             ),
         onSave = onSave,
         onClose = onClose,
     ) {
         LazyColumn(Modifier.fillMaxSize()) {
-            item(key = "fields") { ClubFields(draft, state.showErrors, onChange) }
+            item(key = "fields") { ClubFields(draft, onChange) }
             items(state.users, key = { it.id }) { user ->
                 MemberRow(user, isMember = user.id in draft.memberIds, onToggle = { onChange { it.toggle(user.id) } })
             }
@@ -145,7 +145,6 @@ private fun ClubEditorPage(
 @Composable
 private fun ClubFields(
     draft: ClubDraft,
-    showErrors: Boolean,
     onChange: ((ClubDraft) -> ClubDraft) -> Unit,
 ) {
     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -154,7 +153,7 @@ private fun ClubFields(
             value = draft.name,
             onValueChange = { text -> onChange { it.copy(name = text) } },
             maxLength = Club.MAX_NAME_LENGTH,
-            error = stringResource(Res.string.clubs_name_invalid).takeIf { showErrors && !draft.isNameValid },
+            error = stringResource(Res.string.clubs_name_invalid).takeIf { draft.isInvalid && !draft.isNameValid },
         )
         Text(stringResource(Res.string.clubs_members), style = MaterialTheme.typography.titleMedium)
         Text(stringResource(Res.string.clubs_members_hint), style = MaterialTheme.typography.bodySmall)

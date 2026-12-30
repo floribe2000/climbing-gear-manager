@@ -28,13 +28,24 @@ internal class Puller(
     private val appVersion: String,
     private val clock: Clock,
 ) {
+    /** @throws ApiException also if only one club could not be pulled, but not before all others have been */
     suspend fun pull() {
         pull(user)
-        // The user's own stream contains the memberships, so they are up to date now.
+        var failure: ApiException.Failed? = null
+        removeLeftClubs().forEach { clubId -> pullClub(clubId)?.let { failure = failure ?: it } }
+        failure?.let { throw it }
+        dao.markSynced(clock.now())
+    }
+
+    /**
+     * The user's own stream contains the memberships, so pull it before.
+     *
+     * @return ids of the clubs that the user still belongs to
+     */
+    private suspend fun removeLeftClubs(): Set<String> {
         val joined = joinedClubs.clubIds()
         dao.syncedClubIds().filter { it !in joined }.forEach { removeClub(it) }
-        joined.forEach { pullClub(it) }
-        dao.markSynced(clock.now())
+        return joined
     }
 
     /** There are no tombstones for this, because the club still has its records. */
@@ -45,15 +56,20 @@ internal class Puller(
             dao.removeClubState(clubId)
         }
 
-    private suspend fun pullClub(clubId: String) {
+    /** @return what went wrong, or null. One club must not keep the others from arriving. */
+    private suspend fun pullClub(clubId: String): ApiException.Failed? =
         try {
             pull(OwnerRef.club(clubId))
+            null
         } catch (failure: ApiException.Failed) {
-            // The user has just left the club, or the server was reset to a version without clubs. The next
-            // synchronisation finds out. Until then everything else goes on.
-            if (failure.status != HTTP_FORBIDDEN && failure.status != HTTP_NOT_FOUND) throw failure
-            log.w { "Skipped the club $clubId, status ${failure.status}" }
+            log.w { "Cannot pull the club $clubId, status ${failure.status}" }
+            failure.takeUnless { it.status == HTTP_FORBIDDEN && hasLeft(clubId) }
         }
+
+    /** Asks the server, because the user may have left the club a moment ago. */
+    private suspend fun hasLeft(clubId: String): Boolean {
+        pull(user)
+        return clubId !in removeLeftClubs()
     }
 
     private suspend fun pull(owner: OwnerRef) {
@@ -140,6 +156,5 @@ internal class Puller(
     private companion object {
         const val HTTP_OK = 200
         const val HTTP_FORBIDDEN = 403
-        const val HTTP_NOT_FOUND = 404
     }
 }

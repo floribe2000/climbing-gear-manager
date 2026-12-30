@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.floribe2000.climbinggear.client.clubs.api.Inventories
 import com.floribe2000.climbinggear.client.core.sync.SyncEngine
 import com.floribe2000.climbinggear.client.core.sync.firstOf
 import com.floribe2000.climbinggear.client.core.ui.Today
@@ -50,6 +51,7 @@ class KitEditorViewModel(
     private val kits: KitRepository,
     inventory: InventoryRepository,
     materials: MaterialQueries,
+    private val inventories: Inventories,
     user: UserInfo,
     private val engine: SyncEngine,
     private val savedState: SavedStateHandle,
@@ -156,6 +158,8 @@ class KitEditorViewModel(
     private suspend fun store(editing: Editing): Boolean {
         if (kitId != null) return kits.update(kitId) { editing.form.applyTo(it, editing.initial) }
         kits.add(editing.form.toNewKit(editing.owner, clock.now()))
+        // The list has to show what was added, also if this page was opened without the list.
+        inventories.choose(editing.owner.clubId)
         return true
     }
 

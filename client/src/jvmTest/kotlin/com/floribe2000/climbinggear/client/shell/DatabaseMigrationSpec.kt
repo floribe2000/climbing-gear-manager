@@ -10,7 +10,9 @@ import io.kotest.engine.spec.tempdir
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.nulls.shouldNotBeNull
+import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.flow.first
+import java.nio.file.Path
 import kotlin.io.path.Path
 
 /** Installed apps keep their data. Above all, changes that were not sent yet must survive every update. */
@@ -18,15 +20,17 @@ class DatabaseMigrationSpec :
     FunSpec({
         val newestVersion = 3
 
+        fun helper(file: Path) =
+            MigrationTestHelper(
+                schemaDirectoryPath = Path("schemas"),
+                databasePath = file,
+                driver = BundledSQLiteDriver(),
+                databaseClass = AppDatabase::class,
+            )
+
         test("a database of the first version can be opened") {
             val file = tempdir().toPath().resolve("gear.db")
-            val helper =
-                MigrationTestHelper(
-                    schemaDirectoryPath = Path("schemas"),
-                    databasePath = file,
-                    driver = BundledSQLiteDriver(),
-                    databaseClass = AppDatabase::class,
-                )
+            val helper = helper(file)
             helper.createDatabase(version = 1).run {
                 execSQL(
                     "INSERT INTO outbox (mutationId, entity, op, recordId, payloadJson, createdAt) " +
@@ -58,6 +62,43 @@ class DatabaseMigrationSpec :
                     .clubDao()
                     .joinedClubIds()
                     .shouldBeEmpty()
+            } finally {
+                database.close()
+            }
+        }
+
+        test("a database without clubs can be opened and continues where it was") {
+            val file = tempdir().toPath().resolve("gear.db")
+            val helper = helper(file)
+            helper.createDatabase(version = 2).run {
+                execSQL(
+                    "INSERT INTO sync_state (id, cursor, appVersion, syncedAt) " +
+                        "VALUES (0, 42, '1.0.0', '2026-12-29T10:00:00Z')",
+                )
+                execSQL(
+                    "INSERT INTO outbox (mutationId, entity, op, recordId, payloadJson, createdAt) " +
+                        "VALUES ('m1', 'kit', 'UPDATE', 'k1', '{}', '2026-12-29T10:00:00Z')",
+                )
+                execSQL(
+                    "INSERT INTO kit (id, ownerType, ownerId, name, sortOrder, itemIds, createdAt) " +
+                        "VALUES ('k1', 'USER', 'u1', 'Rack', 0, '[]', '2026-12-29T10:00:00Z')",
+                )
+                close()
+            }
+
+            helper.runMigrationsAndValidate(newestVersion).close()
+
+            val database = Room.databaseBuilder<AppDatabase>(file.toString()).open()
+            try {
+                database.syncDao().run {
+                    state()?.cursor shouldBe 42
+                    mutationsAfter(position = 0, limit = 10).map { it.recordId } shouldContainExactly listOf("k1")
+                }
+                database
+                    .kitDao()
+                    .all()
+                    .first()
+                    .map { it.name } shouldContainExactly listOf("Rack")
             } finally {
                 database.close()
             }
