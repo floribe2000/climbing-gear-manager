@@ -18,11 +18,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import com.floribe2000.climbinggear.client.clubs.api.OwnerNote
+import com.floribe2000.climbinggear.client.core.ui.EditorScreen
 import com.floribe2000.climbinggear.client.core.ui.FormTextField
 import com.floribe2000.climbinggear.client.core.ui.Loading
 import com.floribe2000.climbinggear.client.core.ui.Message
 import com.floribe2000.climbinggear.client.inventory.api.ItemRow
 import com.floribe2000.climbinggear.client.inventory.api.ItemWithStatus
+import com.floribe2000.climbinggear.client.inventory.api.KitEditorRoute
 import com.floribe2000.climbinggear.client.resources.Res
 import com.floribe2000.climbinggear.client.resources.inventory_empty
 import com.floribe2000.climbinggear.client.resources.inventory_error_required
@@ -42,18 +45,17 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
-/** @param kitId null to create a new kit */
 @Composable
 internal fun KitEditorScreen(
-    kitId: String?,
+    route: KitEditorRoute,
     onClose: () -> Unit,
 ) {
-    val viewModel = koinViewModel<KitEditorViewModel> { parametersOf(kitId) }
+    val viewModel = koinViewModel<KitEditorViewModel> { parametersOf(route) }
     val state = viewModel.state
     EditorScreen(
         title =
             stringResource(
-                if (kitId == null) {
+                if (route.id == null) {
                     Res.string.inventory_kit_editor_add_title
                 } else {
                     Res.string.inventory_kit_editor_edit_title
@@ -64,8 +66,7 @@ internal fun KitEditorScreen(
         problems = state?.let { problems(it) }.orEmpty(),
         onSave = { viewModel.save(onSaved = onClose) },
         onClose = onClose,
-        isMissing = viewModel.isMissing,
-        missingText = stringResource(Res.string.inventory_kit_not_found),
+        missing = stringResource(Res.string.inventory_kit_not_found).takeIf { viewModel.isMissing },
         content = state?.let { { KitFields(it, viewModel::change, viewModel::search) } },
     )
 }
@@ -91,6 +92,7 @@ private fun KitFields(
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
         item(key = "fields") {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                OwnerNote(state.owner)
                 FormTextField(
                     label = stringResource(Res.string.inventory_kit_name),
                     value = state.form.name,

@@ -18,10 +18,15 @@ import org.jetbrains.exposed.v1.jdbc.JdbcTransaction
 import kotlin.time.Clock
 import kotlin.time.Instant
 
-/** Push and pull for all [handlers]. Knows no kind of record by name. */
+/**
+ * Push and pull for all [handlers]. Knows no kind of record by name.
+ *
+ * @param clubsOf the clubs a user belongs to at this moment. Called inside a transaction.
+ */
 class SyncService(
     private val database: GearDatabase,
     private val handlers: List<SyncHandler<*>>,
+    private val clubsOf: (userId: String) -> Set<String>,
     private val clock: () -> Instant = Clock.System::now,
 ) {
     private val handlersByEntity = handlers.associateBy { it.entity.name }
@@ -36,18 +41,23 @@ class SyncService(
     ): List<MutationResult> {
         if (mutations.isEmpty()) return emptyList()
         val results =
-            onePushAtATime.withLock {
-                database.write {
-                    val processor = PushProcessor(handlersByEntity, SyncWrite(principal, this, clock), this)
-                    mutations.map(processor::process)
-                }
+            write(principal) { write ->
+                val processor = PushProcessor(handlersByEntity, write, this)
+                mutations.map(processor::process)
             }
         logPush(mutations, results)
         return results
     }
 
-    suspend fun pull(
+    /** Changes synchronised records in another way than by a push. Every record has to be stamped. */
+    suspend fun <T> write(
         principal: Principal,
+        block: JdbcTransaction.(SyncWrite) -> T,
+    ): T = onePushAtATime.withLock { database.write { block(SyncWrite(principal, this, clock, clubsOf)) } }
+
+    /** @param owner whose records to read. The caller has to check that the user may see them. */
+    suspend fun pull(
+        owner: OwnerRef,
         since: Long,
         limit: Int,
     ): PullResponse =
@@ -57,26 +67,26 @@ class SyncService(
                     // The database was restored from a backup and has forgotten what the client saw.
                     PullResponse(emptyList(), SyncApi.INITIAL_CURSOR, hasMore = false, resync = true)
                 } else {
-                    changesSince(since, principal.ownerRefs(), limit)
+                    changesSince(since, owner, limit)
                 }
             }.also { log.d { "Pull: ${it.changes.size} changes, more to come: ${it.hasMore}" } }
 
     private fun changesSince(
         since: Long,
-        owners: Set<OwnerRef>,
+        owner: OwnerRef,
         limit: Int,
     ): PullResponse {
         // One more than asked for shows whether there is more to come.
-        val changes = handlers.flatMap { it.changesSince(since, owners, limit + 1) }.sortedBy { it.serverSeq }
+        val changes = handlers.flatMap { it.changesSince(since, owner, limit + 1) }.sortedBy { it.serverSeq }
         val page = changes.take(limit)
         return PullResponse(page, next = page.lastOrNull()?.serverSeq ?: since, hasMore = changes.size > limit)
     }
 
     private fun <T : SyncRecord> SyncHandler<T>.changesSince(
         since: Long,
-        owners: Set<OwnerRef>,
+        owner: OwnerRef,
         limit: Int,
-    ): List<Change> = table.changesSince(since, owners, limit).map(::toChange)
+    ): List<Change> = table.changesSince(since, owner, limit).map(::toChange)
 
     private fun JdbcTransaction.highestServerSeq(): Long =
         checkNotNull(

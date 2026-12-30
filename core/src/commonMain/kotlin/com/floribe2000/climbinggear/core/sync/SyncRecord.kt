@@ -17,7 +17,7 @@ interface SyncRecord {
     val deletedAt: Instant?
 }
 
-/** A record that belongs to a user (or later a group), as opposed to the global configuration. */
+/** A record that belongs to a user or a club, as opposed to the global configuration. */
 interface OwnedRecord : SyncRecord {
     val owner: OwnerRef
 

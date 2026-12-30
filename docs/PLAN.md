@@ -7,8 +7,8 @@
 ## 1. Context
 
 A multi-user inventory for climbing PPE (personal protective equipment), self-hosted under
-`floribe2000.com`. Each user has a private inventory; group/club-owned gear and trip planning
-come later. Every physical piece of gear carries a tough tag with a sequential ID (e.g.
+`floribe2000.com`. Each user has a private inventory. Clubs can own gear that their members share
+(first version in milestone M4b); trip planning comes later. Every physical piece of gear carries a tough tag with a sequential ID (e.g.
 `A12`, `042`). A user wants to:
 
 - register each item with its properties (category, material, purchase date, manufacture
@@ -34,7 +34,8 @@ implemented so far.
 | Data | Server (Postgres) is source of truth. The Android app keeps a full local replica of the user's data (Room 3, on disk) plus an outbox and works offline. The web app is **online only**: same code, but its Room database is in memory and is filled by a pull at every start, so nothing is stored in the browser (§6.1). Sync is last-write-wins per field (§6.2, §7) |
 | Hosting | Production on the user's existing k3s cluster: Kustomize manifests synced by GitOps (Flux/Argo), Traefik ingress. Reachable from the internet **only** through a Cloudflare Tunnel that forwards straight to Traefik: no public host IP, no port forwarding, no open inbound ports (§8.3). Cloudflare provides TLS and bot/DDoS protection. App at `gear.floribe2000.com`, Keycloak at `auth.floribe2000.com`. Postgres (CloudNativePG) and Keycloak are deployed by this plan. Local development uses Docker Compose with the same Traefik + oauth2-proxy wiring |
 | Auth | Multi-user from v1 against a dedicated Keycloak instance; each user has a private inventory. Accounts are **invite-only**: self-registration is off and the admin creates each account. Users sign in with their password or with Google, which is an optional identity provider inside Keycloak and only works for accounts that already exist (§8.2). The apps, oauth2-proxy and the server only ever trust Keycloak's tokens. Android: OIDC Auth Code + PKCE in the app (bearer tokens). Web: login enforced by oauth2-proxy as a Traefik ForwardAuth middleware (session cookie, whole site behind login), tokens never reach browser JavaScript |
-| Ownership | Every record has a polymorphic owner (`ownerType` USER now, GROUP later) so club/group-owned gear can be added without a data migration of item tables |
+| Ownership | Every record has a polymorphic owner (`ownerType` USER or GROUP), so club-owned gear needs no data migration of item tables |
+| Clubs | Requested 2026-12-30: soon, a small version in which selected users switch between their own gear and a club's (§4.5, M4b). The final app also restricts who may create a club and what each member may do in it (§11, Later) |
 | Scanning | Android only: camera + on-device OCR (ML Kit Text Recognition), tags are plain printed text, not QR/barcode. Desktop: typed ID / search. Later: manufacturer codes such as Petzl's Data Matrix (see §11, Later) |
 | Config | Categories fixed in code. Materials (intervals, lifetimes) and checklist questions are global, admin-editable data with seeded defaults |
 | Lifetime | Track manufacture date + per-material max lifetime from v1 |
@@ -44,7 +45,7 @@ implemented so far.
 | Export | JSON export of own data in v1; CSV import later |
 | Commits | Imperative mood, short summary line, optional brief body separated by a blank line |
 | Lint | ktlint (`ktlint_official`) driven by a shared `.editorconfig` so IntelliJ and the linter agree; detekt for static analysis without its formatting rules |
-| Architecture | Vertical Slice Architecture: slices as packages (`inventory`, `inspections`, `gearconfig`, `account`, `scanning`, `export`, `dashboard`) inside `core` / `contract` / `client` / `server` modules, boundaries enforced by ArchUnit rules in a Kotest spec; tests live inside the slice |
+| Architecture | Vertical Slice Architecture: slices as packages (`inventory`, `inspections`, `gearconfig`, `account`, `clubs`, `scanning`, `export`, `dashboard`) inside `core` / `contract` / `client` / `server` modules, boundaries enforced by ArchUnit rules in a Kotest spec; tests live inside the slice |
 | Package | `com.floribe2000.climbinggear` |
 | Logging | Kermit everywhere. Clients: one logger per slice with Logcat/console writers. Server: Kermit with a custom `Slf4jLogWriter` so records flow through SLF4J → Logback (JSON, MDC, OTel bridge). No PII in logs (no tag notes, no e-mail addresses) |
 | Observability | Server instrumented by the OpenTelemetry Java agent; traces, metrics **and logs** exported over OTLP to an OpenTelemetry Collector that fans out to the existing Prometheus/Mimir and to Tempo + Loki (deployed by an optional kustomization, since the cluster has neither yet). Existing Grafana consumes all three. No client-side telemetry in v1 beyond a `traceparent` header |
@@ -156,6 +157,7 @@ climbing-gear/
     …contract.inspections       #   Inspection, InspectionSession, InspectionRules, DTOs
     …contract.gearconfig        #   Material, ChecklistQuestion, DTOs
     …contract.account           #   UserInfo, roles, UserSettings (synced: dueSoonWindowDays, timezone, locale)
+    …contract.clubs             #   Club, ClubMembership, DTOs of the admin routes
     …contract.export            #   Export document schema
   client/                       # KMP (android, jvm for tests, wasmJs). Room + Compose. One package per slice:
     …client.inventory           #   Room entities/DAO, repository, sync handler, view models, screens (list, detail, editor, bulk create, kits)
@@ -164,6 +166,7 @@ climbing-gear/
     …client.account             #   AuthSession expect/actual, Ktor client auth, login/account screen, UserSettings screen + sync handler
     …client.scanning            #   TagScanner expect/actual (Android actual), scan screen
     …client.export              #   JSON export use case + share/download actual
+    …client.clubs               #   entities/DAO, sync handlers, inventory switcher, admin page
     …client.dashboard           #   due-items home screen (reads inventory via its public API)
     …client.core                #   drivers, HttpClient, SyncEngine + registry,
                                 #   navigation contracts, design system/theme, string resources
@@ -172,7 +175,7 @@ climbing-gear/
   client/sqlite-worker/         # own web worker around @sqlite.org/sqlite-wasm, the script the Room web driver talks to
   server/                       # Ktor 3.6, JVM 21. One package per slice + core:
     …server.inventory           #   Exposed tables, routes, sync handlers, seed data for this slice
-    …server.inspections, …server.gearconfig, …server.account, …server.export
+    …server.inspections, …server.gearconfig, …server.account, …server.clubs, …server.export
     …server.core                #   JWT auth, AccessPolicy wiring, CSRF guard, sync push/pull endpoint + handler registry,
                                 #   Flyway, health, static web app hosting
   app/
@@ -224,20 +227,19 @@ creation never collides. Every syncable user entity carries an `owner: OwnerRef`
 `updatedAt`, `deletedAt?` (soft delete) — see §7.
 
 ```kotlin
-enum class OwnerType { USER, GROUP }          // GROUP is reserved for later club/group-owned gear
-data class OwnerRef(val type: OwnerType, val id: String)   // id = internal user UUID for USER (users.id, mapped from the Keycloak sub, §5); group UUID later
+enum class OwnerType { USER, GROUP }          // GROUP is a club (§4.5)
+data class OwnerRef(val type: OwnerType, val id: String)   // id = internal user UUID for USER (users.id, mapped from the Keycloak sub, §5), club UUID for GROUP
 ```
 
-Ownership rules from day one, so groups slot in later without touching item tables:
+Ownership rules from day one, so clubs need no change to the item tables:
 - `owner` is stored as two columns (`owner_type`, `owner_id`) on every user entity.
   A `tagId` should be unique per owner among live items, but this is **not** a database
   constraint: two offline devices can create the same tag, a soft-deleted item must not block
   its tag, and a rejected create would lose data. Duplicates among non-deleted items are found
   by a query and shown as a warning that the user resolves.
 - Access is decided by one function `AccessPolicy.canRead/canWrite(user, ownerRef)` in
-  `core`; v1 implementation: `ownerRef == OwnerRef(USER, user.id)`. Adding groups means
-  extending this function plus a `groups`/`group_members` table, not rewriting queries.
-- Sync pull scope is "records whose owner is in `user.ownerRefs()`" (v1: exactly one ref).
+  `core`: the user's own records, and those of the clubs the user belongs to (§4.5).
+- A sync pull returns the records of one owner: the user, or one club if the app asks for it (§7).
 - `Inspection.inspectorId` is always a user, independent of who owns the item.
 
 ### 4.1 Fixed enums (code; `contract.inventory` and `contract.inspections`)
@@ -373,10 +375,30 @@ object TagIds {
 }
 ```
 
+### 4.5 Clubs (`contract.clubs`)
+
+```kotlin
+data class Club(id, owner: OwnerRef /* the club itself: (GROUP, id) */, name, createdAt, updatedAt, deletedAt?)
+data class ClubMembership(id, owner: OwnerRef /* the member: (USER, userId) */, clubId, createdAt, updatedAt, deletedAt?)
+```
+
+- A club is an owner like a user. Its items, inspections and kits have `owner = (GROUP, clubId)` and
+  follow the same rules. An inspection and a kit always have the owner of their items.
+- First version: every member can add, change, check and delete the club's gear. Only `gear-admin` creates and renames
+  clubs and decides who belongs to them. Finer permissions come later (§11).
+- Members can delete each other's checks, for example one recorded for the wrong item, but only the inspector can change a
+  check. Otherwise a check could say something that the person named in it never recorded.
+- Both records are read-only in the sync. They change through the admin routes (§5).
+- An admin sees no club gear without being a member.
+- Only people who have signed in once can become members, because the server learns about a user at the first request.
+- The inspection already stores who made it (`inspectorId`). Showing the name to other members comes later.
+- A membership that ends is soft-deleted, so its tombstone tells the member's devices. At most one live membership per
+  user and club exists (partial unique index).
+
 ## 5. Server (`server`, Ktor 3.6, JVM 21)
 
 Slice packages (`server.inventory`, `server.inspections`, `server.gearconfig`,
-`server.account`, `server.export`) each contain their Exposed tables, Flyway migrations
+`server.account`, `server.clubs`, `server.export`) each contain their Exposed tables, Flyway migrations
 (one running number and the slice, e.g. `V4__inventory_items.sql`), routes, request handlers and a
 `SyncHandler` implementation. `server.core` provides what every slice needs and registers the
 slices in `Application.module()`.
@@ -412,9 +434,15 @@ slices in `Application.module()`.
   - `GET  /me` → user + roles + `minClientVersion` (§6.2)
   - `POST /sync/push` `{ mutations: [ { mutationId, entity, op: CREATE|UPDATE|DELETE, recordId, payload /* UPDATE: changed fields only */, baseUpdatedAt? } ] }` → `{ results: [ { mutationId, result: APPLIED|ALREADY_APPLIED|OVERWROTE_NEWER|REJECTED, updatedAt?, reason?, current? /* only for REJECTED: the server's record or tombstone, so the client can undo its change */ } ] }`, at most 500 mutations
   - `GET  /sync/pull?since=<seq>&limit=500` → `{ changes: [ { entity, record | tombstone, serverSeq } ], next: <seq>, hasMore }` (own records + global config)
+  - `GET  /sync/clubs/{id}/pull?since=…` → the same for the records of one club, without the global config; 403 for
+    everybody who is not a member. A path of its own, because an older server would ignore a new parameter of the other one
+  - Admin only: `GET /admin/users` (id and username), `GET /admin/clubs` (with the ids of the members) and
+    `PUT /admin/clubs/{id}` `{ name, memberIds }`, which creates the club or changes it (the app chooses the id). 400 if the
+    name is empty, longer than 100 characters or has spaces around it, or if a member does not exist. If two admins save
+    the same club, the later one wins as a whole
   - Plain REST for non-sync clients and admin tooling: `GET/POST/PUT/DELETE /items`, `/kits`, `/inspections`, `/sessions`; `GET /config/materials|questions`, admin-only `POST/PUT/DELETE` on those.
-  - `GET /export` → JSON of all the user's gear (`GearExport` in `contract.export`, the same format as the export of the apps): items with their materials and inspections, and kits. Sessions, questions and `UserSettings` join when they exist.
-  - `DELETE /me` → account deletion: hard-deletes the user's records, tombstones and `users` row. The Keycloak account is removed by the admin.
+  - `GET /export` → JSON of all the user's own gear, without that of clubs (`GearExport` in `contract.export`, the same format as the export of the apps): items with their materials and inspections, and kits. Sessions, questions and `UserSettings` join when they exist.
+  - `DELETE /me` → account deletion: hard-deletes the user's records (with memberships), tombstones and `users` row. Club gear stays. The Keycloak account is removed by the admin.
   - `GET /healthz`, `GET /readyz`.
 - Serves the `app/web` distribution from the directory in `WEB_ROOT` as static files under `/app/` (single container), with `/`
   redirecting to `/app/` until a landing page exists. CORS only needed for local dev.
@@ -475,7 +503,7 @@ slices in `Application.module()`.
 
 Each slice declares its own Room entities and DAOs in its `client.<slice>` package (§4 tables
 1:1). `client.shell` owns `AppDatabase` (`@Database` listing every slice's entities); `client.core` owns the
-`sync_state(cursor, appVersion)`, `outbox(position, mutationId, entity, op, recordId, payloadJson, baseUpdatedAt, createdAt)` and dead-letter tables, drivers (`BundledSQLiteDriver` on Android/JVM, `WebWorkerSQLiteDriver` with
+`sync_state(cursor, appVersion, syncedAt)`, `club_sync_state(clubId, cursor, appVersion, isComplete)`, `outbox(position, mutationId, entity, op, recordId, payloadJson, baseUpdatedAt, createdAt)` and dead-letter tables, drivers (`BundledSQLiteDriver` on Android/JVM, `WebWorkerSQLiteDriver` with
 an in-memory database on wasmJs), schema export and migrations (one schema, versioned centrally; each migration
 names the slice it serves). Migrations are tested with `MigrationTestHelper` (JVM). DAOs expose
 `Flow` for lists and `suspend` for writes. Derived status is computed by the contract rules
@@ -499,7 +527,8 @@ proves that the worker driver opens an in-memory database.
 - Each slice contributes a `SyncHandler` (entity name, serializer, upsert/tombstone into its
   DAO) to the registry in `client.core`; the `SyncEngine` knows no slice by name.
 - `SyncEngine.sync()`: (1) push outbox in order, remove applied, keep failed with backoff;
-  (2) pull since cursor, upsert/tombstone locally, advance cursor. Runs on app start, on
+  (2) pull since cursor, upsert/tombstone locally, advance cursor; (3) the same for every club the user belongs to,
+  each with its own cursor, and remove the records of clubs the user has left (§7). Runs on app start, on
   network regain, debounced 5 s after a local write, when the app comes to the front or leaves it, and on pull-to-refresh or
   "Synchronise now". Single-flight. Reports `SyncStatus` (idle / syncing / offline / error) to the UI.
 - Conflict rule: last write wins **per field**, by arrival on the server. An `UPDATE` mutation
@@ -508,8 +537,9 @@ proves that the worker driver opens an in-memory database.
   cannot wipe fields it does not know. If the server record's `updatedAt` is newer than the
   mutation's `baseUpdatedAt`, the server still applies the changed fields but answers
   `OVERWROTE_NEWER`; earlier mutations of the same push do not count, and after every push the client sets
-  `baseUpdatedAt` of its remaining mutations to the returned `updatedAt`, so a user's own edits never conflict; the client logs it and shows a non-blocking notice. Good enough for one
-  owner editing from two devices; revisit for group features.
+  `baseUpdatedAt` of its remaining mutations to the returned `updatedAt`, so a user's own edits never conflict; the client logs it and shows a non-blocking notice. Accepted for clubs as well: two
+  members who change the same field at the same time are rare, and the notice names the case. A kit's item list is one
+  field, so the later change of the same kit wins there.
 - Mutation results: `APPLIED`, `ALREADY_APPLIED` and `OVERWROTE_NEWER` remove the mutation from
   the outbox. A network or 5xx error keeps it for a retry with backoff. `REJECTED` is final, and a retry
   gets the same answer (only `UNKNOWN_ENTITY`, a server older than the app, keeps the mutation in the outbox): the
@@ -568,7 +598,7 @@ adaptive library of Material 3, because two panes need little code and the libra
 Screens (v1), grouped by owning slice:
 
 1. **Login / account** (`account`) – Keycloak login (password or Google, chosen on Keycloak's page), sync status, logout; the export
-   section comes from the `export` slice. The export is a file with all gear on the device, including changes that are not
+   section comes from the `export` slice. The export is a file with all gear of the chosen inventory (item 11) on the device, including changes that are not
    synchronised yet: Android opens the share sheet, a browser downloads it. It is offered after the first synchronisation,
    because before that it could be incomplete.
 2. **Items list** (`inventory`) – search (tag ID, brand, model, name), filter by category /
@@ -582,7 +612,7 @@ Screens (v1), grouped by owning slice:
    **Copy** (from the item detail): a new item with the general properties of an existing one (category, material,
    brand, model, name, attributes and the item's own check interval and lifetime). An archived material has to be
    replaced. Everything that belongs to the single piece starts as for any new item: tag ID, dates, condition,
-   retirement and notes. Inspections are not copied.
+   retirement and notes. Inspections are not copied. A copy belongs to the same inventory as the original (§4.5).
 5. **Kits** (`inventory`) – list, editor (multi-select items, with search and "select all shown"), kit detail. List and
    detail show the most urgent status of the items. Retired items only count if there are no others, and can only be added
    while they are not retired. Changes that
@@ -604,6 +634,13 @@ Screens (v1), grouped by owning slice:
    archive instead of delete.
 10. **Settings** (`account` for the synced `UserSettings`: due-soon window, timezone,
     locale; `client.core` for device-local options and about).
+11. **Clubs** (`clubs`) – the title of the main pages becomes a menu ("My gear", then the clubs) as soon as the user
+    belongs to a club. The choice applies to all screens with gear (dashboard, list, kits, export);
+    everything below works the same in either inventory. Search, filters and position start anew after switching.
+    The app starts with the user's own gear, but Android restores the choice if it had only stopped the app in the
+    background. The editor names the club that a new
+    item will belong to, and duplicate tag IDs are only looked for within the same inventory. Admins get a page to
+    create and rename clubs and to choose members; it needs a connection.
 
 i18n: `composeResources/values/strings.xml` (EN) + `values-de/strings.xml` in `client`,
 keys prefixed by slice (`inventory_…`, `inspections_…`); enum display names via string
@@ -635,13 +672,24 @@ resources; dates via `kotlinx-datetime` + platform formatter.
 ## 7. Sync data contract (summary)
 
 - Syncable entities: `GearItem`, `Kit`, `InspectionSession`, `Inspection` (answers
-  embedded as JSON), `UserSettings`, and read-only `Material`, `ChecklistQuestion`.
+  embedded as JSON), `UserSettings`, and read-only `Material`, `ChecklistQuestion`,
+  `Club`, `ClubMembership`.
 - Record envelope fields: `id`, `owner` (`ownerType` + `ownerId`; absent for global config),
   `updatedAt` (server clock), `deletedAt?`, `serverSeq`.
 - Client cursor = highest `serverSeq` seen. This is only safe because writes are serialised by the advisory lock (§5). Pull returns records with `serverSeq > cursor`
-  where `owner IN user.ownerRefs() OR owner IS NULL`, ordered by `serverSeq`, paginated.
-  When groups arrive, a membership change resets the client's cursor for that group's
-  records (server sends `resync: true`), so the local replica picks up pre-existing items.
+  where `owner = user OR owner IS NULL`, ordered by `serverSeq`, paginated.
+- Every club is a stream of its own (`/sync/clubs/{id}/pull`) with its own cursor. An app that does not know clubs never
+  asks for one, so it cannot mix club gear into the personal list.
+- The user's `ClubMembership` records arrive in the personal stream. A new one makes the client pull that club from the
+  start, so it gets the gear that was there before. As soon as there is no membership for a club any more, whether
+  through a tombstone or a full pull, the client removes the club's records and cursor.
+  Records with changes still in the outbox stay until the server has refused those changes. They then appear among
+  the rejected changes, so nothing disappears silently. The app cannot name the item of such a change any more.
+- A pull from the start removes only local records of the same stream. A rejected change makes the client pull all
+  streams from the start.
+- If the pull of one club fails, the others continue, and the sync reports the failure at the end. After a 403 the
+  client first pulls the personal stream again: a member removed at this moment only loses the club, without an error.
+- The name of a club comes with its own records. The app offers a club only after its first pull.
 - Local Room tables are keyed the same way; a user who logs into a different account on the
   same device gets a separate database file (`gear-<userId>.db`) so replicas never mix.
 - Mutation idempotency: `mutationId` (UUID) stored in `sync_mutations`; replays answer
@@ -1000,6 +1048,17 @@ Each milestone is shippable and ends with green CI. Estimated sizes are relative
 - Tests: Compose UI tests for editor validation, bulk create, list filtering; string
   resource completeness test (every key present in both locales).
 
+### M4b – Club gear, first version (M)
+Can be built in parallel to kits, dashboard and export; needs the item list and editor of M4.
+- `core`, `contract.clubs`, `server.clubs`: §4.5, `AccessPolicy`, pull per club (§7), admin routes (§5). The migration
+  only adds the tables for clubs and memberships.
+- `client.clubs` and `client.core`: one cursor per club, joining and leaving, inventory switcher, admin page (§6.4).
+- Not included: the permissions listed under "Later", deleting a club, moving gear between inventories, names of
+  inspectors.
+- Tests: a non-member neither pulls nor changes club gear, also not with a forged owner or after leaving; the
+  personal pull never contains club gear; an admin who is no member has no access; client joins, leaves
+  with and without unsent changes, and joins again; an update of the local database keeps unsent changes.
+
 ### M5 – Client slices: inspections and gearconfig UI (M)
 - `client.inspections`: session creation with scope, wizard, answers → outcome → condition,
   resume, a hint about unanswered questions before suggesting PASS, history composable exposed via `api` and embedded in item detail. `client.gearconfig`: admin screens for materials + questions
@@ -1025,11 +1084,25 @@ Each milestone is shippable and ends with green CI. Estimated sizes are relative
   `docs/testing.md` against staging, then promote the tag to prod.
 
 ### Later (design sketch, not scheduled)
-- **Clubs / group-owned gear**: `Group(id, name)`, `GroupMember(groupId, userId, role:
-  MEMBER|MANAGER)`. Items, kits and sessions with `owner = (GROUP, groupId)`; `AccessPolicy`
-  grants read to members and write to managers (or members, configurable); pull scope adds the
-  user's groups; tag IDs stay unique per owner so a club can have its own `A1`. No change to
-  item tables is required because `owner_type`/`owner_id` exist from v1.
+- **Club permissions** (requested 2026-12-30, required for the final app; extends M4b):
+  - **Who may create a club:** not everybody. The admin grants the right, as a Keycloak realm role such as
+    `gear-club-creator` next to `gear-admin`. Whoever creates a club becomes its first manager and no longer needs the
+    admin to run it.
+  - **What a member may do:** a set of permissions on `ClubMembership`, so the app knows them offline. Every member can
+    see the gear. Separate permissions: record checks; add and change gear and kits; delete gear; manage the club
+    (name, members, their permissions). The app offers presets instead of single switches at first: *viewer*, *checker*,
+    *gear manager*, *club manager*.
+  - `AccessPolicy.canWrite(user, owner)` becomes a question about an action (`can(user, action, owner)`) and stays the
+    only place that decides. The app hides what is not allowed; the server refuses it with `FORBIDDEN`. A check changes
+    the condition of its item on the server (§5), so a checker does not need the permission to change gear.
+  - A permission withdrawn while a phone is offline: its changes are refused and shown as rejected changes, as after
+    leaving a club.
+  - The migration gives existing members the permissions they have in M4b. A club always keeps at least one manager.
+  - Older apps show buttons that the server then refuses. Raise `minClientVersion` if that is too confusing.
+  - To decide then: whether checks need a qualification or a second person, and whether members see who checked an item.
+- **Moving gear between inventories**, for example to hand own gear over to a club. The owner of a record is fixed
+  (§7), because a record that changes streams would have to be removed from the old one. This needs its own operation
+  on the server that also moves the inspections. Until then, enter the item again in the other inventory and retire the old one.
 - **Attachments/photos**: `Attachment` entity, server disk/S3 storage, upload in outbox.
 - **CSV import** with column mapping and preview.
 - **Manufacturer code scanning**: Petzl marks its PPE with a Data Matrix code (looks similar to

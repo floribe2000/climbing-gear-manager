@@ -2,6 +2,7 @@ package com.floribe2000.climbinggear.server.gearconfig
 
 import com.floribe2000.climbinggear.contract.gearconfig.Material
 import com.floribe2000.climbinggear.core.ownership.OwnerRef
+import com.floribe2000.climbinggear.core.ownership.OwnerType
 import com.floribe2000.climbinggear.server.core.sync.SyncHandler
 import com.floribe2000.climbinggear.server.core.sync.SyncTable
 import com.floribe2000.climbinggear.server.gearconfig.api.Materials
@@ -18,7 +19,8 @@ internal object MaterialsTable : SyncTable<Material>("materials") {
     private val sortOrder = integer("sort_order")
     private val archived = bool("archived")
 
-    override fun visibleTo(owners: Set<OwnerRef>): Op<Boolean> = Op.TRUE
+    /** Everybody gets them together with their own records, so not again with every club. */
+    override fun visibleTo(owner: OwnerRef): Op<Boolean> = if (owner.type == OwnerType.USER) Op.TRUE else Op.FALSE
 
     override fun toRecord(row: ResultRow) =
         Material(

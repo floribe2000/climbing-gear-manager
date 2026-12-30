@@ -20,13 +20,10 @@ class InspectionSync(
         InspectionRules.problems(record, write.today).isEmpty() &&
             record.sessionId?.let(Ids::isValid) != false &&
             record.inspectedAt.isStorable &&
-            (previous != null || isValidStart(write, record))
-
-    /** Checks what cannot change later. Nobody can record an inspection in the name of somebody else. */
-    private fun isValidStart(
-        write: SyncWrite,
-        inspection: Inspection,
-    ) = inspection.inspectorId == write.principal.userId && items.ownerOf(inspection.itemId) == inspection.owner
+            // Nobody can record or correct an inspection in the name of another member of the club.
+            record.inspectorId == write.principal.userId &&
+            // The item cannot change later.
+            (previous != null || items.ownerOf(record.itemId) == record.owner)
 
     override fun afterWrite(
         write: SyncWrite,

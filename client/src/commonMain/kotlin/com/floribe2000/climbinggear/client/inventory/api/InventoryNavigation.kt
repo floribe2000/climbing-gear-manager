@@ -1,11 +1,14 @@
 package com.floribe2000.climbinggear.client.inventory.api
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
+import com.floribe2000.climbinggear.client.clubs.api.Inventories
 import com.floribe2000.climbinggear.client.core.ui.ListWithDetails
 import com.floribe2000.climbinggear.client.inventory.ItemDetailScreen
 import com.floribe2000.climbinggear.client.inventory.ItemEditorScreen
@@ -19,8 +22,9 @@ import com.floribe2000.climbinggear.client.resources.inventory_kit_choose
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.koinInject
 
-/** All items of the user. */
+/** All items of the chosen inventory. */
 @Serializable
 @SerialName("items")
 data object ItemsRoute
@@ -34,15 +38,18 @@ data class ItemRoute(
 /**
  * @property id null to create a new item
  * @property copyOf id of the item whose general properties the new one gets
+ * @property clubId the club that a new item belongs to, or null for the user. A copy belongs to the same owner as the
+ * original.
  */
 @Serializable
 @SerialName("edit-item")
 data class ItemEditorRoute(
     val id: String? = null,
     val copyOf: String? = null,
+    val clubId: String? = null,
 )
 
-/** All kits of the user. */
+/** All kits of the chosen inventory. */
 @Serializable
 @SerialName("kits")
 data object KitsRoute
@@ -53,11 +60,15 @@ data class KitRoute(
     val id: String,
 )
 
-/** @property id null to create a new kit */
+/**
+ * @property id null to create a new kit
+ * @property clubId the club that a new kit belongs to, or null for the user
+ */
 @Serializable
 @SerialName("edit-kit")
 data class KitEditorRoute(
     val id: String? = null,
+    val clubId: String? = null,
 )
 
 /** @param listActions further buttons at the top of the lists */
@@ -70,7 +81,7 @@ fun NavGraphBuilder.inventoryGraph(
             ItemListScreen(
                 selected,
                 onOpenItem = open,
-                onAddItem = { navigation.navigate(ItemEditorRoute()) },
+                onAddItem = { clubId -> navigation.navigate(ItemEditorRoute(clubId = clubId)) },
                 actions = listActions,
             )
         }
@@ -99,6 +110,7 @@ private fun NavGraphBuilder.kitGraph(
 ) {
     composable<KitsRoute> {
         ListWithDetails(
+            listId = chosenInventory(),
             onOpen = { navigation.navigate(KitRoute(it)) },
             hint = stringResource(Res.string.inventory_kit_choose),
             details = { id, close -> KitDetails(id, navigation, onBack = null, onDeleted = close) },
@@ -106,7 +118,7 @@ private fun NavGraphBuilder.kitGraph(
             KitListScreen(
                 selected,
                 onOpenKit = open,
-                onAddKit = { navigation.navigate(KitEditorRoute()) },
+                onAddKit = { clubId -> navigation.navigate(KitEditorRoute(clubId = clubId)) },
                 actions = listActions,
             )
         }
@@ -117,7 +129,7 @@ private fun NavGraphBuilder.kitGraph(
     }
     composable<KitEditorRoute> { entry ->
         KitEditorScreen(
-            kitId = entry.toRoute<KitEditorRoute>().id,
+            route = entry.toRoute<KitEditorRoute>(),
             onClose = { navigation.popBackStack<KitEditorRoute>(inclusive = true) },
         )
     }
@@ -129,11 +141,18 @@ fun ListWithItemDetails(
     navigation: NavController,
     list: @Composable (selected: String?, open: (id: String) -> Unit) -> Unit,
 ) = ListWithDetails(
+    listId = chosenInventory(),
     onOpen = { navigation.navigate(ItemRoute(it)) },
     hint = stringResource(Res.string.inventory_choose),
     details = { id, close -> ItemDetails(id, navigation, onBack = null, onDeleted = close) },
     list = list,
 )
+
+@Composable
+private fun chosenInventory(): String {
+    val chosen by koinInject<Inventories>().chosen.collectAsStateWithLifecycle()
+    return chosen.id
+}
 
 @Composable
 private fun ItemDetails(

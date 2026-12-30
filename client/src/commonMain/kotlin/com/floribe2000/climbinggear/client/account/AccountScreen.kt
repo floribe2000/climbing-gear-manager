@@ -30,6 +30,7 @@ import com.floribe2000.climbinggear.client.resources.account_dismiss_rejected
 import com.floribe2000.climbinggear.client.resources.account_logout
 import com.floribe2000.climbinggear.client.resources.account_logout_pending
 import com.floribe2000.climbinggear.client.resources.account_logout_pending_web
+import com.floribe2000.climbinggear.client.resources.account_manage_clubs
 import com.floribe2000.climbinggear.client.resources.account_never_synced
 import com.floribe2000.climbinggear.client.resources.account_pending_changes
 import com.floribe2000.climbinggear.client.resources.account_reason_exists
@@ -60,8 +61,10 @@ import org.koin.compose.viewmodel.koinViewModel
 internal fun AccountScreen(
     appVersion: String,
     onBack: () -> Unit,
+    onManageClubs: () -> Unit,
 ) {
     val viewModel = koinViewModel<AccountViewModel>()
+    val isAdmin by viewModel.isAdmin.collectAsStateWithLifecycle()
     val sync by viewModel.sync.collectAsStateWithLifecycle()
     val rejected by viewModel.rejectedChanges.collectAsStateWithLifecycle()
     var signingOut by rememberSaveable { mutableStateOf(false) }
@@ -80,6 +83,9 @@ internal fun AccountScreen(
             HorizontalDivider()
             ExportSection()
             HorizontalDivider()
+            if (isAdmin) {
+                OutlinedButton(onClick = onManageClubs) { Text(stringResource(Res.string.account_manage_clubs)) }
+            }
             OutlinedButton(onClick = { if (sync.pendingChanges > 0) signingOut = true else viewModel.logout() }) {
                 Text(stringResource(Res.string.account_logout))
             }

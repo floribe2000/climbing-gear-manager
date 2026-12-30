@@ -35,6 +35,7 @@ private val minWidthForBoth = 840.dp
 /**
  * A main page. If there is enough space, a touched entry appears next to the list instead of on a page of its own.
  *
+ * @param listId names what the list shows. An entry stays selected only in the list that it was selected in.
  * @param onOpen opens the page of an entry. Only used if there is not enough space.
  * @param hint shown next to the list as long as nothing is selected
  * @param details an entry next to the list. `close` has to be called if it does not exist any more.
@@ -42,34 +43,43 @@ private val minWidthForBoth = 840.dp
  */
 @Composable
 fun ListWithDetails(
+    listId: String,
     onOpen: (id: String) -> Unit,
     hint: String,
     details: @Composable (id: String, close: () -> Unit) -> Unit,
     list: @Composable (selected: String?, open: (id: String) -> Unit) -> Unit,
 ) {
-    var selected by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedEntry by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedIn by rememberSaveable { mutableStateOf<String?>(null) }
+    val selected = selectedEntry.takeIf { selectedIn == listId }
     // Not the width of this page, because that changes when the navigation at the side comes and goes.
     val hasSpace = LocalWindowInfo.current.containerDpSize.width >= minWidthForBoth
     LaunchedEffect(hasSpace) {
-        val id = selected
-        if (!hasSpace && id != null) {
+        if (!hasSpace && selected != null) {
             // The window has become narrower. What the user is looking at must not disappear.
-            selected = null
-            onOpen(id)
+            selectedEntry = null
+            onOpen(selected)
         }
     }
     Row(Modifier.fillMaxSize()) {
         // The list stays at the same place in the code, so that it keeps its position when the window changes.
         val listInsets = if (hasSpace) systemInsets(WindowInsetsSides.End) else WindowInsets(0)
         Box((if (hasSpace) Modifier.width(listWidth) else Modifier.weight(1f)).consumeWindowInsets(listInsets)) {
-            list(selected.takeIf { hasSpace }) { id -> if (hasSpace) selected = id else onOpen(id) }
+            list(selected.takeIf { hasSpace }) { id ->
+                if (hasSpace) {
+                    selectedEntry = id
+                    selectedIn = listId
+                } else {
+                    onOpen(id)
+                }
+            }
         }
         if (hasSpace) {
             VerticalDivider()
             Box(Modifier.weight(1f).consumeWindowInsets(systemInsets(WindowInsetsSides.Start))) {
-                when (val id = selected) {
+                when (selected) {
                     null -> Hint(hint)
-                    else -> key(id) { WithViewModels { details(id) { selected = null } } }
+                    else -> key(selected) { WithViewModels { details(selected) { selectedEntry = null } } }
                 }
             }
         }

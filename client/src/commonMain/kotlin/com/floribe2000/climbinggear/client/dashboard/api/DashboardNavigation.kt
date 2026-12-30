@@ -25,7 +25,7 @@ fun NavGraphBuilder.dashboardGraph(
             DashboardScreen(
                 selected,
                 onOpenItem = open,
-                onAddItem = { navigation.navigate(ItemEditorRoute()) },
+                onAddItem = { clubId -> navigation.navigate(ItemEditorRoute(clubId = clubId)) },
                 actions = actions,
             )
         }

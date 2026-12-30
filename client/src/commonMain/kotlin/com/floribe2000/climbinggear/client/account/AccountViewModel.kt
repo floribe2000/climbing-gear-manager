@@ -3,6 +3,7 @@ package com.floribe2000.climbinggear.client.account
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.floribe2000.climbinggear.client.account.api.AuthSession
+import com.floribe2000.climbinggear.client.account.api.AuthState
 import com.floribe2000.climbinggear.client.core.database.DeadLetterEntity
 import com.floribe2000.climbinggear.client.core.database.SyncDao
 import com.floribe2000.climbinggear.client.core.sync.SyncEngine
@@ -18,6 +19,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
@@ -42,6 +44,8 @@ private fun DeadLetterEntity.title(
     return items.find { it.id == itemId }?.tagId ?: text("tagId")
 }
 
+private val AuthState.isAdmin: Boolean get() = this is AuthState.SignedIn && user.isAdmin
+
 class AccountViewModel(
     private val session: AuthSession,
     val user: UserInfo,
@@ -54,9 +58,13 @@ class AccountViewModel(
 ) : ViewModel(scope) {
     val sync: StateFlow<SyncState> = engine.state
 
+    /** Not from [user], whose roles are from the time when this session began. */
+    val isAdmin: StateFlow<Boolean> =
+        session.state.map { it.isAdmin }.stateIn(viewModelScope, SharingStarted.Eagerly, session.state.value.isAdmin)
+
     val rejectedChanges: StateFlow<List<RejectedChange>> =
-        combine(syncDao.deadLetters(), inventory.items(), kits.kits()) { changes, items, allKits ->
-            changes.map { change -> RejectedChange(change, title = change.title(items, allKits)) }
+        combine(syncDao.deadLetters(), inventory.allItems(), kits.allKits()) { changes, allItems, allKits ->
+            changes.map { change -> RejectedChange(change, title = change.title(allItems, allKits)) }
         }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     /** Whether changes that were not sent survive signing out. */

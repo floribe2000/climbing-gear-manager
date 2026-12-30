@@ -4,12 +4,18 @@ import com.floribe2000.climbinggear.contract.inspections.Inspection
 import com.floribe2000.climbinggear.contract.inventory.GearItem
 import kotlinx.coroutines.flow.Flow
 
-/** What other slices may do with the items of the user. */
+/** What other slices may do with the items of the user and of the user's clubs. */
 interface Inventory {
-    /** All items that are not deleted. `lastInspectionDate` includes inspections that are not synchronised yet. */
+    /**
+     * The items of the chosen inventory, see `Inventories.chosen`, without deleted ones. `lastInspectionDate` includes
+     * inspections that are not synchronised yet.
+     */
     fun items(): Flow<List<GearItem>>
 
-    /** One item, or null if it does not exist or has been deleted. */
+    /** Like [items], but of the user and of all clubs together. */
+    fun allItems(): Flow<List<GearItem>>
+
+    /** One item from any inventory, or null if it does not exist or has been deleted. */
     fun item(id: String): Flow<GearItem?>
 
     /** Like [item], but only once. Can be called in a transaction. */

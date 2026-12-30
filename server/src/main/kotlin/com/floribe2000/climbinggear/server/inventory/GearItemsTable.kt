@@ -45,7 +45,7 @@ internal object GearItemsTable : OwnedSyncTable<GearItem>("gear_items") {
     ): Boolean =
         itemIds.isNotEmpty() &&
             !select(id)
-                .where { not(visibleTo(setOf(owner))) and (id inList itemIds.map(Uuid::parse)) }
+                .where { not(visibleTo(owner)) and (id inList itemIds.map(Uuid::parse)) }
                 .empty()
 
     override fun toRecord(row: ResultRow) =

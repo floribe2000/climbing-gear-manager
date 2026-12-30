@@ -3,11 +3,13 @@ package com.floribe2000.climbinggear.server.export
 import com.floribe2000.climbinggear.contract.export.ExportApi
 import com.floribe2000.climbinggear.contract.inventory.GearItem
 import com.floribe2000.climbinggear.core.Ids
+import com.floribe2000.climbinggear.core.ownership.OwnerRef
 import com.floribe2000.climbinggear.core.sync.SyncApi
 import com.floribe2000.climbinggear.server.ALUMINIUM
 import com.floribe2000.climbinggear.server.TestIssuer
 import com.floribe2000.climbinggear.server.create
 import com.floribe2000.climbinggear.server.delete
+import com.floribe2000.climbinggear.server.newAdmin
 import com.floribe2000.climbinggear.server.newUser
 import com.floribe2000.climbinggear.server.withServer
 import io.kotest.core.spec.style.FunSpec
@@ -39,6 +41,18 @@ class ExportSpec :
                 export.kits shouldBe user.kits()
                 export.inspections shouldBe user.inspections()
                 export.materials.map { it.id } shouldBe listOf(ALUMINIUM)
+            }
+        }
+
+        test("the export of a club member contains nothing of the club") {
+            withServer {
+                val user = newUser()
+                val club = Ids.new()
+                newAdmin().saveClub(club, "Climbers", user)
+                val own = user.newItem("A1")
+                user.push(create(own), create(user.newItem("C1").copy(owner = OwnerRef.club(club))))
+
+                user.export().items.map { it.id } shouldBe listOf(own.id)
             }
         }
 
