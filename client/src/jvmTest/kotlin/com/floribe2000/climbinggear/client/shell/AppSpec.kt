@@ -25,6 +25,10 @@ import com.floribe2000.climbinggear.client.account.api.AuthState
 import com.floribe2000.climbinggear.client.core.sync.SyncPolicy
 import com.floribe2000.climbinggear.client.core.ui.formatDate
 import com.floribe2000.climbinggear.client.gearItem
+import com.floribe2000.climbinggear.client.gearconfig.api.MaterialQueries
+import com.floribe2000.climbinggear.client.inspections.api.InspectionDates
+import com.floribe2000.climbinggear.client.inventory.api.Inventory
+import com.floribe2000.climbinggear.client.inventory.api.ItemEditorRoute
 import com.floribe2000.climbinggear.client.material
 import com.floribe2000.climbinggear.client.resources.Res
 import com.floribe2000.climbinggear.client.resources.account_login
@@ -37,6 +41,7 @@ import com.floribe2000.climbinggear.client.resources.inspections_outcome_pass
 import com.floribe2000.climbinggear.client.resources.inventory_add
 import com.floribe2000.climbinggear.client.resources.inventory_category
 import com.floribe2000.climbinggear.client.resources.inventory_category_rope
+import com.floribe2000.climbinggear.client.resources.inventory_copy
 import com.floribe2000.climbinggear.client.resources.inventory_discard_action
 import com.floribe2000.climbinggear.client.resources.inventory_empty
 import com.floribe2000.climbinggear.client.resources.inventory_error_required
@@ -49,9 +54,11 @@ import com.floribe2000.climbinggear.contract.account.UserInfo
 import com.floribe2000.climbinggear.contract.gearconfig.Material
 import com.floribe2000.climbinggear.contract.inventory.Category
 import com.floribe2000.climbinggear.contract.inventory.GearItem
+import com.floribe2000.climbinggear.core.Ids
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.types.shouldNotBeSameInstanceAs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -92,35 +99,39 @@ class AppSpec :
         beforeSpec { Dispatchers.setMain(Dispatchers.Unconfined) }
         afterSpec { Dispatchers.resetMain() }
 
+        fun platform(
+            server: FakeServer,
+            session: FakeAuthSession,
+            onlineOnly: Boolean = true,
+        ) = AppPlatform(
+            session = session,
+            userUpdates = session,
+            api = server.api,
+            syncPolicy = if (onlineOnly) SyncPolicy.onlineOnly else SyncPolicy.offlineCapable,
+            networkAvailable = emptyFlow(),
+            versionName = "1.0.0",
+            versionCode = 1,
+            openDatabase = { openDatabase() },
+        )
+
         fun appTest(
             server: FakeServer = FakeServer(),
             signedIn: Boolean = true,
             onlineOnly: Boolean = true,
+            openedRoute: Any? = null,
             test: suspend ComposeUiTest.(FakeAuthSession) -> Unit,
         ) {
             server.put(Material.ENTITY, Material.serializer(), material())
             val scope = CoroutineScope(Job() + Dispatchers.Main)
             val session = FakeAuthSession(signedIn)
-            val container =
-                AppContainer(
-                    AppPlatform(
-                        session = session,
-                        userUpdates = session,
-                        api = server.api,
-                        syncPolicy = if (onlineOnly) SyncPolicy.onlineOnly else SyncPolicy.offlineCapable,
-                        networkAvailable = emptyFlow(),
-                        versionName = "1.0.0",
-                        versionCode = 1,
-                        openDatabase = { openDatabase() },
-                    ),
-                    scope,
-                )
+            val container = AppContainer(platform(server, session, onlineOnly), scope)
             try {
                 runComposeUiTest {
-                    setContent { App(container) }
+                    setContent { App(container, onNavigationReady = { openedRoute?.let(it::navigate) }) }
                     test(session)
                 }
             } finally {
+                runBlocking { container.userSession.value?.close() }
                 scope.cancel()
             }
         }
@@ -202,6 +213,53 @@ class AppSpec :
             }
         }
 
+        test("a copy only needs a tag and is shown after it was saved") {
+            val server = FakeServer()
+            server.put(gearItem("i1", tagId = "A1").copy(brand = "Petzl", model = "Spirit", notes = "Has a scratch"))
+            appTest(server) {
+                click(hasText("A1"))
+                click(hasContentDescription(text(Res.string.inventory_copy)))
+                type(field(Res.string.inventory_tag_id), "A2")
+                click(button(Res.string.core_save))
+
+                waitUntilAtLeastOneExists(button(Res.string.inspections_check_action), TIMEOUT)
+                onNode(hasText("A2")).assertExists()
+                onNode(hasText("Has a scratch")).assertDoesNotExist()
+                waitUntil(timeoutMillis = TIMEOUT) { server.pushed.isNotEmpty() }
+                val copy =
+                    server
+                        .item(
+                            server.pushed
+                                .single()
+                                .single()
+                                .recordId,
+                        ).shouldNotBeNull()
+                copy.run { Triple(tagId, brand, model) } shouldBe Triple("A2", "Petzl", "Spirit")
+
+                click(hasContentDescription(text(Res.string.core_back)))
+                waitUntilAtLeastOneExists(hasText("A1"), TIMEOUT)
+            }
+        }
+
+        test("a copy opened by its address leads back to the list, and an archived material has to be replaced") {
+            val archived = material(id = Ids.new(), name = "Hemp").copy(archived = true)
+            val server = FakeServer()
+            server.put(Material.ENTITY, Material.serializer(), archived)
+            server.put(gearItem("i1", tagId = "A1").copy(materialId = archived.id))
+            appTest(server, openedRoute = ItemEditorRoute(copyOf = "i1")) {
+                type(field(Res.string.inventory_tag_id), "A2")
+                click(button(Res.string.core_save))
+                waitUntilAtLeastOneExists(hasText(text(Res.string.inventory_error_required)), TIMEOUT)
+
+                choose(Res.string.inventory_material, material().name)
+                click(button(Res.string.core_save))
+                waitUntilAtLeastOneExists(button(Res.string.inspections_check_action), TIMEOUT)
+
+                click(hasContentDescription(text(Res.string.core_back)))
+                waitUntilAtLeastOneExists(hasText("A1"), TIMEOUT)
+            }
+        }
+
         test("the browser app cannot change anything while the server is unreachable") {
             appTest(FakeServer().apply { isOnline = false }) {
                 waitUntilAtLeastOneExists(hasText(text(Res.string.sync_changes_paused)), TIMEOUT)
@@ -220,6 +278,19 @@ class AppSpec :
                 waitUntilAtLeastOneExists(hasText(text(Res.string.inventory_empty)), TIMEOUT)
 
                 onNode(hasText("A1")).assertDoesNotExist()
+            }
+        }
+
+        test("two sessions at the same time do not share anything") {
+            fun session() = UserSession(testUser, number = 1, platform(FakeServer(), FakeAuthSession(signedIn = true)))
+            val (first, second) = session() to session()
+
+            try {
+                listOf(Inventory::class, InspectionDates::class, MaterialQueries::class).forEach { type ->
+                    first.koin.koin.get<Any>(type) shouldNotBeSameInstanceAs second.koin.koin.get<Any>(type)
+                }
+            } finally {
+                listOf(first, second).forEach { it.close() }
             }
         }
 

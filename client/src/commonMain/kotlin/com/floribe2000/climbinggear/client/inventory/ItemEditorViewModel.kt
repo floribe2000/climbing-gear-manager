@@ -9,6 +9,7 @@ import androidx.lifecycle.viewModelScope
 import com.floribe2000.climbinggear.client.core.sync.SyncEngine
 import com.floribe2000.climbinggear.client.core.ui.Today
 import com.floribe2000.climbinggear.client.gearconfig.api.MaterialQueries
+import com.floribe2000.climbinggear.client.inventory.api.ItemEditorRoute
 import com.floribe2000.climbinggear.contract.account.UserInfo
 import com.floribe2000.climbinggear.contract.gearconfig.Material
 import com.floribe2000.climbinggear.contract.inventory.TagIds
@@ -41,11 +42,11 @@ data class ItemEditorState(
     val isDeleted: Boolean,
 )
 
-/** Creates an item, or edits an existing one if [itemId] is given. */
+/** Creates an item, possibly as a copy of another one, or edits an existing one. */
 class ItemEditorViewModel(
-    private val itemId: String?,
+    route: ItemEditorRoute,
     private val repository: InventoryRepository,
-    materials: MaterialQueries,
+    private val materials: MaterialQueries,
     private val user: UserInfo,
     engine: SyncEngine,
     private val savedState: SavedStateHandle,
@@ -53,6 +54,9 @@ class ItemEditorViewModel(
     scope: CoroutineScope,
     private val clock: Clock = Clock.System,
 ) : ViewModel(scope) {
+    private val itemId = route.id
+    private val sourceId = route.id ?: route.copyOf
+
     private data class Editing(
         val initial: ItemForm,
         val form: ItemForm = initial,
@@ -68,10 +72,10 @@ class ItemEditorViewModel(
     )
 
     // Compose state instead of a flow, because text fields lose the cursor if their text comes back late.
-    private var editing by mutableStateOf(restoreDraft() ?: if (itemId == null) Editing(ItemForm()) else null)
+    private var editing by mutableStateOf(restoreDraft() ?: if (sourceId == null) Editing(ItemForm()) else null)
     private var surroundings by mutableStateOf(Surroundings())
 
-    /** Null while an existing item is loading. */
+    /** Null while the item to edit or to copy is loading. */
     val state: ItemEditorState?
         get() =
             editing?.let { editing ->
@@ -93,18 +97,19 @@ class ItemEditorViewModel(
         viewModelScope.launch {
             combine(otherTags, materials.materials(), engine.canEdit, ::Surroundings).collect { surroundings = it }
         }
-        if (itemId != null && editing == null) {
+        if (sourceId != null && editing == null) {
             viewModelScope.launch {
+                val source = repository.item(sourceId).filterNotNull().first()
                 editing =
-                    Editing(
-                        repository
-                            .item(itemId)
-                            .filterNotNull()
-                            .first()
-                            .toForm(),
-                    )
+                    Editing(if (itemId == null) source.toFormOfCopy().withoutOldMaterial() else source.toForm())
             }
         }
+    }
+
+    /** Archived materials are only for items that already have them, so the user has to choose another one. */
+    private suspend fun ItemForm.withoutOldMaterial(): ItemForm {
+        val canStay = materials.materials().first().any { it.id == materialId && !it.archived }
+        return if (canStay) this else copy(materialId = null)
     }
 
     fun change(update: (ItemForm) -> ItemForm) {
@@ -122,7 +127,7 @@ class ItemEditorViewModel(
             ?.let { Editing(it.initial, it.form) }
 
     /** Saves the item if everything is valid, otherwise shows what is wrong. */
-    fun save(onSaved: () -> Unit) {
+    fun save(onSaved: (id: String) -> Unit) {
         val current = editing ?: return
         if (current.isSaving) return
         if (current.form.errors().isNotEmpty()) {
@@ -131,17 +136,20 @@ class ItemEditorViewModel(
         }
         editing = current.copy(isSaving = true)
         viewModelScope.launch {
-            if (store(current)) onSaved() else editing = current.copy(isDeleted = true)
+            val savedId = store(current)
+            if (savedId != null) onSaved(savedId) else editing = current.copy(isDeleted = true)
         }
     }
 
-    /** Returns false if the item has been deleted on another device in the meantime. */
-    private suspend fun store(editing: Editing): Boolean {
+    /** Returns the id of the item, or null if it has been deleted on another device in the meantime. */
+    private suspend fun store(editing: Editing): String? {
         if (itemId != null) {
-            return repository.update(itemId) { editing.form.applyTo(it, editing.initial, today.value) }
+            val exists = repository.update(itemId) { editing.form.applyTo(it, editing.initial, today.value) }
+            return itemId.takeIf { exists }
         }
-        repository.add(editing.form.toNewItem(OwnerRef.user(user.id), clock.now(), today.value))
-        return true
+        val item = editing.form.toNewItem(OwnerRef.user(user.id), clock.now(), today.value)
+        repository.add(item)
+        return item.id
     }
 
     @Serializable

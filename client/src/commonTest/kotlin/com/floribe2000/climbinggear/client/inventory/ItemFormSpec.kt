@@ -37,6 +37,28 @@ class ItemFormSpec :
             item.notes shouldBe null
         }
 
+        test("a copy has the general properties, but nothing that belongs to the single piece") {
+            val original =
+                gearItem("i1", condition = Condition.RETIRED).copy(
+                    brand = "Petzl",
+                    model = "Spirit",
+                    name = "Short",
+                    purchaseDate = testDay,
+                    manufactureDate = testDay,
+                    firstUseDate = testDay,
+                    notes = "Has a scratch",
+                    lastInspectionDate = testDay,
+                    retiredAt = testDay,
+                    retiredReason = "Lost",
+                )
+            val copy = original.toFormOfCopy()
+
+            copy.errors() shouldBe setOf(ItemFormError.TAG_MISSING)
+            val item = copy.copy(tagId = "A13").toNewItem(original.owner, testTime, testDay)
+            item shouldBe
+                gearItem(item.id, tagId = "A13").copy(brand = "Petzl", model = "Spirit", name = "Short")
+        }
+
         test("only edited fields are changed, so that news from other devices survive") {
             val opened = gearItem("i1").copy(brand = "Petzl", notes = "old")
             val initial = opened.toForm()

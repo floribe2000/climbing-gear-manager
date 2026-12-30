@@ -6,7 +6,7 @@ import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.bind
 import org.koin.dsl.module
 
-val inspectionsModule =
+fun inspectionsModule() =
     module {
         single<InspectionDates> { LocalInspectionDates(get()) }
         single { InspectionRepository(get(), get(), get(), get(), get()) }

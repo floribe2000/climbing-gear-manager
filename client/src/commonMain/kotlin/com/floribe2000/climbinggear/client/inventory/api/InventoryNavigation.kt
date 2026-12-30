@@ -22,11 +22,15 @@ data class ItemRoute(
     val id: String,
 )
 
-/** @property id null to create a new item */
+/**
+ * @property id null to create a new item
+ * @property copyOf id of the item whose general properties the new one gets
+ */
 @Serializable
 @SerialName("edit-item")
 data class ItemEditorRoute(
     val id: String? = null,
+    val copyOf: String? = null,
 )
 
 /** @param listActions further buttons at the top of the start screen */
@@ -47,12 +51,22 @@ fun NavGraphBuilder.inventoryGraph(
             itemId = id,
             onBack = { navigation.popBackStack<ItemRoute>(inclusive = true) },
             onEdit = { navigation.navigate(ItemEditorRoute(id)) },
+            onCopy = { navigation.navigate(ItemEditorRoute(copyOf = id)) },
         )
     }
     composable<ItemEditorRoute> { entry ->
+        val route = entry.toRoute<ItemEditorRoute>()
         ItemEditorScreen(
-            itemId = entry.toRoute<ItemEditorRoute>().id,
+            route,
             onClose = { navigation.popBackStack<ItemEditorRoute>(inclusive = true) },
+            onSaved = { id ->
+                if (route.copyOf == null) {
+                    navigation.popBackStack<ItemEditorRoute>(inclusive = true)
+                } else {
+                    // The new item instead of the original shows that it worked, and it can be copied again.
+                    navigation.navigate(ItemRoute(id)) { popUpTo<ItemsRoute>() }
+                }
+            },
         )
     }
 }

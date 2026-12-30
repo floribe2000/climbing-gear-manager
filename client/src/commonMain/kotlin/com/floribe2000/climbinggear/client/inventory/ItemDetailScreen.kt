@@ -28,11 +28,13 @@ import com.floribe2000.climbinggear.client.core.ui.formatDate
 import com.floribe2000.climbinggear.client.inspections.api.ItemInspections
 import com.floribe2000.climbinggear.client.resources.Res
 import com.floribe2000.climbinggear.client.resources.core_delete
+import com.floribe2000.climbinggear.client.resources.ic_copy
 import com.floribe2000.climbinggear.client.resources.ic_delete
 import com.floribe2000.climbinggear.client.resources.ic_edit
 import com.floribe2000.climbinggear.client.resources.inventory_brand
 import com.floribe2000.climbinggear.client.resources.inventory_category
 import com.floribe2000.climbinggear.client.resources.inventory_condition
+import com.floribe2000.climbinggear.client.resources.inventory_copy
 import com.floribe2000.climbinggear.client.resources.inventory_delete_explanation
 import com.floribe2000.climbinggear.client.resources.inventory_delete_title
 import com.floribe2000.climbinggear.client.resources.inventory_edit
@@ -61,6 +63,7 @@ internal fun ItemDetailScreen(
     itemId: String,
     onBack: () -> Unit,
     onEdit: () -> Unit,
+    onCopy: () -> Unit,
 ) {
     val viewModel = koinViewModel<ItemDetailViewModel> { parametersOf(itemId) }
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -71,6 +74,9 @@ internal fun ItemDetailScreen(
         onBack = onBack,
         actions = {
             if (row != null) {
+                IconButton(onClick = onCopy, enabled = state.canEdit) {
+                    Icon(painterResource(Res.drawable.ic_copy), stringResource(Res.string.inventory_copy))
+                }
                 IconButton(onClick = onEdit, enabled = state.canEdit) {
                     Icon(painterResource(Res.drawable.ic_edit), stringResource(Res.string.inventory_edit))
                 }

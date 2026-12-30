@@ -97,6 +97,16 @@ data class ItemForm(
     }
 }
 
+/** For another item of the same kind. What differs from piece to piece is left out: tag, dates, condition and notes. */
+internal fun GearItem.toFormOfCopy() =
+    ItemForm(
+        category = category.takeIf { it != Category.UNKNOWN },
+        materialId = materialId,
+        brand = brand.orEmpty(),
+        model = model.orEmpty(),
+        name = name.orEmpty(),
+    )
+
 enum class ItemFormError { TAG_MISSING, TAG_INVALID, CATEGORY_MISSING, MATERIAL_MISSING }
 
 internal fun GearItem.toForm() =

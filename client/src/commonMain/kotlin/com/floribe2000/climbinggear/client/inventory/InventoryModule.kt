@@ -2,17 +2,18 @@ package com.floribe2000.climbinggear.client.inventory
 
 import com.floribe2000.climbinggear.client.core.sync.SyncHandler
 import com.floribe2000.climbinggear.client.inventory.api.Inventory
+import com.floribe2000.climbinggear.client.inventory.api.ItemEditorRoute
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.bind
 import org.koin.dsl.module
 
-val inventoryModule =
+fun inventoryModule() =
     module {
         single { InventoryRepository(get(), get(), get(), get()) } bind Inventory::class
         single { GearItemSyncHandler(get()) } bind SyncHandler::class
         viewModel { ItemListViewModel(get(), get(), get(), get(), get()) }
         viewModel { (itemId: String) -> ItemDetailViewModel(itemId, get(), get(), get(), get(), get()) }
         viewModel { params ->
-            ItemEditorViewModel(params.getOrNull(), get(), get(), get(), get(), get(), get(), get())
+            ItemEditorViewModel(params.get<ItemEditorRoute>(), get(), get(), get(), get(), get(), get(), get())
         }
     }

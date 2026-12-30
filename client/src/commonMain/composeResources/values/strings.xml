@@ -86,6 +86,7 @@
     <string name="inventory_condition_retired">Retired</string>
     <string name="inventory_condition_unknown">Unknown condition</string>
     <string name="inventory_condition_worn">Worn</string>
+    <string name="inventory_copy">Copy</string>
     <string name="inventory_delete_explanation">Delete %1$s? It disappears from all your devices.</string>
     <string name="inventory_delete_title">Delete item</string>
     <string name="inventory_discard_action">Discard</string>
