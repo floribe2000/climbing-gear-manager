@@ -47,7 +47,7 @@ class SyncEngineSpec :
             withEngine(policy) { engine, device, server ->
                 eventually(5.seconds) { engine.state.value.syncedAt shouldNotBe null }
 
-                device.inventory.add(gearItem("i1"))
+                device.inventory.add(listOf(gearItem("i1")))
 
                 eventually(5.seconds) {
                     server.item("i1") shouldNotBe null
@@ -104,7 +104,7 @@ class SyncEngineSpec :
 
         test("an app that is too old does not send anything") {
             withEngine(policy, gate = { SyncProblem.UPDATE_REQUIRED }) { engine, device, server ->
-                device.inventory.add(gearItem("i1"))
+                device.inventory.add(listOf(gearItem("i1")))
 
                 eventually(5.seconds) { engine.state.value.problem shouldBe SyncProblem.UPDATE_REQUIRED }
 

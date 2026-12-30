@@ -34,7 +34,7 @@ class SynchronizerSpec :
         afterTest { phone.close() }
 
         test("a new item reaches the server and another device") {
-            phone.inventory.add(gearItem("i1"))
+            phone.inventory.add(listOf(gearItem("i1")))
             phone.sync().shouldBeEmpty()
 
             phone.pending() shouldBe 0
@@ -63,7 +63,7 @@ class SynchronizerSpec :
         }
 
         test("removing the newest check brings the older date back") {
-            phone.inventory.add(gearItem("i1"))
+            phone.inventory.add(listOf(gearItem("i1")))
             phone.inspections.markChecked("i1", LocalDate(2025, 1, 1), notes = null)
             phone.inspections.markChecked("i1", testDay, notes = null)
             val newest =
@@ -78,7 +78,7 @@ class SynchronizerSpec :
         }
 
         test("without a network nothing is lost and nothing is sent twice") {
-            phone.inventory.add(gearItem("i1"))
+            phone.inventory.add(listOf(gearItem("i1")))
             server.isOnline = false
 
             shouldThrow<ApiException.Unreachable> { phone.sync() }
@@ -106,7 +106,7 @@ class SynchronizerSpec :
         }
 
         test("changes made while an earlier one is on its way build on the server's answer") {
-            phone.inventory.add(gearItem("i1"))
+            phone.inventory.add(listOf(gearItem("i1")))
             server.beforeAnswer = {
                 server.beforeAnswer = {}
                 phone.inventory.update("i1") { it.copy(notes = "typed during the push") }
@@ -170,7 +170,7 @@ class SynchronizerSpec :
 
         test("a refused new item is kept with its later changes, and the user is told") {
             server.refusals["i1"] = RejectionReason.INVALID_PAYLOAD
-            phone.inventory.add(gearItem("i1"))
+            phone.inventory.add(listOf(gearItem("i1")))
             phone.inventory.update("i1") { it.copy(notes = "later") }
 
             phone.sync() shouldContainExactly listOf(SyncNotice.CHANGE_REJECTED)
@@ -212,8 +212,8 @@ class SynchronizerSpec :
 
         test("a change that this server does not know yet stays in the outbox and does not block others") {
             server.refusals["i1"] = RejectionReason.UNKNOWN_ENTITY
-            phone.inventory.add(gearItem("i1"))
-            phone.inventory.add(gearItem("i2"))
+            phone.inventory.add(listOf(gearItem("i1")))
+            phone.inventory.add(listOf(gearItem("i2")))
 
             phone.sync().shouldBeEmpty()
 
@@ -227,7 +227,7 @@ class SynchronizerSpec :
             phone.sync()
             phone.inventory.update("i1") { it.copy(notes = "first") }
             server.refusals["i2"] = RejectionReason.FORBIDDEN
-            phone.inventory.add(gearItem("i2"))
+            phone.inventory.add(listOf(gearItem("i2")))
             server.beforeAnswer = { path -> if (path == SyncApi.PULL_PATH) throw IOException("connection lost") }
 
             shouldThrow<ApiException.Unreachable> { phone.sync() }
@@ -261,7 +261,7 @@ class SynchronizerSpec :
             server.resyncOnce = true
             server.beforeAnswer = {
                 server.beforeAnswer = {}
-                phone.inventory.add(gearItem("new"))
+                phone.inventory.add(listOf(gearItem("new")))
             }
 
             phone.sync()

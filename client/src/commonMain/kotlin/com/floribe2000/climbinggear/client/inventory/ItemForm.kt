@@ -1,5 +1,8 @@
 package com.floribe2000.climbinggear.client.inventory
 
+import com.floribe2000.climbinggear.contract.inventory.AttributeSchema
+import com.floribe2000.climbinggear.contract.inventory.AttributeSpec
+import com.floribe2000.climbinggear.contract.inventory.AttributeType
 import com.floribe2000.climbinggear.contract.inventory.Category
 import com.floribe2000.climbinggear.contract.inventory.Condition
 import com.floribe2000.climbinggear.contract.inventory.GearItem
@@ -11,40 +14,95 @@ import kotlinx.datetime.LocalDate
 import kotlinx.serialization.Serializable
 import kotlin.time.Instant
 
-/** What the user has entered in the editor, valid or not. */
+/**
+ * What the user has entered in the editor, valid or not.
+ *
+ * @property count how many items to create, with consecutive tag ids. Only used for new items.
+ * @property attributes by [AttributeSpec.key]. Also has those that belong to another category.
+ */
 @Serializable
 data class ItemForm(
     val tagId: String = "",
+    val count: String = "1",
     val category: Category? = null,
     val materialId: String? = null,
     val brand: String = "",
     val model: String = "",
     val name: String = "",
+    val attributes: Map<String, String> = emptyMap(),
     val manufactureDate: LocalDate? = null,
     val purchaseDate: LocalDate? = null,
     val firstUseDate: LocalDate? = null,
     val condition: Condition = Condition.GOOD,
+    val retiredAt: LocalDate? = null,
+    val retiredReason: String = "",
+    val checkIntervalDays: String = "",
+    val lifetimeDays: String = "",
     val notes: String = "",
 ) {
-    /** What prevents saving. The input fields already limit the length of the other texts. */
-    fun errors(): Set<ItemFormError> =
+    /**
+     * What prevents saving. The input fields already limit the length of the other texts.
+     *
+     * @param initial the form before the user changed anything. Values that are the same as before are not reported,
+     * because a newer app version may have entered them.
+     */
+    fun errors(initial: ItemForm = ItemForm()): Set<ItemFormError> =
         buildSet {
             val tag = TagIds.normalise(tagId)
             if (tag.isEmpty()) add(ItemFormError.TAG_MISSING)
-            if (tag.length > GearItemRules.MAX_TAG_ID_LENGTH) add(ItemFormError.TAG_INVALID)
+            if (parsedCount == null) add(ItemFormError.COUNT_INVALID)
+            if (tag.isNotEmpty() && tagIds() == null) add(ItemFormError.TAG_WITHOUT_NUMBER)
+            if (tagIds().orEmpty().any { it.length > GearItemRules.MAX_TAG_ID_LENGTH }) add(ItemFormError.TAG_TOO_LONG)
             if (category == null) add(ItemFormError.CATEGORY_MISSING)
             if (materialId == null) add(ItemFormError.MATERIAL_MISSING)
+            if (checkIntervalDays != initial.checkIntervalDays && !isValidDays(checkIntervalDays)) {
+                add(ItemFormError.CHECK_INTERVAL_INVALID)
+            }
+            if (lifetimeDays != initial.lifetimeDays && !isValidDays(lifetimeDays)) add(ItemFormError.LIFETIME_INVALID)
+            if (invalidAttributes(initial).isNotEmpty()) add(ItemFormError.ATTRIBUTE_INVALID)
         }
 
-    /** Creates a new item. Only possible without [errors]. */
-    fun toNewItem(
+    /** The keys of all attributes whose value has to be corrected. */
+    fun invalidAttributes(initial: ItemForm = ItemForm()): Set<String> =
+        editedAttributes(initial).mapNotNullTo(mutableSetOf()) { (spec, value) ->
+            spec.key.takeIf { value.isNotEmpty() && !spec.type.accepts(value) }
+        }
+
+    /** The tag ids of the new items. Null if there are several, but the id has no number that could count up. */
+    fun tagIds(): List<String>? {
+        val count = parsedCount ?: 1
+        return if (count == 1) listOf(TagIds.normalise(tagId)) else TagIds.sequence(tagId, count)
+    }
+
+    private val parsedCount: Int? get() = count.trim().toIntOrNull()?.takeIf { it in 1..MAX_COUNT }
+
+    private fun isValidDays(text: String) =
+        text.isBlank() || text.trim().toIntOrNull()?.let { it in 1..GearItemRules.MAX_DAYS } ?: false
+
+    /**
+     * The attributes of the chosen category that the user has changed. Numbers may be typed with a comma.
+     *
+     * If the category was changed as well, its attributes are checked even if they are the same as before.
+     */
+    private fun editedAttributes(initial: ItemForm): Map<AttributeSpec, String> =
+        category
+            ?.let(AttributeSchema::forCategory)
+            .orEmpty()
+            .filter { category != initial.category || attributes[it.key] != initial.attributes[it.key] }
+            .associateWith { spec ->
+                val text = attributes[spec.key].orEmpty().trim()
+                if (spec.type is AttributeType.Decimal) text.replace(',', '.') else text
+            }
+
+    /** Creates the new items. Only possible without [errors]. */
+    fun toNewItems(
         owner: OwnerRef,
         now: Instant,
         today: LocalDate,
-    ): GearItem {
+    ): List<GearItem> {
         val item =
             GearItem(
-                id = Ids.new(),
+                id = "",
                 owner = owner,
                 tagId = "",
                 category = requireNotNull(category),
@@ -53,7 +111,8 @@ data class ItemForm(
                 createdAt = now,
                 updatedAt = now,
             )
-        return applyTo(item, initial = ItemForm(), today)
+        val prototype = applyTo(item, initial = ItemForm(), today)
+        return requireNotNull(tagIds()).map { prototype.copy(id = Ids.new(), tagId = it) }
     }
 
     /**
@@ -77,6 +136,11 @@ data class ItemForm(
             current: String?,
         ): String? = if (field(this) == field(initial)) current else field(this).trim().ifEmpty { null }
 
+        fun days(
+            field: (ItemForm) -> String,
+            current: Int?,
+        ): Int? = if (field(this) == field(initial)) current else field(this).trim().toIntOrNull()
+
         val newCondition = edited(ItemForm::condition, item.condition)
         val isRetired = newCondition == Condition.RETIRED
         return item.copy(
@@ -86,14 +150,36 @@ data class ItemForm(
             brand = text(ItemForm::brand, item.brand),
             model = text(ItemForm::model, item.model),
             name = text(ItemForm::name, item.name),
+            attributes = applyAttributes(item.attributes, initial),
             manufactureDate = edited(ItemForm::manufactureDate, item.manufactureDate),
             purchaseDate = edited(ItemForm::purchaseDate, item.purchaseDate),
             firstUseDate = edited(ItemForm::firstUseDate, item.firstUseDate),
             condition = newCondition,
-            retiredAt = if (isRetired) item.retiredAt ?: today else null,
-            retiredReason = item.retiredReason.takeIf { isRetired },
+            retiredAt = if (isRetired) edited(ItemForm::retiredAt, item.retiredAt) ?: today else null,
+            retiredReason = if (isRetired) text(ItemForm::retiredReason, item.retiredReason) else null,
+            checkIntervalDaysOverride = days(ItemForm::checkIntervalDays, item.checkIntervalDaysOverride),
+            maxLifetimeFromManufactureDaysOverride =
+                days(ItemForm::lifetimeDays, item.maxLifetimeFromManufactureDaysOverride),
             notes = text(ItemForm::notes, item.notes),
         )
+    }
+
+    /** Attributes of other categories stay, so that nothing is lost if the category is changed by mistake. */
+    private fun applyAttributes(
+        current: Map<String, String>,
+        initial: ItemForm,
+    ): Map<String, String> {
+        val (emptied, entered) =
+            editedAttributes(initial)
+                .map { (spec, value) -> spec.key to value }
+                .filter { (key) -> attributes[key] != initial.attributes[key] }
+                .partition { (_, value) -> value.isEmpty() }
+        return current - emptied.map { it.first }.toSet() + entered
+    }
+
+    companion object {
+        /** More identical items than anybody buys at once; a typing error must not fill the list. */
+        const val MAX_COUNT = 100
     }
 }
 
@@ -105,9 +191,24 @@ internal fun GearItem.toFormOfCopy() =
         brand = brand.orEmpty(),
         model = model.orEmpty(),
         name = name.orEmpty(),
+        attributes = attributes,
+        checkIntervalDays = checkIntervalDaysOverride?.toString().orEmpty(),
+        lifetimeDays = maxLifetimeFromManufactureDaysOverride?.toString().orEmpty(),
     )
 
-enum class ItemFormError { TAG_MISSING, TAG_INVALID, CATEGORY_MISSING, MATERIAL_MISSING }
+enum class ItemFormError {
+    TAG_MISSING,
+    TAG_TOO_LONG,
+
+    /** Several items need consecutive ids, but the first one contains no number. */
+    TAG_WITHOUT_NUMBER,
+    COUNT_INVALID,
+    CATEGORY_MISSING,
+    MATERIAL_MISSING,
+    ATTRIBUTE_INVALID,
+    CHECK_INTERVAL_INVALID,
+    LIFETIME_INVALID,
+}
 
 internal fun GearItem.toForm() =
     ItemForm(
@@ -117,9 +218,14 @@ internal fun GearItem.toForm() =
         brand = brand.orEmpty(),
         model = model.orEmpty(),
         name = name.orEmpty(),
+        attributes = attributes,
         manufactureDate = manufactureDate,
         purchaseDate = purchaseDate,
         firstUseDate = firstUseDate,
         condition = condition,
+        retiredAt = retiredAt,
+        retiredReason = retiredReason.orEmpty(),
+        checkIntervalDays = checkIntervalDaysOverride?.toString().orEmpty(),
+        lifetimeDays = maxLifetimeFromManufactureDaysOverride?.toString().orEmpty(),
         notes = notes.orEmpty(),
     )

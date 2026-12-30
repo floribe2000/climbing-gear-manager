@@ -57,12 +57,12 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
-/** @param onSaved called with the id of the item */
+/** @param onSaved called with the ids of the items */
 @Composable
 internal fun ItemEditorScreen(
     route: ItemEditorRoute,
     onClose: () -> Unit,
-    onSaved: (id: String) -> Unit,
+    onSaved: (ids: List<String>) -> Unit,
 ) {
     val viewModel = koinViewModel<ItemEditorViewModel> { parametersOf(route) }
     val state = viewModel.state
@@ -89,8 +89,18 @@ internal fun ItemEditorScreen(
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                IdentityFields(state, viewModel::change)
+                IdentityFields(state, isNew = route.id == null, viewModel::change)
+                DescriptionFields(state, viewModel::change)
+                ConditionFields(state, viewModel::change)
                 DateFields(state, viewModel::change)
+                RuleFields(state, viewModel::change)
+                FormTextField(
+                    label = stringResource(Res.string.inventory_notes),
+                    value = state.form.notes,
+                    onValueChange = { text -> viewModel.change { it.copy(notes = text) } },
+                    maxLength = GearItemRules.MAX_NOTES_LENGTH,
+                    singleLine = false,
+                )
                 if (state.isDeleted) {
                     Text(stringResource(Res.string.inventory_not_found), color = MaterialTheme.colorScheme.error)
                 }
@@ -110,105 +120,3 @@ internal fun ItemEditorScreen(
         )
     }
 }
-
-@Composable
-private fun IdentityFields(
-    state: ItemEditorState,
-    onChange: ((ItemForm) -> ItemForm) -> Unit,
-) {
-    val form = state.form
-    val required = stringResource(Res.string.inventory_error_required)
-    FormTextField(
-        label = stringResource(Res.string.inventory_tag_id),
-        value = form.tagId,
-        onValueChange = { text -> onChange { it.copy(tagId = text) } },
-        maxLength = GearItemRules.MAX_TAG_ID_LENGTH,
-        error =
-            when {
-                ItemFormError.TAG_MISSING in state.errors -> required
-                ItemFormError.TAG_INVALID in state.errors -> stringResource(Res.string.inventory_error_invalid)
-                else -> null
-            },
-        hint =
-            stringResource(
-                if (state.hasDuplicateTag) Res.string.inventory_tag_duplicate else Res.string.inventory_tag_hint,
-            ),
-    )
-    ChoiceField(
-        label = stringResource(Res.string.inventory_category),
-        value = form.category,
-        options = Category.selectable,
-        optionLabel = { categoryLabel(it) },
-        onValueChange = { category -> onChange { it.copy(category = category) } },
-        error = required.takeIf { ItemFormError.CATEGORY_MISSING in state.errors },
-    )
-    val materials = state.materials.orEmpty()
-    ChoiceField(
-        label = stringResource(Res.string.inventory_material),
-        value = materials.find { it.id == form.materialId },
-        options = materials,
-        optionLabel = { it.name },
-        onValueChange = { material -> onChange { it.copy(materialId = material.id) } },
-        error = required.takeIf { ItemFormError.MATERIAL_MISSING in state.errors },
-    )
-    if (state.materials?.isEmpty() == true) Text(stringResource(Res.string.inventory_materials_missing))
-    ShortTextField(
-        stringResource(Res.string.inventory_brand),
-        form.brand,
-    ) { text -> onChange { it.copy(brand = text) } }
-    ShortTextField(
-        stringResource(Res.string.inventory_model),
-        form.model,
-    ) { text -> onChange { it.copy(model = text) } }
-    ShortTextField(stringResource(Res.string.inventory_name), form.name) { text -> onChange { it.copy(name = text) } }
-    ChoiceField(
-        label = stringResource(Res.string.inventory_condition),
-        value = form.condition,
-        options = Condition.selectable,
-        optionLabel = { conditionLabel(it) },
-        onValueChange = { condition -> onChange { it.copy(condition = condition) } },
-    )
-}
-
-@Composable
-private fun DateFields(
-    state: ItemEditorState,
-    onChange: ((ItemForm) -> ItemForm) -> Unit,
-) {
-    val form = state.form
-    DateField(
-        label = stringResource(Res.string.inventory_manufacture_date),
-        value = form.manufactureDate,
-        latest = state.latestDate,
-        onValueChange = { date -> onChange { it.copy(manufactureDate = date) } },
-        onClear = { onChange { it.copy(manufactureDate = null) } },
-    )
-    DateField(
-        label = stringResource(Res.string.inventory_purchase_date),
-        value = form.purchaseDate,
-        latest = state.latestDate,
-        onValueChange = { date -> onChange { it.copy(purchaseDate = date) } },
-        onClear = { onChange { it.copy(purchaseDate = null) } },
-    )
-    DateField(
-        label = stringResource(Res.string.inventory_first_use_date),
-        value = form.firstUseDate,
-        latest = state.latestDate,
-        onValueChange = { date -> onChange { it.copy(firstUseDate = date) } },
-        onClear = { onChange { it.copy(firstUseDate = null) } },
-    )
-    FormTextField(
-        label = stringResource(Res.string.inventory_notes),
-        value = form.notes,
-        onValueChange = { text -> onChange { it.copy(notes = text) } },
-        maxLength = GearItemRules.MAX_NOTES_LENGTH,
-        singleLine = false,
-    )
-}
-
-@Composable
-private fun ShortTextField(
-    label: String,
-    value: String,
-    onValueChange: (String) -> Unit,
-) = FormTextField(label, value, onValueChange, maxLength = GearItemRules.MAX_SHORT_TEXT_LENGTH)

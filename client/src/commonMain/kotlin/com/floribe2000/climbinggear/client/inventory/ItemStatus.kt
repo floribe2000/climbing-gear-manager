@@ -20,7 +20,24 @@ data class ItemWithStatus(
     val nextCheck: LocalDate?,
     val retireBy: LocalDate?,
     val isMissingData: Boolean,
-)
+) {
+    /** An overdue check, for example, must not hide that the age is unknown as well. */
+    val shownStatuses: Set<DerivedStatus>
+        get() = if (isMissingData) setOf(status, DerivedStatus.MISSING_DATA) else setOf(status)
+}
+
+/** The most urgent status comes first. */
+internal val urgency =
+    listOf(
+        DerivedStatus.DO_NOT_USE,
+        DerivedStatus.RETIRE_DUE,
+        DerivedStatus.CHECK_OVERDUE,
+        DerivedStatus.RETIRE_DUE_SOON,
+        DerivedStatus.CHECK_DUE_SOON,
+        DerivedStatus.MISSING_DATA,
+        DerivedStatus.OK,
+        DerivedStatus.RETIRED,
+    )
 
 internal fun GearItem.withStatus(
     materials: List<Material>,

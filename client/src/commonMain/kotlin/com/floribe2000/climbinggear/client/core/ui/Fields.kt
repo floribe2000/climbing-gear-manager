@@ -4,6 +4,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenuItem
@@ -27,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardType
 import com.floribe2000.climbinggear.client.resources.Res
 import com.floribe2000.climbinggear.client.resources.core_cancel
 import com.floribe2000.climbinggear.client.resources.core_choose_date
@@ -53,6 +55,7 @@ fun FormTextField(
     singleLine: Boolean = true,
     error: String? = null,
     hint: String? = null,
+    keyboardType: KeyboardType = KeyboardType.Text,
 ) {
     OutlinedTextField(
         value = value,
@@ -61,6 +64,7 @@ fun FormTextField(
         modifier = modifier.fillMaxWidth(),
         singleLine = singleLine,
         minLines = if (singleLine) 1 else MULTI_LINE_ROWS,
+        keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
         isError = error != null,
         supportingText = (error ?: hint)?.let { { Text(it) } },
     )
@@ -68,7 +72,11 @@ fun FormTextField(
 
 private const val MULTI_LINE_ROWS = 3
 
-/** Lets the user pick one of [options]. */
+/**
+ * Lets the user pick one of [options].
+ *
+ * @param onClear null if a choice is required
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun <T : Any> ChoiceField(
@@ -79,6 +87,7 @@ fun <T : Any> ChoiceField(
     onValueChange: (T) -> Unit,
     modifier: Modifier = Modifier,
     error: String? = null,
+    onClear: (() -> Unit)? = null,
 ) {
     var expanded by remember { mutableStateOf(false) }
     ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }, modifier = modifier) {
@@ -88,7 +97,15 @@ fun <T : Any> ChoiceField(
             readOnly = true,
             singleLine = true,
             label = { Text(label) },
-            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) },
+            trailingIcon = {
+                if (value != null &&
+                    onClear != null
+                ) {
+                    ClearButton(onClear)
+                } else {
+                    ExposedDropdownMenuDefaults.TrailingIcon(expanded)
+                }
+            },
             isError = error != null,
             supportingText = error?.let { { Text(it) } },
             modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
@@ -104,6 +121,13 @@ fun <T : Any> ChoiceField(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun ClearButton(onClick: () -> Unit) {
+    IconButton(onClick = onClick) {
+        Icon(painterResource(Res.drawable.ic_close), stringResource(Res.string.core_clear))
     }
 }
 
@@ -137,9 +161,7 @@ fun DateField(
         trailingIcon = {
             Row {
                 if (value != null && onClear != null) {
-                    IconButton(onClick = onClear) {
-                        Icon(painterResource(Res.drawable.ic_close), stringResource(Res.string.core_clear))
-                    }
+                    ClearButton(onClear)
                 }
                 IconButton(onClick = { choosing = true }) {
                     Icon(painterResource(Res.drawable.ic_calendar), stringResource(Res.string.core_choose_date))

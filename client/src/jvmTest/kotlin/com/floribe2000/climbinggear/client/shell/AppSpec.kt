@@ -15,6 +15,7 @@ import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.test.waitUntilDoesNotExist
@@ -34,18 +35,29 @@ import com.floribe2000.climbinggear.client.resources.Res
 import com.floribe2000.climbinggear.client.resources.account_login
 import com.floribe2000.climbinggear.client.resources.account_logout
 import com.floribe2000.climbinggear.client.resources.account_title
+import com.floribe2000.climbinggear.client.resources.core_all
 import com.floribe2000.climbinggear.client.resources.core_back
 import com.floribe2000.climbinggear.client.resources.core_save
 import com.floribe2000.climbinggear.client.resources.inspections_check_action
 import com.floribe2000.climbinggear.client.resources.inspections_outcome_pass
 import com.floribe2000.climbinggear.client.resources.inventory_add
 import com.floribe2000.climbinggear.client.resources.inventory_category
+import com.floribe2000.climbinggear.client.resources.inventory_category_quickdraw
 import com.floribe2000.climbinggear.client.resources.inventory_category_rope
+import com.floribe2000.climbinggear.client.resources.inventory_condition
+import com.floribe2000.climbinggear.client.resources.inventory_condition_retired
 import com.floribe2000.climbinggear.client.resources.inventory_copy
+import com.floribe2000.climbinggear.client.resources.inventory_count
+import com.floribe2000.climbinggear.client.resources.inventory_count_result
 import com.floribe2000.climbinggear.client.resources.inventory_discard_action
+import com.floribe2000.climbinggear.client.resources.inventory_edit
 import com.floribe2000.climbinggear.client.resources.inventory_empty
 import com.floribe2000.climbinggear.client.resources.inventory_error_required
+import com.floribe2000.climbinggear.client.resources.inventory_group_by_model
+import com.floribe2000.climbinggear.client.resources.inventory_group_title
 import com.floribe2000.climbinggear.client.resources.inventory_material
+import com.floribe2000.climbinggear.client.resources.inventory_model
+import com.floribe2000.climbinggear.client.resources.inventory_retired_reason
 import com.floribe2000.climbinggear.client.resources.inventory_search
 import com.floribe2000.climbinggear.client.resources.inventory_tag_id
 import com.floribe2000.climbinggear.client.resources.sync_changes_paused
@@ -213,6 +225,62 @@ class AppSpec :
             }
         }
 
+        test("several identical items can be added at once and appear as one group") {
+            val server = FakeServer()
+            appTest(server) {
+                click(hasContentDescription(text(Res.string.inventory_add)))
+                type(field(Res.string.inventory_tag_id), "Q09")
+                onNode(field(Res.string.inventory_count)).performTextReplacement("3")
+                waitUntilAtLeastOneExists(hasText(text(Res.string.inventory_count_result, "Q09", "Q11")), TIMEOUT)
+                choose(Res.string.inventory_category, text(Res.string.inventory_category_quickdraw))
+                choose(Res.string.inventory_material, material().name)
+                type(field(Res.string.inventory_model), "Spirit")
+                click(button(Res.string.core_save))
+
+                waitUntilAtLeastOneExists(hasText("Q11"), TIMEOUT)
+                waitUntil(timeoutMillis = TIMEOUT) { server.pushed.flatten().size == 3 }
+
+                click(button(Res.string.inventory_group_by_model))
+                val group = hasText(text(Res.string.inventory_group_title, 3, "Spirit"))
+                waitUntilAtLeastOneExists(group, TIMEOUT)
+                onNode(hasText("Q10")).assertDoesNotExist()
+                click(group)
+                waitUntilAtLeastOneExists(hasText("Q10"), TIMEOUT)
+            }
+        }
+
+        test("the list can be filtered by category, and the filter can be removed") {
+            val server = FakeServer()
+            server.put(gearItem("i1", tagId = "A1"))
+            server.put(gearItem("i2", tagId = "A2").copy(category = Category.ROPE, brand = "Edelrid"))
+            appTest(server) {
+                waitUntilAtLeastOneExists(hasText("A1"), TIMEOUT)
+
+                choose(Res.string.inventory_category, text(Res.string.inventory_category_rope))
+                waitUntilDoesNotExist(hasText("A1"), TIMEOUT)
+
+                click(button(Res.string.inventory_category_rope))
+                click(button(Res.string.core_all))
+                waitUntilAtLeastOneExists(hasText("A1"), TIMEOUT)
+            }
+        }
+
+        test("an item can be retired with a reason") {
+            val server = FakeServer()
+            server.put(gearItem("i1", tagId = "A1"))
+            appTest(server) {
+                click(hasText("A1"))
+                click(hasContentDescription(text(Res.string.inventory_edit)))
+                choose(Res.string.inventory_condition, text(Res.string.inventory_condition_retired))
+                type(field(Res.string.inventory_retired_reason), "Fall")
+                click(button(Res.string.core_save))
+
+                waitUntilAtLeastOneExists(hasText("Fall"), TIMEOUT)
+                waitUntil(timeoutMillis = TIMEOUT) { server.item("i1")?.retiredReason == "Fall" }
+                server.item("i1")?.retiredAt.shouldNotBeNull()
+            }
+        }
+
         test("a copy only needs a tag and is shown after it was saved") {
             val server = FakeServer()
             server.put(gearItem("i1", tagId = "A1").copy(brand = "Petzl", model = "Spirit", notes = "Has a scratch"))
@@ -238,6 +306,21 @@ class AppSpec :
 
                 click(hasContentDescription(text(Res.string.core_back)))
                 waitUntilAtLeastOneExists(hasText("A1"), TIMEOUT)
+            }
+        }
+
+        test("several copies are shown in the list") {
+            val server = FakeServer()
+            server.put(gearItem("i1", tagId = "A1"))
+            appTest(server) {
+                click(hasText("A1"))
+                click(hasContentDescription(text(Res.string.inventory_copy)))
+                type(field(Res.string.inventory_tag_id), "A2")
+                onNode(field(Res.string.inventory_count)).performTextReplacement("2")
+                click(button(Res.string.core_save))
+
+                waitUntilAtLeastOneExists(hasText("A3"), TIMEOUT)
+                onNode(hasText("A1")).assertExists()
             }
         }
 
@@ -301,7 +384,10 @@ class AppSpec :
 
 private const val TIMEOUT = 5_000L
 
-private fun text(resource: StringResource) = runBlocking { getString(resource) }
+private fun text(
+    resource: StringResource,
+    vararg arguments: Any,
+) = runBlocking { getString(resource, *arguments) }
 
 private fun button(label: StringResource) = hasText(text(label)) and hasClickAction()
 

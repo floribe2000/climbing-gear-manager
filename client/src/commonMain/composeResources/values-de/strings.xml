@@ -2,11 +2,14 @@
 <resources>
     <string name="app_name">Kletterausrüstung</string>
 
+    <string name="core_all">Alle</string>
     <string name="core_back">Zurück</string>
     <string name="core_cancel">Abbrechen</string>
     <string name="core_choose_date">Datum wählen</string>
     <string name="core_clear">Leeren</string>
+    <string name="core_collapse">Zuklappen</string>
     <string name="core_delete">Löschen</string>
+    <string name="core_expand">Aufklappen</string>
     <string name="core_ok">OK</string>
     <string name="core_retry">Erneut versuchen</string>
     <string name="core_save">Speichern</string>
@@ -63,6 +66,10 @@
     <string name="inspections_outcome_unknown">Unbekanntes Ergebnis</string>
 
     <string name="inventory_add">Gegenstand hinzufügen</string>
+    <string name="inventory_attribute_gate_type">Schnapper</string>
+    <string name="inventory_attribute_rope_diameter">Durchmesser in mm</string>
+    <string name="inventory_attribute_rope_length">Länge in m</string>
+    <string name="inventory_attribute_sling_length">Länge in cm</string>
     <string name="inventory_brand">Marke</string>
     <string name="inventory_category">Kategorie</string>
     <string name="inventory_category_belay_device">Sicherungsgerät</string>
@@ -79,6 +86,7 @@
     <string name="inventory_category_sling">Schlinge</string>
     <string name="inventory_category_unknown">Unbekannte Kategorie</string>
     <string name="inventory_category_via_ferrata_set">Klettersteigset</string>
+    <string name="inventory_check_interval">Prüfen alle … Tage</string>
     <string name="inventory_condition">Zustand</string>
     <string name="inventory_condition_damaged">Beschädigt, nicht verwenden</string>
     <string name="inventory_condition_good">Gut</string>
@@ -86,6 +94,9 @@
     <string name="inventory_condition_retired">Ausgemustert</string>
     <string name="inventory_condition_unknown">Unbekannter Zustand</string>
     <string name="inventory_condition_worn">Abgenutzt</string>
+    <string name="inventory_count">Anzahl</string>
+    <string name="inventory_count_hint">Bei mehr als einem entstehen gleiche Gegenstände mit fortlaufenden IDs.</string>
+    <string name="inventory_count_result">Es entstehen %1$s bis %2$s</string>
     <string name="inventory_copy">Kopieren</string>
     <string name="inventory_delete_explanation">%1$s löschen? Der Gegenstand verschwindet von allen deinen Geräten.</string>
     <string name="inventory_delete_title">Gegenstand löschen</string>
@@ -97,8 +108,19 @@
     <string name="inventory_editor_edit_title">Gegenstand bearbeiten</string>
     <string name="inventory_empty">Du hast noch keine Ausrüstung hinzugefügt.</string>
     <string name="inventory_error_invalid">Bitte prüfe diesen Wert.</string>
+    <string name="inventory_error_number">Bitte gib eine Zahl von %1$d bis %2$d ein.</string>
     <string name="inventory_error_required">Bitte fülle dieses Feld aus.</string>
+    <string name="inventory_error_tag_length">Die IDs werden zu lang.</string>
+    <string name="inventory_error_tag_number">Zum Hochzählen braucht die ID eine Zahl, zum Beispiel A12.</string>
     <string name="inventory_first_use_date">Erste Verwendung am</string>
+    <string name="inventory_gate_screw">Schraubverschluss</string>
+    <string name="inventory_gate_solid">Massiver Schnapper</string>
+    <string name="inventory_gate_triple_lock">Triplelock</string>
+    <string name="inventory_gate_twist_lock">Twistlock</string>
+    <string name="inventory_gate_wire">Drahtschnapper</string>
+    <string name="inventory_group_by_model">Nach Modell gruppieren</string>
+    <string name="inventory_group_title">%1$d× %2$s</string>
+    <string name="inventory_lifetime">Lebensdauer in Tagen ab Herstellung</string>
     <string name="inventory_loading">Deine Ausrüstung wird geladen…</string>
     <string name="inventory_manufacture_date">Hergestellt am</string>
     <string name="inventory_material">Material</string>
@@ -115,7 +137,13 @@
     <string name="inventory_purchase_date">Gekauft am</string>
     <string name="inventory_retire_by">Ausmustern bis</string>
     <string name="inventory_retired_at">Ausgemustert am</string>
+    <string name="inventory_retired_reason">Grund für das Ausmustern</string>
+    <string name="inventory_rule_of_material">Leer lassen, um den Wert des Materials zu verwenden: %1$d</string>
+    <string name="inventory_rule_unlimited">Leer lassen, wenn es keine Grenze gibt.</string>
+    <string name="inventory_rules_title">Vorgaben des Herstellers</string>
     <string name="inventory_search">Ausrüstung durchsuchen</string>
+    <string name="inventory_sort_by_next_check">Nächste Prüfung zuerst</string>
+    <string name="inventory_status">Status</string>
     <string name="inventory_status_check_due_soon">Bald prüfen</string>
     <string name="inventory_status_check_overdue">Prüfung überfällig</string>
     <string name="inventory_status_do_not_use">Nicht verwenden</string>
@@ -125,6 +153,7 @@
     <string name="inventory_status_retire_due_soon">Bald ersetzen</string>
     <string name="inventory_status_retired">Ausgemustert</string>
     <string name="inventory_tag_duplicate">Ein anderer Gegenstand hat bereits diese ID.</string>
+    <string name="inventory_tag_duplicates">Diese IDs gibt es schon: %1$s</string>
     <string name="inventory_tag_hint">Die ID auf dem Anhänger, zum Beispiel A12</string>
     <string name="inventory_tag_id">ID</string>
     <string name="inventory_unknown_material">Unbekanntes Material</string>

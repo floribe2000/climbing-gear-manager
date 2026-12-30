@@ -1,0 +1,75 @@
+package com.floribe2000.climbinggear.client.inventory
+
+import com.floribe2000.climbinggear.contract.inventory.Category
+import com.floribe2000.climbinggear.contract.inventory.DerivedStatus
+import com.floribe2000.climbinggear.contract.inventory.GearItem
+import com.floribe2000.climbinggear.contract.inventory.TagIds
+import kotlinx.datetime.LocalDate
+import kotlinx.serialization.Serializable
+
+enum class ItemSort { TAG, NEXT_CHECK }
+
+/**
+ * Which items the list shows, and how.
+ *
+ * @property query words that have to occur somewhere in the item
+ * @property category null for all, like [status]
+ * @property isGrouped shows items of the same model as one row that can be opened
+ * @property openGroups the [ItemGroup.key] of every opened row
+ */
+@Serializable
+data class ItemListOptions(
+    val query: String = "",
+    val category: Category? = null,
+    val status: DerivedStatus? = null,
+    val sort: ItemSort = ItemSort.TAG,
+    val isGrouped: Boolean = false,
+    val openGroups: Set<String> = emptySet(),
+) {
+    /** The items that fit, in the chosen order. */
+    fun select(items: List<ItemWithStatus>): List<ItemWithStatus> = items.filter(::accepts).sortedWith(sort.order)
+
+    private fun accepts(row: ItemWithStatus) =
+        (category == null || row.item.category == category) &&
+            (status == null || status in row.shownStatuses) &&
+            row.item.matches(query)
+}
+
+/** Items of the same model, for example 12 identical quickdraws. Never empty. */
+data class ItemGroup(
+    val items: List<ItemWithStatus>,
+) {
+    /** The same for all items of the group and different for every group. */
+    val key: String get() = items.first().item.modelKey
+
+    /** What is most urgent for any of the items. */
+    val status: DerivedStatus get() = items.map { it.status }.minBy(urgency::indexOf)
+}
+
+/** Keeps the order: a group is where its first item was. */
+internal fun List<ItemWithStatus>.groupedByModel(): List<ItemGroup> =
+    groupBy { it.item.modelKey }.values.map(::ItemGroup)
+
+/** Capital letters do not make a new model. Without brand and model all items of a category belong together. */
+private val GearItem.modelKey: String
+    get() = listOf(category.name, brand.orEmpty(), model.orEmpty()).joinToString("\n") { it.trim().lowercase() }
+
+private val byTag =
+    compareBy<ItemWithStatus, String>(TagIds.naturalOrder) { it.item.tagId }.thenBy { it.item.createdAt }
+
+/** Items without a next check, for example retired ones, come last. */
+private val ItemSort.order: Comparator<ItemWithStatus>
+    get() =
+        when (this) {
+            ItemSort.TAG -> byTag
+            ItemSort.NEXT_CHECK -> compareBy<ItemWithStatus, LocalDate?>(nullsLast()) { it.nextCheck }.then(byTag)
+        }
+
+/** Every word has to occur somewhere, so "petzl a1" finds the Petzl item with the tag A12. */
+internal fun GearItem.matches(query: String): Boolean {
+    val texts = listOfNotNull(tagId, brand, model, name)
+    return query
+        .split(' ')
+        .filter { it.isNotBlank() }
+        .all { word -> texts.any { it.contains(word, ignoreCase = true) } }
+}
