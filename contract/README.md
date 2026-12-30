@@ -10,7 +10,7 @@ share them, so a rule exists only once. No Compose, no Room, no Ktor.
 | `gearconfig` | Materials and checklist questions, maintained by admins |
 | `account` | The signed-in user and the synchronised settings |
 | `clubs` | Clubs, their members, and the messages for managing them |
-| `export` | Format of the data export (not started) |
+| `export` | Format of the data export |
 
 Records are sent as JSON exactly as they are defined here, with `GearJson` from `core`. Rules for changing them:
 

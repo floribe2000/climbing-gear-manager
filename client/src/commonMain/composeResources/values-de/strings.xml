@@ -205,4 +205,10 @@
     <string name="dashboard_none_in_use">Von der Ausrüstung hier ist nichts mehr in Gebrauch.</string>
     <string name="dashboard_show_all">Alle anzeigen (%1$d)</string>
     <string name="dashboard_title">Übersicht</string>
+
+    <string name="export_action">Daten exportieren</string>
+    <string name="export_explanation">Packe deine Ausrüstung, Sets und Prüfungen in eine Datei, die auch andere Programme lesen können (JSON).</string>
+    <string name="export_explanation_club">Packe die Ausrüstung, Sets und Prüfungen des Vereins „%1$s“ in eine Datei, die auch andere Programme lesen können (JSON). Um deine eigene Ausrüstung zu exportieren, wechsle zuerst zu ihr.</string>
+    <string name="export_failed">Die Datei konnte nicht erstellt werden. Bitte versuche es noch einmal.</string>
+    <string name="export_title">Deine Daten</string>
 </resources>

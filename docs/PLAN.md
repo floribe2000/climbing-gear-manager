@@ -441,7 +441,7 @@ slices in `Application.module()`.
     name is empty, longer than 100 characters or has spaces around it, or if a member does not exist. If two admins save
     the same club, the later one wins as a whole
   - Plain REST for non-sync clients and admin tooling: `GET/POST/PUT/DELETE /items`, `/kits`, `/inspections`, `/sessions`; `GET /config/materials|questions`, admin-only `POST/PUT/DELETE` on those.
-  - `GET /export` → JSON of the user's full data (same schema as client-side export).
+  - `GET /export` → JSON of all the user's own gear, without that of clubs (`GearExport` in `contract.export`, the same format as the export of the apps): items with their materials and inspections, and kits. Sessions, questions and `UserSettings` join when they exist.
   - `DELETE /me` → account deletion: hard-deletes the user's records (with memberships), tombstones and `users` row. Club gear stays. The Keycloak account is removed by the admin.
   - `GET /healthz`, `GET /readyz`.
 - Serves the `app/web` distribution from the directory in `WEB_ROOT` as static files under `/app/` (single container), with `/`
@@ -593,8 +593,10 @@ start page, and closes the other page.
 
 Screens (v1), grouped by owning slice:
 
-1. **Login / account** (`account`) – Keycloak login (password or Google, chosen on Keycloak's page), sync status, logout; export button
-   delegates to the `export` slice.
+1. **Login / account** (`account`) – Keycloak login (password or Google, chosen on Keycloak's page), sync status, logout; the export
+   section comes from the `export` slice. The export is a file with all gear of the chosen inventory (item 11) on the device, including changes that are not
+   synchronised yet: Android opens the share sheet, a browser downloads it. It is offered after the first synchronisation,
+   because before that it could be incomplete.
 2. **Items list** (`inventory`) – search (tag ID, brand, model, name), filter by category /
    kit / status, sort by natural tag order or next-check date; group toggle "by model".
    Status chip per row.
@@ -629,7 +631,7 @@ Screens (v1), grouped by owning slice:
 10. **Settings** (`account` for the synced `UserSettings`: due-soon window, timezone,
     locale; `client.core` for device-local options and about).
 11. **Clubs** (`clubs`) – the title of the main pages becomes a menu ("My gear", then the clubs) as soon as the user
-    belongs to a club. The choice applies to all screens with gear (dashboard, list, kits, and the export once it is built);
+    belongs to a club. The choice applies to all screens with gear (dashboard, list, kits, export);
     everything below works the same in either inventory. Search, filters and position start anew after switching.
     The app starts with the user's own gear, but Android restores the choice if it had only stopped the app in the
     background. The editor names the club that a new

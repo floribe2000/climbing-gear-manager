@@ -12,7 +12,7 @@ Everything the Android and the web app have in common, in `com.floribe2000.climb
 | `account` | Login, account and settings |
 | `clubs` | Clubs of the user, the choice whose gear is shown, and the page on which an admin manages clubs |
 | `scanning` | Reads tag ids with the camera (Android only) |
-| `export` | Data export |
+| `export` | Saves all gear of the chosen inventory in a JSON file: share sheet on Android, download in the browser |
 | `dashboard` | What is due |
 
 A slice may use `core`, any contract, and the `api` package of other slices. `ArchitectureSpec` enforces this.

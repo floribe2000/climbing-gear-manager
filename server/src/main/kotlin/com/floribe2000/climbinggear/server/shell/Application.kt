@@ -18,6 +18,7 @@ import com.floribe2000.climbinggear.server.core.logging.installRequestLogging
 import com.floribe2000.climbinggear.server.core.sync.SyncService
 import com.floribe2000.climbinggear.server.core.sync.syncRoutes
 import com.floribe2000.climbinggear.server.core.webApp
+import com.floribe2000.climbinggear.server.export.exportRoutes
 import com.floribe2000.climbinggear.server.gearconfig.MaterialSync
 import com.floribe2000.climbinggear.server.inspections.InspectionSync
 import com.floribe2000.climbinggear.server.inventory.GearItemSync
@@ -71,6 +72,7 @@ fun Application.gearServer(
             accountRoutes(accounts)
             clubRoutes(ClubAdministration(database, sync, accounts))
             syncRoutes(sync)
+            exportRoutes(sync)
         }
     }
 }

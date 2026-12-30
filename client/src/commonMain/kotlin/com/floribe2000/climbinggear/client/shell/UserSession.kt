@@ -15,6 +15,7 @@ import com.floribe2000.climbinggear.client.core.sync.SyncGate
 import com.floribe2000.climbinggear.client.core.sync.Synchronizer
 import com.floribe2000.climbinggear.client.core.ui.Today
 import com.floribe2000.climbinggear.client.dashboard.dashboardModule
+import com.floribe2000.climbinggear.client.export.exportModule
 import com.floribe2000.climbinggear.client.gearconfig.gearConfigModule
 import com.floribe2000.climbinggear.client.inspections.inspectionsModule
 import com.floribe2000.climbinggear.client.inventory.inventoryModule
@@ -60,6 +61,7 @@ class UserSession(
                 inspectionsModule(),
                 inventoryModule(),
                 dashboardModule(),
+                exportModule(),
             )
         }
 
@@ -71,6 +73,7 @@ class UserSession(
             single { platform.session }
             single { platform.api }
             single { platform.syncPolicy }
+            single { platform.files }
             single { Today() }
             single<LocalTransactions> { SessionTransactions(database, scope) }
             // For the view models. As children of the session they have ended before the database is closed.
