@@ -10,7 +10,8 @@ The API and its database, in `com.floribe2000.climbinggear.server.<slice>`.
 | `inspections` | Inspections and sessions |
 | `gearconfig` | Materials and checklist questions |
 | `account` | Users and their settings |
-| `export` | Data export |
+| `clubs` | Clubs and their members |
+| `export` | Data export: all own gear of a user in one JSON file, `GET /api/v1/export` |
 
 A slice may use `core`, any contract, and the `api` package of other slices. `ArchitectureSpec` enforces this.
 
@@ -45,15 +46,22 @@ The tests start their own PostgreSQL and need Docker.
 |---|---|
 | `material` | read |
 | `item` | read and change |
+| `kit` | read and change; contains no items of other owners |
 | `inspection` | read and change; a new one also updates condition and `lastInspectionDate` of its item |
+| `userSettings` | read, update; the server creates them at the first login |
+| `club`, `clubMembership` | read; admins change them through `/api/v1/admin/clubs` |
+
+A pull contains the records of the user and the materials, or, at `/api/v1/sync/clubs/<id>/pull`, the records of one
+club. Records of a club have the owner type `GROUP`. Which clubs a user belongs to is looked up at every request.
 
 A new kind of record needs a table (`SyncTable` or `OwnedSyncTable`), a handler (`SyncHandler` or `OwnedSyncHandler`) and
-one line in `Application.gearServer`. Push, pull, ownership and conflicts are the same for all and live in `core.sync`.
+one line in `Application.gearServer`. If users should find it in their export, it also has to be added to
+`GearExport`. Push, pull, ownership and conflicts are the same for all and live in `core.sync`.
 
 ## Changing the database
 
 Add a new file to `src/main/resources/db/migration` with the next number and the slice in its name, for example
-`V6__inventory_kits.sql`. Never change a file that has been on `main`: databases that already ran it refuse to start.
+`V9__inventory_item_photos.sql`. Never change a file that has been on `main`: databases that already ran it refuse to start.
 Existing data has to survive every migration.
 
 - A migration that changes records clients can pull has to set `server_seq = nextval('server_seq')` and `updated_at` on

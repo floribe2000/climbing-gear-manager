@@ -20,5 +20,6 @@ max_line_length = off
 end_of_line = crlf
 
 [*.{kt,kts}]
+ktlint_standard_no-unused-imports = enabled
 ktlint_code_style = ktlint_official
 ktlint_function_naming_ignore_when_annotated_with = Composable

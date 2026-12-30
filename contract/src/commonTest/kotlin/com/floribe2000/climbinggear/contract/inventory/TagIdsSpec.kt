@@ -34,6 +34,26 @@ class TagIdsSpec :
             }
         }
 
+        context("sequence") {
+            withData(
+                "a9" to listOf("A9", "A10", "A11"),
+                "Q01" to listOf("Q01", "Q02", "Q03"),
+                "099" to listOf("099", "100", "101"),
+                "R2 12-B" to listOf("R2 12-B", "R2 13-B", "R2 14-B"),
+                "9".repeat(30) to listOf("9".repeat(30), "1" + "0".repeat(30), "1" + "0".repeat(29) + "1"),
+                "ROPE" to null,
+                "" to null,
+            ) { (first, expected) -> TagIds.sequence(first, count = 3) shouldBe expected }
+
+            test("counts up in natural order without repeating an id") {
+                checkAll(tagIds) { first ->
+                    val ids = TagIds.sequence(first, count = 30).orEmpty()
+                    ids.distinct() shouldBe ids
+                    ids.sortedWith(TagIds.naturalOrder) shouldBe ids
+                }
+            }
+        }
+
         context("natural order") {
             test("compares numbers by value") {
                 listOf("B1", "A10", "A2", "A", "10", "9", "A2B", "A02").sortedWith(TagIds.naturalOrder) shouldBe

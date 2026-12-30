@@ -23,7 +23,7 @@ data class UserInfo(
 }
 
 object Roles {
-    /** May edit materials and checklist questions. */
+    /** May edit materials and checklist questions, and decides about clubs and their members. */
     const val ADMIN = "gear-admin"
 }
 
@@ -40,15 +40,32 @@ data class MeResponse(
 
 object AccountApi {
     const val ME_PATH = "/api/v1/me"
+
+    /** Only for admins. Answers with [UserList]. */
+    const val ADMIN_USERS_PATH = "/api/v1/admin/users"
 }
+
+/** Everybody who has signed in at least once. */
+@Serializable
+data class UserList(
+    val users: List<UserSummary>,
+)
+
+@Serializable
+data class UserSummary(
+    val id: String,
+    val username: String,
+)
 
 /**
  * Settings that follow the user to every device. There is exactly one record per user. The server creates it at the
  * first login, and clients only update it, so two new devices cannot create it twice.
  *
  * @property id the id of the user
- * @property timezone IANA name, for example `Europe/Berlin`
- * @property locale `en` or `de`
+ * @property dueSoonWindowDays how many days before a check or a replacement is due the app starts to show it
+ * @property timezone IANA name, for example `Europe/Berlin`. Like [locale] meant for messages that the server sends,
+ * which do not exist yet.
+ * @property locale one of [LOCALES]
  */
 @Serializable
 data class UserSettings(
@@ -63,6 +80,8 @@ data class UserSettings(
 ) : OwnedRecord {
     companion object {
         const val DEFAULT_DUE_SOON_WINDOW_DAYS = 30
+        val DUE_SOON_WINDOW_DAYS = 0..365
+        val LOCALES = setOf("en", "de")
         val ENTITY = SyncEntity("userSettings")
     }
 }

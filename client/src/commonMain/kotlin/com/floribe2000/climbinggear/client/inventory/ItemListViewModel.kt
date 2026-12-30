@@ -3,66 +3,78 @@ package com.floribe2000.climbinggear.client.inventory
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.floribe2000.climbinggear.client.clubs.api.Inventories
 import com.floribe2000.climbinggear.client.core.sync.SyncEngine
 import com.floribe2000.climbinggear.client.core.sync.SyncState
-import com.floribe2000.climbinggear.client.core.ui.Today
-import com.floribe2000.climbinggear.client.gearconfig.api.MaterialQueries
-import com.floribe2000.climbinggear.contract.inventory.GearItem
-import com.floribe2000.climbinggear.contract.inventory.TagIds
+import com.floribe2000.climbinggear.client.inventory.api.ItemStatuses
+import com.floribe2000.climbinggear.client.inventory.api.ItemWithStatus
+import com.floribe2000.climbinggear.contract.inventory.Kit
+import com.floribe2000.climbinggear.core.GearJson
+import com.floribe2000.climbinggear.core.ownership.OwnerRef
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 /** @property items null while loading */
 data class ItemListState(
     val items: List<ItemWithStatus>? = null,
+    val kits: List<Kit> = emptyList(),
     val canAdd: Boolean = false,
     val sync: SyncState = SyncState(),
 )
 
 class ItemListViewModel(
-    repository: InventoryRepository,
-    materials: MaterialQueries,
+    kits: KitRepository,
+    inventories: Inventories,
+    statuses: ItemStatuses,
     private val engine: SyncEngine,
-    today: Today,
+    private val savedState: SavedStateHandle,
     scope: CoroutineScope,
 ) : ViewModel(scope) {
     // Compose state instead of a flow, because text fields lose the cursor if their text comes back late.
-    var query by mutableStateOf("")
+    var options by mutableStateOf(restoreOptions() ?: ItemListOptions())
         private set
 
-    private val items =
-        combine(repository.items(), materials.materials(), today.updates()) { items, materials, date ->
-            items
-                .sortedWith(compareBy(TagIds.naturalOrder, GearItem::tagId).thenBy(GearItem::createdAt))
-                .map { it.withStatus(materials, date) }
-        }
-
     val state: StateFlow<ItemListState> =
-        combine(items, engine.canEdit, engine.state) { items, canEdit, sync ->
-            ItemListState(
-                items = items,
-                canAdd = canEdit,
-                sync = sync,
-            )
-        }.stateIn(viewModelScope, SharingStarted.Eagerly, ItemListState())
+        combine(
+            statuses.itemsWithStatus(),
+            kits.kits(),
+            engine.canEdit,
+            engine.state,
+            ::ItemListState,
+        ).stateIn(viewModelScope, SharingStarted.Eagerly, ItemListState())
 
-    fun search(text: String) {
-        query = text
+    val owner: StateFlow<OwnerRef> = inventories.chosen
+
+    init {
+        viewModelScope.launch {
+            // What was searched for in one inventory would only hide the items of the next one.
+            inventories.chosen.collect { owner ->
+                if (options.clubId != owner.clubId) {
+                    change { ItemListOptions(owner.clubId, sort = it.sort, isGrouped = it.isGrouped) }
+                }
+            }
+        }
+    }
+
+    fun change(update: (ItemListOptions) -> ItemListOptions) {
+        options = update(options)
+        savedState[OPTIONS] = GearJson.encodeToString(options)
     }
 
     fun refresh() = engine.requestSync()
-}
 
-/** Every word has to occur somewhere, so "petzl a1" finds the Petzl item with the tag A12. */
-internal fun GearItem.matches(query: String): Boolean {
-    val texts = listOfNotNull(tagId, brand, model, name)
-    return query
-        .split(' ')
-        .filter { it.isNotBlank() }
-        .all { word -> texts.any { it.contains(word, ignoreCase = true) } }
+    /** What was chosen before Android ended the app in the background. */
+    private fun restoreOptions(): ItemListOptions? =
+        savedState.get<String>(OPTIONS)?.let { GearJson.decodeFromString<ItemListOptions>(it) }
+
+    private companion object {
+        const val OPTIONS = "options"
+    }
 }

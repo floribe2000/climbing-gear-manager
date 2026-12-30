@@ -30,7 +30,7 @@
     "realm": [
       {
         "name": "gear-admin",
-        "description": "May edit materials and checklist questions for all users"
+        "description": "May edit materials and checklist questions for all users, and manage clubs and their members"
       }
     ]
   },

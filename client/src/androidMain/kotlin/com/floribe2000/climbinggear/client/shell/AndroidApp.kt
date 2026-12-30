@@ -10,6 +10,7 @@ import com.floribe2000.climbinggear.client.account.TokenAuthSession
 import com.floribe2000.climbinggear.client.core.net.ApiClient
 import com.floribe2000.climbinggear.client.core.net.networkAvailable
 import com.floribe2000.climbinggear.client.core.sync.SyncPolicy
+import com.floribe2000.climbinggear.client.export.ShareSheet
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import kotlinx.coroutines.CoroutineScope
@@ -42,6 +43,7 @@ class AndroidApp(
                     networkAvailable = networkAvailable(context),
                     versionName = versionName,
                     versionCode = versionCode,
+                    files = ShareSheet(context),
                     openDatabase = { userId -> openDatabase(context, userId) },
                 ),
             scope = scope,

@@ -10,8 +10,21 @@ Everything the Android and the web app have in common, in `com.floribe2000.climb
 | `inspections` | Inspection sessions, wizard and history |
 | `gearconfig` | Materials and checklist questions |
 | `account` | Login, account and settings |
+| `clubs` | Clubs of the user, the choice whose gear is shown, and the page on which an admin manages clubs |
 | `scanning` | Reads tag ids with the camera (Android only) |
-| `export` | Data export |
+| `export` | Saves all gear of the chosen inventory in a JSON file: share sheet on Android, download in the browser |
 | `dashboard` | What is due |
 
 A slice may use `core`, any contract, and the `api` package of other slices. `ArchitectureSpec` enforces this.
+
+## Own gear and club gear
+
+The local database holds the records of the user and of all clubs the user belongs to. `Inventories.chosen` says which
+of them the user looks at.
+
+- `items()` and `kits()` return only the chosen inventory. Lists and everything that counts or exports gear use these.
+- `allItems()` and `allKits()` return everything. They are for finding a single record, whoever it belongs to.
+- `itemsWithStatus()` and `allItemsWithStatus()` do the same for items with their status. Always get a status from there,
+  because it depends on the settings of the user.
+- A new record gets the owner that was chosen when its editor was opened, a copy the owner of the original. It never
+  moves to another one.

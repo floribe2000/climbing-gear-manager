@@ -26,6 +26,24 @@ class AccessPolicySpec :
             AccessPolicy.canWrite(anna, group) shouldBe false
         }
 
+        test("members of a club read and write its records, others do not") {
+            val club = OwnerRef.club("climbers")
+            val member = anna.copy(clubIds = setOf("climbers"))
+
+            AccessPolicy.canRead(member, club) shouldBe true
+            AccessPolicy.canWrite(member, club) shouldBe true
+            AccessPolicy.canRead(member, OwnerRef.user("anna")) shouldBe true
+            AccessPolicy.canRead(member, OwnerRef.club("others")) shouldBe false
+            AccessPolicy.canWrite(member, OwnerRef.club("others")) shouldBe false
+            AccessPolicy.canRead(anna.copy(isAdmin = true), club) shouldBe false
+            AccessPolicy.canWrite(anna.copy(isAdmin = true), club) shouldBe false
+        }
+
+        test("only admins manage clubs") {
+            AccessPolicy.canManageClubs(anna.copy(clubIds = setOf("climbers"))) shouldBe false
+            AccessPolicy.canManageClubs(anna.copy(isAdmin = true)) shouldBe true
+        }
+
         test("only admins change the global configuration") {
             AccessPolicy.canWriteGlobalConfig(anna) shouldBe false
             AccessPolicy.canWriteGlobalConfig(anna.copy(isAdmin = true)) shouldBe true

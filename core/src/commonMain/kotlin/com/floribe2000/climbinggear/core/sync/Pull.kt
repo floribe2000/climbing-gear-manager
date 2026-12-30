@@ -35,12 +35,16 @@ data class Change(
 
 /**
  * Answer to `GET /sync/pull?since=<cursor>&limit=<n>`: changes with a `serverSeq` above the cursor, in ascending order.
+ * The user's own records with the global configuration and the records of every club are separate streams. Each has its
+ * own cursor, see [SyncApi.clubPullPath].
  *
  * @property next the cursor for the next pull; the requested one if there are no changes
  * @property hasMore whether to pull again right away
- * @property resync the client has to pull everything again, for example after leaving a group. [changes] is empty then.
- * The client starts over at [SyncApi.INITIAL_CURSOR] and afterwards removes local records that were not part of the
- * complete pull, except those with mutations in the outbox. A pull from the initial cursor never asks for a resync.
+ * @property resync the client has to pull everything again, for example after the server's database was restored.
+ * [changes] is empty then.
+ * The client starts over at [SyncApi.INITIAL_CURSOR] and afterwards removes local records of the
+ * same stream that were not part of the complete pull, except those with mutations in the outbox. A pull from the
+ * initial cursor never asks for a resync.
  */
 @Serializable
 data class PullResponse(

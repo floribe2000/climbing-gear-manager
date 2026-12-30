@@ -1,11 +1,18 @@
 package com.floribe2000.climbinggear.client.shell
 
+import androidx.room3.AutoMigration
 import androidx.room3.ColumnTypeConverters
 import androidx.room3.ConstructedBy
 import androidx.room3.Database
 import androidx.room3.RoomDatabase
 import androidx.room3.RoomDatabaseConstructor
 import androidx.room3.withWriteTransaction
+import com.floribe2000.climbinggear.client.account.UserSettingsDao
+import com.floribe2000.climbinggear.client.account.UserSettingsEntity
+import com.floribe2000.climbinggear.client.clubs.ClubDao
+import com.floribe2000.climbinggear.client.clubs.ClubEntity
+import com.floribe2000.climbinggear.client.clubs.ClubMembershipEntity
+import com.floribe2000.climbinggear.client.core.database.ClubSyncStateEntity
 import com.floribe2000.climbinggear.client.core.database.Converters
 import com.floribe2000.climbinggear.client.core.database.DeadLetterEntity
 import com.floribe2000.climbinggear.client.core.database.LocalTransactions
@@ -20,8 +27,15 @@ import com.floribe2000.climbinggear.client.inspections.InspectionDao
 import com.floribe2000.climbinggear.client.inspections.InspectionEntity
 import com.floribe2000.climbinggear.client.inventory.GearItemDao
 import com.floribe2000.climbinggear.client.inventory.GearItemEntity
+import com.floribe2000.climbinggear.client.inventory.KitDao
+import com.floribe2000.climbinggear.client.inventory.KitEntity
 
-/** The local database. Every slice adds its entities and DAOs here. */
+/**
+ * The local database. Every slice adds its entities and DAOs here.
+ *
+ * A change needs a higher version and a migration, otherwise installed apps cannot open their database any more. The
+ * tables may contain changes that were not sent yet, so no migration may drop the outbox.
+ */
 @Database(
     entities = [
         SyncStateEntity::class,
@@ -30,8 +44,21 @@ import com.floribe2000.climbinggear.client.inventory.GearItemEntity
         MaterialEntity::class,
         GearItemEntity::class,
         InspectionEntity::class,
+        KitEntity::class,
+        ClubSyncStateEntity::class,
+        ClubEntity::class,
+        ClubMembershipEntity::class,
+        UserSettingsEntity::class,
     ],
-    version = 1,
+    version = 4,
+    autoMigrations = [
+        // inventory: kits
+        AutoMigration(from = 1, to = 2),
+        // clubs
+        AutoMigration(from = 2, to = 3),
+        // account: settings
+        AutoMigration(from = 3, to = 4),
+    ],
 )
 @ColumnTypeConverters(Converters::class, InspectionConverters::class)
 @ConstructedBy(AppDatabaseConstructor::class)
@@ -45,6 +72,12 @@ abstract class AppDatabase :
     abstract fun gearItemDao(): GearItemDao
 
     abstract fun inspectionDao(): InspectionDao
+
+    abstract fun kitDao(): KitDao
+
+    abstract fun clubDao(): ClubDao
+
+    abstract fun userSettingsDao(): UserSettingsDao
 
     override suspend fun <T> write(block: suspend () -> T): T = withWriteTransaction { block() }
 }

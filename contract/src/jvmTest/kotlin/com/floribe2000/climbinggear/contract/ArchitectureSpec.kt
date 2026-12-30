@@ -18,6 +18,8 @@ private val productionCode = ImportOption { !it.contains("/jvm/test/") }
 private val allowedDependencies =
     mapOf(
         "account" to emptySet(),
+        "clubs" to emptySet(),
+        "export" to setOf("inventory", "gearconfig", "inspections"),
         "gearconfig" to setOf("inventory"),
         "inspections" to setOf("inventory", "gearconfig"),
         "inventory" to setOf("gearconfig"),
