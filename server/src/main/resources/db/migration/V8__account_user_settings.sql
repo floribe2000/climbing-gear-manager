@@ -1,3 +1,6 @@
+-- The lock of all writes, see SyncWrite. Without it, a client could see a later server_seq first and miss the new rows.
+SELECT pg_advisory_xact_lock(4327001);
+
 -- One row per user, made by the server at the first login. Clients only change it.
 CREATE TABLE user_settings (
     id                   UUID PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
@@ -12,9 +15,6 @@ CREATE TABLE user_settings (
     server_seq           BIGINT      NOT NULL UNIQUE,
     CHECK (owner_type = 'USER' AND owner_id = id)
 );
-
--- The lock of all writes, see SyncWrite. Without it, a client could see a later server_seq first and miss these rows.
-SELECT pg_advisory_xact_lock(4327001);
 
 -- The same values as in Accounts. Times have milliseconds, because clients may not store more.
 INSERT INTO user_settings (id, owner_type, owner_id, due_soon_window_days, timezone, locale, created_at, updated_at,

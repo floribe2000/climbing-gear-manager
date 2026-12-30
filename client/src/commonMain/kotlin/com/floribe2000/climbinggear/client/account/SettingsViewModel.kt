@@ -29,7 +29,9 @@ class SettingsViewModel(
             SettingsState(settings?.dueSoonWindowDays, canEdit)
         }.stateIn(viewModelScope, SharingStarted.Eagerly, SettingsState())
 
+    /** Does nothing if the user cannot edit any more, which can happen while the choices are on the screen. */
     fun changeDueSoonWindow(days: Int) {
+        if (!state.value.canEdit) return
         viewModelScope.launch { repository.update { it.copy(dueSoonWindowDays = days) } }
     }
 }

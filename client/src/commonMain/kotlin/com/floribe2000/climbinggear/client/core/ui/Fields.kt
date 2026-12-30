@@ -106,7 +106,7 @@ fun <T : Any> ChoiceField(
             enabled = enabled,
             modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, enabled),
         )
-        ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+        ExposedDropdownMenu(expanded = expanded && enabled, onDismissRequest = { expanded = false }) {
             // Not a button in the field, because the field opens the menu wherever it is touched.
             if (onClear != null) {
                 DropdownMenuItem(

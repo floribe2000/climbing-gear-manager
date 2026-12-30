@@ -223,7 +223,7 @@ cross-slice flows are tested in `client.core` and `server.core`.
 
 Types below live in `core` (ownership) and in the `contract.<slice>` packages named per
 section. All IDs are UUID strings generated on the client that creates the record, so offline
-creation never collides. Every syncable user entity carries an `owner: OwnerRef`, `createdAt`,
+creation never collides. Only `UserSettings` are created by the server, with the id of the user. Every syncable user entity carries an `owner: OwnerRef`, `createdAt`,
 `updatedAt`, `deletedAt?` (soft delete) — see §7.
 
 ```kotlin
@@ -357,7 +357,7 @@ object CheckRules {
       (item.maxLifetimeFromManufactureDaysOverride ?: material.maxLifetimeFromManufactureDays)?.let { d -> item.manufactureDate?.plus(d, DAY) },
       material.maxLifetimeFromFirstUseDays?.let { d -> item.firstUseDate?.plus(d, DAY) }
   ).minOrNull()
-  fun status(item, material, today, dueSoonWindowDays = 30): DerivedStatus   // precedence: RETIRED > DO_NOT_USE(DAMAGED) > RETIRE_DUE > CHECK_OVERDUE > RETIRE_DUE_SOON > CHECK_DUE_SOON > MISSING_DATA > OK
+  fun status(item, material, today, dueSoonWindowDays): DerivedStatus   // precedence: RETIRED > DO_NOT_USE(DAMAGED) > RETIRE_DUE > CHECK_OVERDUE > RETIRE_DUE_SOON > CHECK_DUE_SOON > MISSING_DATA > OK
   fun missingData(item, material): Boolean   // a rule cannot be evaluated: no base date for the next check, or the lifetime is limited but
                                              // manufactureDate is missing, or it counts from the first use and a used item has no
                                              // firstUseDate, or the condition is UNKNOWN. Shown as a marker next to the status, never hidden by it
@@ -405,7 +405,7 @@ slices in `Application.module()`.
 
 - **Auth:** bearer JWT validated against Keycloak JWKS (`ktor-server-auth-jwt` with
   `JwkProviderBuilder`, issuer/audience from env). `userId` is the internal id of the `users` row for this issuer and `sub`. Role `gear-admin` from
-  `realm_access.roles`. First request upserts a `users` row (internal UUID `id`, issuer, `sub`, preferred_username, email). The internal id, not the Keycloak `sub`, is the owner id everywhere, so a rebuilt Keycloak database can be re-linked without touching inventory data.
+  `realm_access.roles`. First request upserts a `users` row (internal UUID `id`, issuer, `sub`, preferred_username, email) and creates the `UserSettings`. The internal id, not the Keycloak `sub`, is the owner id everywhere, so a rebuilt Keycloak database can be re-linked without touching inventory data.
   Accounts are invite-only: the admin creates each user in Keycloak, which mails a link to
   verify the address and set a password; self-registration is off. Users sign in with their
   password or with Google through Keycloak (§8.2). Both end in the same
@@ -520,7 +520,7 @@ proves that the worker driver opens an in-memory database.
 ### 6.2 Repositories and sync engine
 
 - Each slice has a repository per kind of record (`InventoryRepository`, `KitRepository`, `InspectionRepository`,
-  `GearConfigRepository`) that writes locally first, enqueues an outbox mutation and returns
+  `UserSettingsRepository`, `GearConfigRepository`) that writes locally first, enqueues an outbox mutation and returns
   immediately (UI is always optimistic). Repositories are slice-private; other slices use the
   slice's `api` sub-package (query interfaces, and a write only where two slices change something in one transaction:
   `Inventory.applyInspection`).
@@ -623,7 +623,7 @@ Screens (v1), grouped by owning slice:
    resulting condition, notes; "apply same answers to next identical item" shortcut; progress
    bar; resume later. Reads items via `inventory.api`, questions via `gearconfig.api`.
 7. **Due dashboard** (`dashboard`, home) – counts + lists, the most urgent first: do not use, too old, check overdue,
-   replace soon, check soon (30 days), date missing. An item is in the list of its most urgent need (§4.4),
+   replace soon, check soon (both within the due-soon window of the user), date missing. An item is in the list of its most urgent need (§4.4),
    and in the last one as well if a date is missing. Choosing a count shows
    only these items, otherwise every list starts with five of them. If all lists are empty, the dashboard names the next check. It never
    says that everything is fine before all gear has arrived.
@@ -635,7 +635,9 @@ Screens (v1), grouped by owning slice:
 10. **Settings** (`account`) – a section of the account page. The due-soon window is one of 7, 14, 30, 60 or 90 days, is
     saved immediately and applies to all statuses in the app, also to those of clubs. `timezone` and `locale` are synced
     as well, but not shown: the app follows the device, and only messages of the server will need them (§11, R2). They
-    get their fields together with these messages. Until then every user has `UTC` and `en`.
+    get their fields together with these messages. Until then every user has `UTC` and `en`, so the app can then replace
+    these with the values of the device. The server accepts 0 to 365 days, so that the choices can change. Options for a
+    single device are not planned at the moment. The account page also names the version of the app.
 11. **Clubs** (`clubs`) – the title of the main pages becomes a menu ("My gear", then the clubs) as soon as the user
     belongs to a club. The choice applies to all screens with gear (dashboard, list, kits, export);
     everything below works the same in either inventory. Search, filters and position start anew after switching.
@@ -674,7 +676,7 @@ resources; dates via `kotlinx-datetime` + platform formatter.
 ## 7. Sync data contract (summary)
 
 - Syncable entities: `GearItem`, `Kit`, `InspectionSession`, `Inspection` (answers
-  embedded as JSON), `UserSettings`, and read-only `Material`, `ChecklistQuestion`,
+  embedded as JSON), `UserSettings` (clients only update them), and read-only `Material`, `ChecklistQuestion`,
   `Club`, `ClubMembership`.
 - Record envelope fields: `id`, `owner` (`ownerType` + `ownerId`; absent for global config),
   `updatedAt` (server clock), `deletedAt?`, `serverSeq`.
@@ -1128,7 +1130,7 @@ Can be built in parallel to kits, dashboard and export; needs the item list and 
   Designed as a new slice `reminders` (`contract.reminders`, `client.reminders`,
   `server.reminders`) in two phases:
   - **Phase R1 – local reminders on Android (no server involvement).** A daily `WorkManager`
-    job runs `CheckRules.status()` over the local replica and posts a grouped notification
+    job asks `ItemStatuses` for the local replica, which respects the due-soon window, and posts a grouped notification
     ("3 items due for inspection, 1 overdue") that deep-links to the dashboard filtered by
     status, or to the item when it is a single one. Works offline, needs no new backend, and
     covers the primary use case (phone in the pocket). Web gets an in-app banner only, since a

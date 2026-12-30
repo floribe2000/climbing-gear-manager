@@ -2,10 +2,12 @@ package com.floribe2000.climbinggear.client.account
 
 import com.floribe2000.climbinggear.client.FakeServer
 import com.floribe2000.climbinggear.client.TestDevice
+import com.floribe2000.climbinggear.client.core.sync.SyncNotice
 import com.floribe2000.climbinggear.client.testUser
 import com.floribe2000.climbinggear.client.userSettings
 import com.floribe2000.climbinggear.contract.account.UserSettings
 import com.floribe2000.climbinggear.core.sync.MutationOp
+import com.floribe2000.climbinggear.core.sync.RejectionReason
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.flow.first
@@ -48,6 +50,20 @@ class UserSettingsSyncSpec :
                 browser.sync()
                 browser.dueSoonWindow() shouldBe 7
             }
+        }
+
+        test("a change that was not sent yet survives a synchronisation, and a refused one is undone") {
+            server.put(userSettings())
+            phone.sync()
+            phone.settings.update { it.copy(dueSoonWindowDays = 7) }
+            // In the meantime another device changes the settings.
+            server.beforeAnswer = { server.put(userSettings(dueSoonWindowDays = 60)) }
+            server.refusals[testUser.id] = RejectionReason.INVALID_PAYLOAD
+
+            phone.dueSoonWindow() shouldBe 7
+            phone.sync() shouldBe listOf(SyncNotice.CHANGE_REJECTED)
+
+            phone.dueSoonWindow() shouldBe 60
         }
 
         test("choosing the same value again sends nothing") {

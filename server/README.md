@@ -61,7 +61,7 @@ one line in `Application.gearServer`. If users should find it in their export, i
 ## Changing the database
 
 Add a new file to `src/main/resources/db/migration` with the next number and the slice in its name, for example
-`V8__inventory_item_photos.sql`. Never change a file that has been on `main`: databases that already ran it refuse to start.
+`V9__inventory_item_photos.sql`. Never change a file that has been on `main`: databases that already ran it refuse to start.
 Existing data has to survive every migration.
 
 - A migration that changes records clients can pull has to set `server_seq = nextval('server_seq')` and `updated_at` on

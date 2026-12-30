@@ -79,6 +79,18 @@ class UserSettingsSyncSpec :
             }
         }
 
+        test("settings stay when the name of the user changes") {
+            val sync = SyncService(TestDatabase.shared, listOf(UserSettingsSync()), { emptySet() })
+            val accounts = Accounts(TestDatabase.shared, MembershipSync(), sync)
+            val identity = TokenIdentity("issuer", Ids.new(), "anna", email = null, roles = emptySet())
+            val owner = OwnerRef.user(accounts.signIn(identity).userId)
+            val before = sync.pull(owner, since = 0, limit = 10).changes
+
+            accounts.signIn(identity.copy(username = "anna.b"))
+
+            sync.pull(owner, since = 0, limit = 10).changes shouldBe before
+        }
+
         test("values that make no sense are refused") {
             withServer {
                 val user = newUser()
@@ -138,8 +150,12 @@ class UserSettingsSyncSpec :
                 val owner = OwnerRef.user(id)
                 val sync = SyncService(database, listOf(UserSettingsSync()), { emptySet() })
                 val settings = sync.pull(owner, since = 0, limit = 10).changes
-                settings.records(UserSettings.ENTITY, UserSettings.serializer()).single().owner shouldBe
-                    owner
+                settings.records(UserSettings.ENTITY, UserSettings.serializer()).single().run {
+                    this.owner shouldBe owner
+                    dueSoonWindowDays shouldBe 30
+                    timezone shouldBe "UTC"
+                    locale shouldBe "en"
+                }
 
                 // Now a server of the previous version adds a user, for example during an update.
                 TestDatabase.execute(url, "DELETE FROM user_settings")

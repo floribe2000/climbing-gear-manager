@@ -35,9 +35,10 @@ class Accounts(
             ?: createOrUpdate(identity)
 
     private suspend fun createOrUpdate(identity: TokenIdentity): Principal {
-        val principal = database.write { createOrUpdateUser(identity).toPrincipal(identity) }
+        val (principal, hasSettings) =
+            database.write { createOrUpdateUser(identity).let { it.toPrincipal(identity) to it.hasSettings } }
         // If this fails, the next request tries it again.
-        sync.write(principal) { createMissingSettings(principal.userId, it) }
+        if (!hasSettings) sync.write(principal) { createMissingSettings(principal.userId, it) }
         return principal
     }
 
@@ -66,11 +67,13 @@ class Accounts(
             .where { (UsersTable.issuer eq identity.issuer) and (UsersTable.subject eq identity.subject) }
             .singleOrNull()
 
-    /** The settings can be missing if a server of an older version has created the user. */
+    /** They can be missing if a server of an older version has created the user. */
+    private val ResultRow.hasSettings get() = getOrNull(UserSettingsTable.id) != null
+
     private fun ResultRow.isUpToDate(identity: TokenIdentity) =
         this[UsersTable.username] == identity.username &&
             this[UsersTable.email] == identity.email &&
-            getOrNull(UserSettingsTable.id) != null
+            hasSettings
 
     private fun createOrUpdateUser(identity: TokenIdentity): ResultRow {
         // Ignored if the user exists, also if another request creates it at this moment.
