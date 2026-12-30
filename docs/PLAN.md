@@ -78,7 +78,7 @@ values for `gradle/libs.versions.toml` and the image tags; Renovate keeps them c
 |---|---|---|
 | Ktor | 3.6.3 | Server (Netty) + multiplatform client; typed auth and OIDC plugin new in 3.6 |
 | Room | 3.0.3 | KMP targets Android/JVM/iOS/JS/WasmJS; `androidx.sqlite:sqlite-web` 2.7.1 Web-Worker driver, used with an in-memory database on the web (no OPFS file, §6.1); all DAO functions are `suspend` or return `Flow`. 3.1.0 is at rc01 |
-| Navigation Compose, Lifecycle, Material 3 adaptive (JetBrains builds) | 2.10.0, 2.11.0, 1.3.0 | Multiplatform navigation, view models and adaptive layouts |
+| Navigation Compose, Lifecycle (JetBrains builds) | 2.10.0, 2.11.0 | Multiplatform navigation and view models |
 | CameraX | 1.7.0 | Android scanner preview and `ImageAnalysis` |
 | ML Kit Text Recognition | 16.0.1 (`com.google.mlkit:text-recognition`) | Bundled Latin model, on-device |
 | kotlin-multiplatform-oidc (kalinjul) | 0.18.4 | Auth Code + PKCE + discovery, used on **Android only** (its wasmJs support is not needed, see §6.3) |
@@ -554,11 +554,13 @@ every route has a stable deep link (`https://gear.floribe2000.com/app/items/<id>
 `/app/dashboard?status=OVERDUE`, Android intent filter for the same paths plus
 `climbinggear://…`) so future notifications and shared links can open a screen directly. Until notifications need
 them, only the web app has addresses for its screens, as `/app/#item/<id>`;
-Material 3 adaptive layouts (list-detail on wide screens, single pane on phone) from the
-design system in `client.core`.
+On wide windows (`ListWithDetails` in `client.core`) a touched item or kit appears next to the list of the dashboard, the
+items or the kits. On a phone it opens its own page. The address in the browser only changes with the page, so it does not
+name an item that is shown next to a list. This is written with plain Compose, because the adaptive library of Material 3
+would make the web bundle larger and brings its own navigation.
 
-The main pages (dashboard, items and kits) are entries of a navigation bar at the bottom. It is only shown on
-these pages. Changing between them keeps their filters and their position. Going back from any of them leads to the dashboard, the
+The main pages (dashboard, items and kits) are entries of a navigation bar at the bottom, or at the side from a
+width of 600 dp on. It is only shown on these pages. Changing between them keeps their filters and their position. Going back from any of them leads to the dashboard, the
 start page, and closes the other page.
 
 Screens (v1), grouped by owning slice:

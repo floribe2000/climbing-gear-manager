@@ -6,7 +6,7 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import com.floribe2000.climbinggear.client.dashboard.DashboardScreen
 import com.floribe2000.climbinggear.client.inventory.api.ItemEditorRoute
-import com.floribe2000.climbinggear.client.inventory.api.ItemRoute
+import com.floribe2000.climbinggear.client.inventory.api.ListWithItemDetails
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -21,10 +21,13 @@ fun NavGraphBuilder.dashboardGraph(
     actions: @Composable () -> Unit,
 ) {
     composable<DashboardRoute> {
-        DashboardScreen(
-            onOpenItem = { navigation.navigate(ItemRoute(it)) },
-            onAddItem = { navigation.navigate(ItemEditorRoute()) },
-            actions = actions,
-        )
+        ListWithItemDetails(navigation) { selected, open ->
+            DashboardScreen(
+                selected,
+                onOpenItem = open,
+                onAddItem = { navigation.navigate(ItemEditorRoute()) },
+                actions = actions,
+            )
+        }
     }
 }

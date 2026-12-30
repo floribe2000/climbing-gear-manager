@@ -20,7 +20,7 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
-import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.test.waitUntilDoesNotExist
 import com.floribe2000.climbinggear.client.FakeServer
@@ -39,6 +39,7 @@ import com.floribe2000.climbinggear.client.inventory.api.ItemEditorRoute
 import com.floribe2000.climbinggear.client.inventory.api.ItemsRoute
 import com.floribe2000.climbinggear.client.inventory.api.KitEditorRoute
 import com.floribe2000.climbinggear.client.inventory.api.KitRoute
+import com.floribe2000.climbinggear.client.inventory.api.KitsRoute
 import com.floribe2000.climbinggear.client.kit
 import com.floribe2000.climbinggear.client.material
 import com.floribe2000.climbinggear.client.resources.Res
@@ -64,11 +65,13 @@ import com.floribe2000.climbinggear.client.resources.inventory_attribute_rope_di
 import com.floribe2000.climbinggear.client.resources.inventory_category
 import com.floribe2000.climbinggear.client.resources.inventory_category_quickdraw
 import com.floribe2000.climbinggear.client.resources.inventory_category_rope
+import com.floribe2000.climbinggear.client.resources.inventory_choose
 import com.floribe2000.climbinggear.client.resources.inventory_condition
 import com.floribe2000.climbinggear.client.resources.inventory_condition_retired
 import com.floribe2000.climbinggear.client.resources.inventory_copy
 import com.floribe2000.climbinggear.client.resources.inventory_count
 import com.floribe2000.climbinggear.client.resources.inventory_count_result
+import com.floribe2000.climbinggear.client.resources.inventory_delete_title
 import com.floribe2000.climbinggear.client.resources.inventory_discard_action
 import com.floribe2000.climbinggear.client.resources.inventory_edit
 import com.floribe2000.climbinggear.client.resources.inventory_empty
@@ -173,6 +176,7 @@ class AppSpec :
             onlineOnly: Boolean = true,
             openedRoute: Any? = ItemsRoute,
             files: FileSharing = FileSharing { },
+            windowWidth: Int = PHONE_WIDTH,
             test: suspend ComposeUiTest.(FakeAuthSession) -> Unit,
         ) {
             server.put(Material.ENTITY, Material.serializer(), material())
@@ -180,7 +184,7 @@ class AppSpec :
             val session = FakeAuthSession(signedIn)
             val container = AppContainer(platform(server, session, onlineOnly, files), scope)
             try {
-                runComposeUiTest {
+                runDesktopComposeUiTest(windowWidth, WINDOW_HEIGHT) {
                     setContent { App(container, onNavigationReady = { openedRoute?.let(it::navigate) }) }
                     test(session)
                 }
@@ -510,6 +514,46 @@ class AppSpec :
             }
         }
 
+        test("a wide window shows the details next to the list") {
+            val server = FakeServer()
+            server.put(gearItem("i1", tagId = "A1").copy(notes = "Has a scratch"))
+            server.put(gearItem("i2", tagId = "B1").copy(notes = "Has a new sling"))
+            appTest(server, windowWidth = WIDE_WINDOW) {
+                waitUntilAtLeastOneExists(hasText(text(Res.string.inventory_choose)), TIMEOUT)
+                click(hasText("A1"))
+                waitUntilAtLeastOneExists(hasText("Has a scratch"), TIMEOUT)
+                click(hasText("B1"))
+                waitUntilAtLeastOneExists(hasText("Has a new sling"), TIMEOUT)
+                onNode(hasText("Has a scratch")).assertDoesNotExist()
+                onNode(hasText("A1")).assertExists()
+
+                // The editor has its own page and leads back to the same item.
+                click(hasContentDescription(text(Res.string.inventory_edit)))
+                type(field(Res.string.inventory_model), "Spirit")
+                click(button(Res.string.core_save))
+                waitUntilAtLeastOneExists(hasText("Has a new sling"), TIMEOUT)
+
+                click(hasContentDescription(text(Res.string.inventory_delete_title)))
+                click(button(Res.string.core_delete))
+                waitUntilAtLeastOneExists(hasText(text(Res.string.inventory_choose)), TIMEOUT)
+                onNode(hasText("B1")).assertDoesNotExist()
+            }
+        }
+
+        test("a wide window shows a kit next to the list of kits") {
+            val server = FakeServer()
+            server.put(gearItem("i1", tagId = "A1"))
+            server.put(kit("k1", "Rack", "i1"))
+            appTest(server, openedRoute = KitsRoute, windowWidth = WIDE_WINDOW) {
+                click(hasText("Rack"))
+                click(hasText("A1"))
+                waitUntilAtLeastOneExists(button(Res.string.inspections_check_action), TIMEOUT)
+                click(hasContentDescription(text(Res.string.core_back)))
+                waitUntilAtLeastOneExists(hasText("A1"), TIMEOUT)
+                onNode(tab(Res.string.inventory_kits_title)).assertIsSelected()
+            }
+        }
+
         test("a copy only needs a tag and is shown after it was saved") {
             val server = FakeServer()
             server.put(gearItem("i1", tagId = "A1").copy(brand = "Petzl", model = "Spirit", notes = "Has a scratch"))
@@ -665,6 +709,9 @@ class AppSpec :
     })
 
 private const val TIMEOUT = 5_000L
+private const val PHONE_WIDTH = 420
+private const val WIDE_WINDOW = 1280
+private const val WINDOW_HEIGHT = 900
 
 private fun text(
     resource: StringResource,

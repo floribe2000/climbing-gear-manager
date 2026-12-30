@@ -2,6 +2,7 @@ package com.floribe2000.climbinggear.client.shell
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.CircularProgressIndicator
@@ -27,6 +29,8 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
@@ -91,6 +95,8 @@ fun App(
     }
 }
 
+private val minWidthForRail = 600.dp
+
 @Composable
 private fun SignedInApp(
     session: UserSession,
@@ -115,18 +121,25 @@ private fun SignedInApp(
             val hasBanner = sessionExpired || sync.problem != null
             val currentPage by navigation.currentBackStackEntryAsState()
             val hasMainNavigation = mainPages.any { it.isShown(currentPage) }
-            val insets = if (hasBanner || hasMainNavigation) systemBarBelow() else WindowInsets(0)
-            Box(Modifier.weight(1f).consumeWindowInsets(insets)) {
-                NavHost(navigation, startDestination = DashboardRoute) {
-                    val accountButton =
-                        @Composable { AccountButton(sync.rejectedChanges) { navigation.navigate(AccountRoute) } }
-                    dashboardGraph(navigation, actions = accountButton)
-                    inventoryGraph(navigation, listActions = accountButton)
-                    accountGraph(navigation, container.platform.versionName)
+            val isWide = LocalWindowInfo.current.containerDpSize.width >= minWidthForRail
+            val hasBar = hasMainNavigation && !isWide
+            val hasRail = hasMainNavigation && isWide
+            val insets = if (hasBanner || hasBar) systemBarBelow() else WindowInsets(0)
+            Row(Modifier.weight(1f).consumeWindowInsets(insets)) {
+                if (hasRail) MainNavigationRail(navigation, currentPage)
+                val sideInsets = if (hasRail) systemBarBeside() else WindowInsets(0)
+                Box(Modifier.weight(1f).consumeWindowInsets(sideInsets)) {
+                    NavHost(navigation, startDestination = DashboardRoute) {
+                        val accountButton =
+                            @Composable { AccountButton(sync.rejectedChanges) { navigation.navigate(AccountRoute) } }
+                        dashboardGraph(navigation, actions = accountButton)
+                        inventoryGraph(navigation, listActions = accountButton)
+                        accountGraph(navigation, container.platform.versionName)
+                    }
+                    SnackbarHost(snackbars, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
                 }
-                SnackbarHost(snackbars, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
             }
-            if (hasMainNavigation) {
+            if (hasBar) {
                 MainNavigation(
                     navigation,
                     currentPage,
@@ -153,6 +166,9 @@ private fun SignedInApp(
 /** Not the sides, because in landscape the buttons of the system can be there. */
 @Composable
 private fun systemBarBelow() = WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)
+
+@Composable
+private fun systemBarBeside() = WindowInsets.systemBars.only(WindowInsetsSides.Start)
 
 @Composable
 private fun WithSession(

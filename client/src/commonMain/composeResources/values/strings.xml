@@ -91,6 +91,7 @@
     <string name="inventory_category_unknown">Unknown category</string>
     <string name="inventory_category_via_ferrata_set">Via ferrata set</string>
     <string name="inventory_check_interval">Check every … days</string>
+    <string name="inventory_choose">Choose an item to see its details here.</string>
     <string name="inventory_condition">Condition</string>
     <string name="inventory_condition_damaged">Damaged, do not use</string>
     <string name="inventory_condition_good">Good</string>
@@ -128,6 +129,7 @@
     <string name="inventory_items_title">Items</string>
     <string name="inventory_kit">Kit</string>
     <string name="inventory_kit_add">Add kit</string>
+    <string name="inventory_kit_choose">Choose a kit to see it here.</string>
     <string name="inventory_kit_delete_explanation">Delete %1$s? The items themselves stay.</string>
     <string name="inventory_kit_delete_title">Delete kit</string>
     <string name="inventory_kit_description">Description</string>

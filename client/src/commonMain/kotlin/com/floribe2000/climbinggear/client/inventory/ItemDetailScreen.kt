@@ -66,11 +66,16 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
-/** Everything about one item, and the place where it is marked as checked. */
+/**
+ * Everything about one item, and the place where it is marked as checked.
+ *
+ * @param onBack null if the details are shown next to a list
+ */
 @Composable
 internal fun ItemDetailScreen(
     itemId: String,
-    onBack: () -> Unit,
+    onBack: (() -> Unit)?,
+    onDeleted: () -> Unit,
     onEdit: () -> Unit,
     onCopy: () -> Unit,
 ) {
@@ -111,7 +116,7 @@ internal fun ItemDetailScreen(
             title = stringResource(Res.string.inventory_delete_title),
             text = stringResource(Res.string.inventory_delete_explanation, row.item.tagId),
             confirmLabel = stringResource(Res.string.core_delete),
-            onConfirm = { viewModel.delete(onDeleted = onBack) },
+            onConfirm = { viewModel.delete(onDeleted) },
             onDismiss = { deleting = false },
             canConfirm = state.canEdit,
         )

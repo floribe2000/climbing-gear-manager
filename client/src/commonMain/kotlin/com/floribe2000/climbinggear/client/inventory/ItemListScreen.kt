@@ -58,6 +58,7 @@ import org.koin.compose.viewmodel.koinViewModel
 /** All items of the user, which is the start screen. */
 @Composable
 internal fun ItemListScreen(
+    selected: String?,
     onOpenItem: (id: String) -> Unit,
     onAddItem: () -> Unit,
     actions: @Composable () -> Unit,
@@ -77,6 +78,7 @@ internal fun ItemListScreen(
         ItemList(
             state,
             viewModel.options,
+            selected,
             onChangeOptions = viewModel::change,
             onRefresh = viewModel::refresh,
             onOpenItem = onOpenItem,
@@ -89,6 +91,7 @@ internal fun ItemListScreen(
 private fun ItemList(
     state: ItemListState,
     options: ItemListOptions,
+    selectedId: String?,
     onChangeOptions: ((ItemListOptions) -> ItemListOptions) -> Unit,
     onRefresh: () -> Unit,
     onOpenItem: (id: String) -> Unit,
@@ -115,19 +118,21 @@ private fun ItemList(
                         it.copy(openGroups = if (key in it.openGroups) it.openGroups - key else it.openGroups + key)
                     }
                 },
-                onOpenItem = onOpenItem,
+                selectedId,
+                onOpenItem,
             )
         } else {
-            rows(selected, onOpenItem)
+            rows(selected, selectedId, onOpenItem)
         }
     }
 }
 
 private fun LazyListScope.rows(
     items: List<ItemWithStatus>,
+    selectedId: String?,
     onOpenItem: (id: String) -> Unit,
 ) = items(items, key = { it.item.id }) { row ->
-    ItemRow(row, Modifier.clickable { onOpenItem(row.item.id) })
+    ItemRow(row, Modifier.clickable { onOpenItem(row.item.id) }, isSelected = row.item.id == selectedId)
     HorizontalDivider()
 }
 
@@ -135,15 +140,16 @@ private fun LazyListScope.groups(
     groups: List<ItemGroup>,
     open: Set<String>,
     onToggle: (key: String) -> Unit,
+    selectedId: String?,
     onOpenItem: (id: String) -> Unit,
 ) = groups.forEach { group ->
     // A model that exists only once needs no additional row.
-    if (group.items.size == 1) return@forEach rows(group.items, onOpenItem)
+    if (group.items.size == 1) return@forEach rows(group.items, selectedId, onOpenItem)
     item(key = group.key) {
         GroupRow(group, isOpen = group.key in open, onClick = { onToggle(group.key) })
         HorizontalDivider()
     }
-    if (group.key in open) rows(group.items, onOpenItem)
+    if (group.key in open) rows(group.items, selectedId, onOpenItem)
 }
 
 @Composable

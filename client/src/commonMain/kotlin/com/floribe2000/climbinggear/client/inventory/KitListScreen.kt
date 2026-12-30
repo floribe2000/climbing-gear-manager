@@ -9,11 +9,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.floribe2000.climbinggear.client.core.ui.Loading
 import com.floribe2000.climbinggear.client.core.ui.Message
 import com.floribe2000.climbinggear.client.core.ui.RefreshableList
 import com.floribe2000.climbinggear.client.core.ui.Screen
+import com.floribe2000.climbinggear.client.core.ui.rowColors
 import com.floribe2000.climbinggear.client.inventory.api.StatusChips
 import com.floribe2000.climbinggear.client.resources.Res
 import com.floribe2000.climbinggear.client.resources.inventory_kit_add
@@ -27,6 +30,7 @@ import org.koin.compose.viewmodel.koinViewModel
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun KitListScreen(
+    selected: String?,
     onOpenKit: (id: String) -> Unit,
     onAddKit: () -> Unit,
     actions: @Composable () -> Unit,
@@ -55,7 +59,7 @@ internal fun KitListScreen(
 
                 else -> {
                     items(kits, key = { it.kit.id }) { kit ->
-                        KitRow(kit, onClick = { onOpenKit(kit.kit.id) })
+                        KitRow(kit, isSelected = kit.kit.id == selected, onClick = { onOpenKit(kit.kit.id) })
                         HorizontalDivider()
                     }
                 }
@@ -67,12 +71,14 @@ internal fun KitListScreen(
 @Composable
 private fun KitRow(
     kit: KitWithItems,
+    isSelected: Boolean,
     onClick: () -> Unit,
 ) {
     ListItem(
         supportingContent = { Text(stringResource(Res.string.inventory_kit_item_count, kit.items.size)) },
         trailingContent = { StatusChips(kit.shownStatuses) },
-        modifier = Modifier.clickable(onClick = onClick),
+        modifier = Modifier.clickable(onClick = onClick).semantics { selected = isSelected },
+        colors = rowColors(isSelected),
     ) {
         Text(kit.kit.name)
     }
