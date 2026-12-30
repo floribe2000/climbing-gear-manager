@@ -315,7 +315,7 @@ data class GearItem(
   createdAt, updatedAt, deletedAt?)
 
 data class GearPart(                              // embedded in the item, no record of its own
-  id, name: String /* "Sling" */, materialId,
+  id, name: String /* "Sling" */, category: Category /* which checklist questions apply */, materialId,
   manufactureDate: LocalDate?, firstUseDate: LocalDate?,   // null = unknown; the item's dates are never used instead
   maxLifetimeFromManufactureDaysOverride: Int?, notes: String?)
 
@@ -329,7 +329,8 @@ data class Inspection(                                     // one item checked o
   id, owner: OwnerRef /* same as the item's owner */, itemId, sessionId?, inspectedAt: LocalDate, inspectorId,
   outcome: InspectionOutcome, resultingCondition: Condition, notes?,
   answers: List<InspectionAnswer>)
-data class InspectionAnswer(questionId, questionTextSnapshot, valueBool?, valueNumber?, valueText?, valueChoice?)
+data class InspectionAnswer(questionId, questionTextSnapshot, valueBool?, valueNumber?, valueText?, valueChoice?,
+  partId?, partNameSnapshot?)                              // null = the item itself; added in M5, before the first answer is stored
 
 data class UserSettings(                                   // contract.account; one per user, synced
   id /* = userId */, owner: OwnerRef, dueSoonWindowDays: Int = 30, timezone: String /* IANA */,
@@ -357,6 +358,11 @@ assisted-braking device with a metal body, a textile sling and a carabiner that 
   lifetime within `MAX_DAYS`, limited text lengths, and a limited number of parts. The server also refuses a part whose
   material does not exist, because the database cannot check a reference inside JSON. It checks the form of the id
   before looking it up, so that a malformed id is `REJECTED` and does not fail the whole push.
+- *(Proposed by Claude on 2026-12-30, not confirmed yet)* A check of the item also asks about its parts: first the
+  questions for the item's category, then those for the category of each part, under the part's name. So checking a
+  belay device also asks about its sling and its carabiner. It stays one check with one outcome: a failing answer for
+  any part suggests FAIL for the whole item. The answer stores the part's id and name, so old checks stay readable after
+  a part was renamed or removed. "Mark as checked" stays available and asks nothing.
 - Fields of `GearPart` cannot be extended freely later: an older app that edits the list would delete a field it does
   not know. A new field there needs a higher `minClientVersion`.
 
@@ -620,7 +626,8 @@ Screens (v1), grouped by owning slice:
 5. **Kits** (`inventory`) – list, editor (multi-select items), kit detail.
 6. **Inspection session** (`inspections`) – choose scope (all / kit / filter / due items),
    then item-by-item wizard: category questions, outcome (auto from answers, editable),
-   resulting condition, notes; "apply same answers to next identical item" shortcut; progress
+   resulting condition, notes; "apply same answers to next identical item" shortcut (with parts, only if both items have
+   the same parts by name and category); progress
    bar; resume later. Reads items via `inventory.api`, questions via `gearconfig.api`.
 7. **Due dashboard** (`dashboard`, home) – counts + lists: overdue, due in 30 days,
    retire-due, do-not-use. Pure consumer of `inventory.api` and `inspections.api`.
@@ -1042,12 +1049,15 @@ Needs only the item editor of M4, so it can be moved forward.
 - Raise `minClientVersion` to the first app version that shows parts, before the editor is released on web or Android.
   An app that is too old stops synchronising but still shows its local dates, which can be too late or missing, so its
   "update required" message has to say so. An app checks the version only when it starts.
+- Inspection wizard: ask the questions for the parts as well (§4.3, proposed). If M5b is built before M5, this follows
+  with the wizard.
 - Not included: a history of replaced parts, a separate condition or check per part.
 - Tests: an item without parts gets the same dates as before; the earliest component wins; a part with a limited
   lifetime and no manufacture date → missing data; a replaced sling moves the date; worn gear with several materials;
   unknown material of a part → missing data; turning the current entry into a part keeps the retire-by date; migrations
   keep existing items and, on the phone, unsent changes; the server refuses a part with an unknown material or a
-  malformed id without failing the rest of the push.
+  malformed id without failing the rest of the push; the wizard asks the questions of every part, also for two parts of
+  the same category, and one failing part suggests FAIL.
 
 ### M6 – Scanning slice (M)
 - `client.scanning`: CameraX + ML Kit text recognition, `TagScanner` expect/actual,
@@ -1180,6 +1190,4 @@ Needs only the item editor of M4, so it can be moved forward.
   or years instead of days; stable keys with localised labels for `choices`; apply the realm
   declaratively (keycloak-config-cli) instead of a one-time import; local Android reminders
   (phase R1) in v1.
-- Whether an inspection also asks the checklist questions for the parts, for example those for slings and carabiners when
-  a belay device is checked. `GearPart` would then need a `category`. Decide before M5b, because adding the field later
-  is harder (§4.3).
+- To confirm: an inspection also asks the checklist questions for the parts of an item (§4.3, proposed by Claude).
