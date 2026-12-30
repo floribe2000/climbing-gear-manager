@@ -1,6 +1,8 @@
 package com.floribe2000.climbinggear.client.inventory
 
 import com.floribe2000.climbinggear.client.gearItem
+import com.floribe2000.climbinggear.client.inventory.api.ItemWithStatus
+import com.floribe2000.climbinggear.client.inventory.api.statusesByUrgency
 import com.floribe2000.climbinggear.client.material
 import com.floribe2000.climbinggear.client.testDay
 import com.floribe2000.climbinggear.client.testTime
@@ -112,7 +114,7 @@ class ItemListOptionsSpec :
                 listOf(listOf("A1", "A3"), listOf("A2"), listOf("A4"))
         }
 
-        test("every status has a place in the order of urgency") {
-            urgency shouldContainExactlyInAnyOrder DerivedStatus.entries
+        test("every status has a place in the order of statusesByUrgency") {
+            statusesByUrgency shouldContainExactlyInAnyOrder DerivedStatus.entries
         }
     })

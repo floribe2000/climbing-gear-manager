@@ -41,7 +41,8 @@ import com.floribe2000.climbinggear.client.account.api.accountGraph
 import com.floribe2000.climbinggear.client.core.sync.SyncEngine
 import com.floribe2000.climbinggear.client.core.sync.SyncNotice
 import com.floribe2000.climbinggear.client.core.ui.GearTheme
-import com.floribe2000.climbinggear.client.inventory.api.ItemsRoute
+import com.floribe2000.climbinggear.client.dashboard.api.DashboardRoute
+import com.floribe2000.climbinggear.client.dashboard.api.dashboardGraph
 import com.floribe2000.climbinggear.client.inventory.api.inventoryGraph
 import com.floribe2000.climbinggear.client.resources.Res
 import com.floribe2000.climbinggear.client.resources.account_title
@@ -116,11 +117,11 @@ private fun SignedInApp(
             val hasMainNavigation = mainPages.any { it.isShown(currentPage) }
             val insets = if (hasBanner || hasMainNavigation) systemBarBelow() else WindowInsets(0)
             Box(Modifier.weight(1f).consumeWindowInsets(insets)) {
-                NavHost(navigation, startDestination = ItemsRoute) {
-                    inventoryGraph(
-                        navigation,
-                        listActions = { AccountButton(sync.rejectedChanges) { navigation.navigate(AccountRoute) } },
-                    )
+                NavHost(navigation, startDestination = DashboardRoute) {
+                    val accountButton =
+                        @Composable { AccountButton(sync.rejectedChanges) { navigation.navigate(AccountRoute) } }
+                    dashboardGraph(navigation, actions = accountButton)
+                    inventoryGraph(navigation, listActions = accountButton)
                     accountGraph(navigation, container.platform.versionName)
                 }
                 SnackbarHost(snackbars, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())

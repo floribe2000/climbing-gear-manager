@@ -11,6 +11,7 @@
     <string name="core_decimal_separator">.</string>
     <string name="core_delete">Delete</string>
     <string name="core_expand">Expand</string>
+    <string name="core_loading">Loading your gear…</string>
     <string name="core_none">None</string>
     <string name="core_ok">OK</string>
     <string name="core_retry">Try again</string>
@@ -142,7 +143,6 @@
     <string name="inventory_kits_empty">No kits yet. A kit is a list of items that you take with you together, for example your alpine rack.</string>
     <string name="inventory_kits_title">Kits</string>
     <string name="inventory_lifetime">Lifetime in days from manufacture</string>
-    <string name="inventory_loading">Loading your gear…</string>
     <string name="inventory_manufacture_date">Manufactured on</string>
     <string name="inventory_material">Material</string>
     <string name="inventory_materials_missing">The materials are loaded when the app synchronises for the first time.</string>
@@ -157,6 +157,7 @@
     <string name="inventory_notes">Notes</string>
     <string name="inventory_purchase_date">Bought on</string>
     <string name="inventory_retire_by">Retire by</string>
+    <string name="inventory_retire_by_row">Retire by %1$s</string>
     <string name="inventory_retired_at">Retired on</string>
     <string name="inventory_retired_reason">Reason for retiring</string>
     <string name="inventory_rule_of_material">Leave it empty to use the value of the material: %1$d</string>
@@ -178,4 +179,11 @@
     <string name="inventory_tag_hint">The ID on the tag, for example A12</string>
     <string name="inventory_tag_id">Tag ID</string>
     <string name="inventory_unknown_material">Unknown material</string>
+
+    <string name="dashboard_add">Add your first item</string>
+    <string name="dashboard_all_fine">All of your gear is fine.</string>
+    <string name="dashboard_empty">You have not entered any gear yet.</string>
+    <string name="dashboard_next_check">The next check is due on %1$s: %2$s</string>
+    <string name="dashboard_show_all">Show all (%1$d)</string>
+    <string name="dashboard_title">Overview</string>
 </resources>

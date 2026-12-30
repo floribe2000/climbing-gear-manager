@@ -2,6 +2,7 @@ package com.floribe2000.climbinggear.client.inventory.api
 
 import androidx.compose.runtime.Composable
 import androidx.navigation.NavController
+import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
@@ -81,14 +82,8 @@ fun NavGraphBuilder.inventoryGraph(
             route,
             onClose = { navigation.popBackStack<ItemEditorRoute>(inclusive = true) },
             onSaved = { ids ->
-                when {
-                    route.copyOf == null -> navigation.popBackStack<ItemEditorRoute>(inclusive = true)
-
-                    // The new item instead of the original shows that it worked, and it can be copied again.
-                    ids.size == 1 -> navigation.navigate(ItemRoute(ids.single())) { popUpTo<ItemsRoute>() }
-
-                    else -> navigation.popBackStack<ItemsRoute>(inclusive = false)
-                }
+                navigation.popBackStack<ItemEditorRoute>(inclusive = true)
+                if (route.copyOf != null) navigation.showCopies(ids)
             },
         )
     }
@@ -120,5 +115,20 @@ private fun NavGraphBuilder.kitGraph(
             kitId = entry.toRoute<KitEditorRoute>().id,
             onClose = { navigation.popBackStack<KitEditorRoute>(inclusive = true) },
         )
+    }
+}
+
+/** The new items instead of the original show that it worked. */
+private fun NavController.showCopies(ids: List<String>) {
+    popBackStack<ItemRoute>(inclusive = true)
+    when {
+        // It can be copied again right away.
+        ids.size == 1 -> {
+            navigate(ItemRoute(ids.single()))
+        }
+
+        !popBackStack<ItemsRoute>(inclusive = false) -> {
+            navigate(ItemsRoute) { popUpTo(graph.findStartDestination().id) }
+        }
     }
 }

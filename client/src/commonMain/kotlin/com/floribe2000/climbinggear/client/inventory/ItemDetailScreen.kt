@@ -27,8 +27,11 @@ import com.floribe2000.climbinggear.client.core.ui.ConfirmDialog
 import com.floribe2000.climbinggear.client.core.ui.Screen
 import com.floribe2000.climbinggear.client.core.ui.formatDate
 import com.floribe2000.climbinggear.client.inspections.api.ItemInspections
+import com.floribe2000.climbinggear.client.inventory.api.ItemWithStatus
+import com.floribe2000.climbinggear.client.inventory.api.StatusChip
 import com.floribe2000.climbinggear.client.resources.Res
 import com.floribe2000.climbinggear.client.resources.core_delete
+import com.floribe2000.climbinggear.client.resources.core_loading
 import com.floribe2000.climbinggear.client.resources.ic_copy
 import com.floribe2000.climbinggear.client.resources.ic_delete
 import com.floribe2000.climbinggear.client.resources.ic_edit
@@ -43,7 +46,6 @@ import com.floribe2000.climbinggear.client.resources.inventory_edit
 import com.floribe2000.climbinggear.client.resources.inventory_first_use_date
 import com.floribe2000.climbinggear.client.resources.inventory_kits_title
 import com.floribe2000.climbinggear.client.resources.inventory_lifetime
-import com.floribe2000.climbinggear.client.resources.inventory_loading
 import com.floribe2000.climbinggear.client.resources.inventory_manufacture_date
 import com.floribe2000.climbinggear.client.resources.inventory_material
 import com.floribe2000.climbinggear.client.resources.inventory_missing_data
@@ -99,7 +101,7 @@ internal fun ItemDetailScreen(
         ) {
             when {
                 row != null -> ItemDetails(row, state.kits, state.hasDuplicateTag)
-                state.isLoading -> Text(stringResource(Res.string.inventory_loading))
+                state.isLoading -> Text(stringResource(Res.string.core_loading))
                 else -> Text(stringResource(Res.string.inventory_not_found))
             }
         }
