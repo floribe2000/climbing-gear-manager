@@ -4,6 +4,7 @@ import com.floribe2000.climbinggear.client.core.database.LocalTransactions
 import com.floribe2000.climbinggear.client.core.sync.Outbox
 import com.floribe2000.climbinggear.client.core.sync.SyncHandler
 import com.floribe2000.climbinggear.client.inspections.api.InspectionDates
+import com.floribe2000.climbinggear.client.inspections.api.Inspections
 import com.floribe2000.climbinggear.client.inventory.api.Inventory
 import com.floribe2000.climbinggear.contract.account.UserInfo
 import com.floribe2000.climbinggear.contract.inspections.Inspection
@@ -34,7 +35,9 @@ class InspectionRepository(
     private val transactions: LocalTransactions,
     private val user: UserInfo,
     private val clock: Clock = Clock.System,
-) {
+) : Inspections {
+    override fun inspections(): Flow<List<Inspection>> = dao.all().map { all -> all.map { it.toInspection() } }
+
     /** The newest one comes first. */
     fun inspectionsOf(itemId: String): Flow<List<Inspection>> =
         dao.ofItem(itemId).map { all -> all.map { it.toInspection() } }

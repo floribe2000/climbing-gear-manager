@@ -11,6 +11,7 @@
     <string name="core_decimal_separator">,</string>
     <string name="core_delete">Löschen</string>
     <string name="core_expand">Aufklappen</string>
+    <string name="core_loading">Deine Ausrüstung wird geladen…</string>
     <string name="core_none">Keine Angabe</string>
     <string name="core_ok">OK</string>
     <string name="core_retry">Erneut versuchen</string>
@@ -142,7 +143,6 @@
     <string name="inventory_kits_empty">Noch keine Sets. Ein Set ist eine Liste von Gegenständen, die du zusammen mitnimmst, zum Beispiel deine alpine Ausrüstung.</string>
     <string name="inventory_kits_title">Sets</string>
     <string name="inventory_lifetime">Lebensdauer in Tagen ab Herstellung</string>
-    <string name="inventory_loading">Deine Ausrüstung wird geladen…</string>
     <string name="inventory_manufacture_date">Hergestellt am</string>
     <string name="inventory_material">Material</string>
     <string name="inventory_materials_missing">Die Materialien werden geladen, sobald sich die App zum ersten Mal synchronisiert.</string>
@@ -157,6 +157,7 @@
     <string name="inventory_notes">Notizen</string>
     <string name="inventory_purchase_date">Gekauft am</string>
     <string name="inventory_retire_by">Ausmustern bis</string>
+    <string name="inventory_retire_by_row">Ausmustern bis %1$s</string>
     <string name="inventory_retired_at">Ausgemustert am</string>
     <string name="inventory_retired_reason">Grund für das Ausmustern</string>
     <string name="inventory_rule_of_material">Leer lassen, um den Wert des Materials zu verwenden: %1$d</string>
@@ -178,4 +179,18 @@
     <string name="inventory_tag_hint">Die ID auf dem Anhänger, zum Beispiel A12</string>
     <string name="inventory_tag_id">ID</string>
     <string name="inventory_unknown_material">Unbekanntes Material</string>
+
+    <string name="dashboard_add">Ersten Gegenstand eintragen</string>
+    <string name="dashboard_all_fine">Deine Ausrüstung ist in Ordnung.</string>
+    <string name="dashboard_empty">Du hast noch keine Ausrüstung eingetragen.</string>
+    <string name="dashboard_incomplete">Deine Ausrüstung konnte nicht vollständig geladen werden. Hier kann also etwas fehlen.</string>
+    <string name="dashboard_next_check">Die nächste Prüfung steht am %1$s an: %2$s</string>
+    <string name="dashboard_none_in_use">Du hast keine Ausrüstung mehr in Gebrauch.</string>
+    <string name="dashboard_show_all">Alle anzeigen (%1$d)</string>
+    <string name="dashboard_title">Übersicht</string>
+
+    <string name="export_action">Daten exportieren</string>
+    <string name="export_explanation">Packe deine Ausrüstung, Sets und Prüfungen in eine Datei, die auch andere Programme lesen können (JSON).</string>
+    <string name="export_failed">Die Datei konnte nicht erstellt werden. Bitte versuche es noch einmal.</string>
+    <string name="export_title">Deine Daten</string>
 </resources>

@@ -11,7 +11,7 @@ The API and its database, in `com.floribe2000.climbinggear.server.<slice>`.
 | `gearconfig` | Materials and checklist questions |
 | `account` | Users and their settings |
 | `clubs` | Clubs and their members |
-| `export` | Data export |
+| `export` | Data export: all own gear of a user in one JSON file, `GET /api/v1/export` |
 
 A slice may use `core`, any contract, and the `api` package of other slices. `ArchitectureSpec` enforces this.
 
@@ -54,7 +54,8 @@ A pull contains the records of the user and the materials, or, at `/api/v1/sync/
 club. Records of a club have the owner type `GROUP`. Which clubs a user belongs to is looked up at every request.
 
 A new kind of record needs a table (`SyncTable` or `OwnedSyncTable`), a handler (`SyncHandler` or `OwnedSyncHandler`) and
-one line in `Application.gearServer`. Push, pull, ownership and conflicts are the same for all and live in `core.sync`.
+one line in `Application.gearServer`. If users should find it in their export, it also has to be added to
+`GearExport`. Push, pull, ownership and conflicts are the same for all and live in `core.sync`.
 
 ## Changing the database
 

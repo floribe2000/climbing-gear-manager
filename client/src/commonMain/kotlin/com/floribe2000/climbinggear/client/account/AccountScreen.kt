@@ -23,6 +23,7 @@ import com.floribe2000.climbinggear.client.core.sync.SyncState
 import com.floribe2000.climbinggear.client.core.ui.ConfirmDialog
 import com.floribe2000.climbinggear.client.core.ui.Screen
 import com.floribe2000.climbinggear.client.core.ui.formatInstant
+import com.floribe2000.climbinggear.client.export.api.ExportSection
 import com.floribe2000.climbinggear.client.resources.Res
 import com.floribe2000.climbinggear.client.resources.account_app_version
 import com.floribe2000.climbinggear.client.resources.account_dismiss_rejected
@@ -76,6 +77,8 @@ internal fun AccountScreen(
             HorizontalDivider()
             SyncSection(sync, onSyncNow = viewModel::syncNow)
             if (rejected.isNotEmpty()) RejectedChanges(rejected, onDismiss = viewModel::dismissRejectedChanges)
+            HorizontalDivider()
+            ExportSection()
             HorizontalDivider()
             OutlinedButton(onClick = { if (sync.pendingChanges > 0) signingOut = true else viewModel.logout() }) {
                 Text(stringResource(Res.string.account_logout))

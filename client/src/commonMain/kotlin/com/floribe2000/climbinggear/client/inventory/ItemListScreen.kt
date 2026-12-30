@@ -4,12 +4,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -18,7 +15,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.Text
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -30,9 +26,16 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.floribe2000.climbinggear.client.core.ui.FilterChoice
+import com.floribe2000.climbinggear.client.core.ui.Loading
+import com.floribe2000.climbinggear.client.core.ui.Message
+import com.floribe2000.climbinggear.client.core.ui.RefreshableList
 import com.floribe2000.climbinggear.client.core.ui.Screen
+import com.floribe2000.climbinggear.client.inventory.api.ItemRow
+import com.floribe2000.climbinggear.client.inventory.api.ItemWithStatus
+import com.floribe2000.climbinggear.client.inventory.api.StatusChips
+import com.floribe2000.climbinggear.client.inventory.api.statusLabel
+import com.floribe2000.climbinggear.client.inventory.api.statusesByUrgency
 import com.floribe2000.climbinggear.client.resources.Res
-import com.floribe2000.climbinggear.client.resources.app_name
 import com.floribe2000.climbinggear.client.resources.core_collapse
 import com.floribe2000.climbinggear.client.resources.core_expand
 import com.floribe2000.climbinggear.client.resources.ic_expand
@@ -41,6 +44,7 @@ import com.floribe2000.climbinggear.client.resources.inventory_category
 import com.floribe2000.climbinggear.client.resources.inventory_empty
 import com.floribe2000.climbinggear.client.resources.inventory_group_by_model
 import com.floribe2000.climbinggear.client.resources.inventory_group_title
+import com.floribe2000.climbinggear.client.resources.inventory_items_title
 import com.floribe2000.climbinggear.client.resources.inventory_kit
 import com.floribe2000.climbinggear.client.resources.inventory_no_match
 import com.floribe2000.climbinggear.client.resources.inventory_sort_by_next_check
@@ -61,7 +65,7 @@ internal fun ItemListScreen(
     val viewModel = koinViewModel<ItemListViewModel>()
     val state by viewModel.state.collectAsStateWithLifecycle()
     Screen(
-        title = stringResource(Res.string.app_name),
+        title = stringResource(Res.string.inventory_items_title),
         onBack = null,
         actions = { actions() },
         floatingActionButton = {
@@ -93,35 +97,28 @@ private fun ItemList(
     val selected = remember(all, state.kits, options) { options.select(all.orEmpty(), state.kits) }
     // Until the first synchronisation has finished, an empty list does not mean that there is no gear.
     val isLoading = all == null || (all.isEmpty() && state.sync.isFirstSync)
-    PullToRefreshBox(
-        isRefreshing = state.sync.isSyncing && !isLoading,
-        onRefresh = onRefresh,
-        modifier = Modifier.fillMaxSize(),
-    ) {
-        // Everything is in the list, because only something scrollable can be pulled.
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
-            when {
-                isLoading -> item { Loading() }
-                all.isEmpty() -> item { Message(stringResource(Res.string.inventory_empty)) }
-                else -> item { ListOptions(all, state.kits, options, onChangeOptions) }
-            }
-            if (selected.isEmpty() && !all.isNullOrEmpty()) {
-                item { Message(stringResource(Res.string.inventory_no_match)) }
-            }
-            if (options.isGrouped) {
-                groups(
-                    selected.groupedByModel(),
-                    open = options.openGroups,
-                    onToggle = { key ->
-                        onChangeOptions {
-                            it.copy(openGroups = if (key in it.openGroups) it.openGroups - key else it.openGroups + key)
-                        }
-                    },
-                    onOpenItem = onOpenItem,
-                )
-            } else {
-                rows(selected, onOpenItem)
-            }
+    RefreshableList(isLoading, state.sync.isSyncing, onRefresh) {
+        when {
+            isLoading -> item { Loading() }
+            all.isEmpty() -> item { Message(stringResource(Res.string.inventory_empty)) }
+            else -> item { ListOptions(all, state.kits, options, onChangeOptions) }
+        }
+        if (selected.isEmpty() && !all.isNullOrEmpty()) {
+            item { Message(stringResource(Res.string.inventory_no_match)) }
+        }
+        if (options.isGrouped) {
+            groups(
+                selected.groupedByModel(),
+                open = options.openGroups,
+                onToggle = { key ->
+                    onChangeOptions {
+                        it.copy(openGroups = if (key in it.openGroups) it.openGroups - key else it.openGroups + key)
+                    }
+                },
+                onOpenItem = onOpenItem,
+            )
+        } else {
+            rows(selected, onOpenItem)
         }
     }
 }
@@ -172,7 +169,7 @@ private fun ListOptions(
             FilterChoice(
                 label = stringResource(Res.string.inventory_status),
                 value = options.status,
-                options = statuses.distinct().sortedBy(urgency::indexOf),
+                options = statuses.distinct().sortedBy(statusesByUrgency::indexOf),
                 optionLabel = { statusLabel(it) },
                 onValueChange = { status -> onChange { it.copy(status = status) } },
             )
