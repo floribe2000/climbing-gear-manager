@@ -10,6 +10,7 @@ import com.floribe2000.climbinggear.contract.inspections.InspectionOutcome
 import com.floribe2000.climbinggear.contract.inventory.Category
 import com.floribe2000.climbinggear.contract.inventory.Condition
 import com.floribe2000.climbinggear.contract.inventory.GearItem
+import com.floribe2000.climbinggear.contract.inventory.Kit
 import com.floribe2000.climbinggear.core.GearJson
 import com.floribe2000.climbinggear.core.Ids
 import com.floribe2000.climbinggear.core.ownership.OwnerRef
@@ -39,6 +40,7 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
+import io.ktor.server.application.Application
 import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
 import kotlinx.datetime.LocalDate
@@ -119,6 +121,18 @@ class TestUser(
 
     suspend fun inspections(): List<Inspection> = pull().changes.records(Inspection.ENTITY, Inspection.serializer())
 
+    suspend fun kits(): List<Kit> = pull().changes.records(Kit.ENTITY, Kit.serializer())
+
+    fun newKit(vararg itemIds: String) =
+        Kit(
+            id = Ids.new(),
+            owner = owner,
+            name = "Alpine rack",
+            itemIds = itemIds.toList(),
+            createdAt = Instant.parse("2026-12-01T10:00:00Z"),
+            updatedAt = Instant.parse("2026-12-01T10:00:00Z"),
+        )
+
     fun newItem(
         tagId: String = "A1",
         id: String = Ids.new(),
@@ -168,6 +182,8 @@ fun <T> List<Change>.records(
     }
 
 fun create(item: GearItem) = create(GearItem.ENTITY, GearItem.serializer(), item)
+
+fun create(kit: Kit) = create(Kit.ENTITY, Kit.serializer(), kit)
 
 fun create(inspection: Inspection) = create(Inspection.ENTITY, Inspection.serializer(), inspection)
 

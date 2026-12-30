@@ -145,6 +145,23 @@ class ClubSpec :
             }
         }
 
+        test("a kit of a club contains only gear of that club") {
+            withServer {
+                val anna = newUser()
+                val club = Ids.new()
+                newAdmin().saveClub(club, "Climbers", anna)
+                val (own, shared) = anna.newItem("A1") to anna.clubItem(club)
+                anna.push(create(own), create(shared))
+                val kit = anna.newKit(shared.id).copy(owner = shared.owner)
+
+                anna.push(create(kit)).single().result shouldBe MutationStatus.APPLIED
+                anna
+                    .push(create(anna.newKit(own.id).copy(owner = shared.owner)), create(anna.newKit(shared.id)))
+                    .map { it.reason } shouldContainExactly
+                    listOf(RejectionReason.INVALID_PAYLOAD, RejectionReason.INVALID_PAYLOAD)
+            }
+        }
+
         test("an item cannot be moved between inventories") {
             withServer {
                 val anna = newUser()

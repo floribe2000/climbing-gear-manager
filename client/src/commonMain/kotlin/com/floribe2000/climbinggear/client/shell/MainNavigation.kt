@@ -1,0 +1,63 @@
+package com.floribe2000.climbinggear.client.shell
+
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavController
+import androidx.navigation.NavDestination.Companion.hasRoute
+import com.floribe2000.climbinggear.client.inventory.api.ItemsRoute
+import com.floribe2000.climbinggear.client.inventory.api.KitsRoute
+import com.floribe2000.climbinggear.client.resources.Res
+import com.floribe2000.climbinggear.client.resources.ic_items
+import com.floribe2000.climbinggear.client.resources.ic_kit
+import com.floribe2000.climbinggear.client.resources.inventory_items_title
+import com.floribe2000.climbinggear.client.resources.inventory_kits_title
+import org.jetbrains.compose.resources.DrawableResource
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.stringResource
+
+/** A page that can be reached from every other main page. */
+internal class MainPage(
+    private val route: Any,
+    val label: StringResource,
+    val icon: DrawableResource,
+) {
+    fun isShown(entry: NavBackStackEntry?): Boolean = entry?.destination?.hasRoute(route::class) == true
+
+    /** Always directly above the start page, so that going back never leads through all pages visited before. */
+    fun open(navigation: NavController) =
+        navigation.navigate(route) {
+            popUpTo<ItemsRoute>()
+            launchSingleTop = true
+        }
+}
+
+internal val mainPages =
+    listOf(
+        MainPage(ItemsRoute, Res.string.inventory_items_title, Res.drawable.ic_items),
+        MainPage(KitsRoute, Res.string.inventory_kits_title, Res.drawable.ic_kit),
+    )
+
+/** @param insets the space that the system needs below */
+@Composable
+internal fun MainNavigation(
+    navigation: NavController,
+    currentPage: NavBackStackEntry?,
+    insets: WindowInsets,
+) {
+    NavigationBar(windowInsets = insets) {
+        mainPages.forEach { page ->
+            NavigationBarItem(
+                selected = page.isShown(currentPage),
+                onClick = { page.open(navigation) },
+                icon = { Icon(painterResource(page.icon), contentDescription = null) },
+                label = { Text(stringResource(page.label)) },
+            )
+        }
+    }
+}

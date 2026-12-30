@@ -43,15 +43,18 @@ class UserSession(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val database = platform.openDatabase(user.id)
 
-    /** Not the global Koin instance, because there can briefly be two sessions while the user changes. */
+    /**
+     * Not the global Koin instance, because there can briefly be two sessions while the user changes. The modules are
+     * created anew for the same reason: a module keeps its objects, so two sessions with the same one would share them.
+     */
     val koin =
         koinApplication {
             modules(
                 coreModule(platform),
-                accountModule,
-                gearConfigModule,
-                inspectionsModule,
-                inventoryModule,
+                accountModule(),
+                gearConfigModule(),
+                inspectionsModule(),
+                inventoryModule(),
             )
         }
 
@@ -72,6 +75,7 @@ class UserSession(
             single { database.materialDao() }
             single { database.gearItemDao() }
             single { database.inspectionDao() }
+            single { database.kitDao() }
             single { Outbox(get()) }
             single<SyncGate> {
                 AccountGate(user, platform.session, platform.userUpdates, platform.versionCode) { platform.api.me() }

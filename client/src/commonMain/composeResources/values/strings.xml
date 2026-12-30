@@ -2,11 +2,16 @@
 <resources>
     <string name="app_name">Climbing Gear</string>
 
+    <string name="core_all">All</string>
     <string name="core_back">Back</string>
     <string name="core_cancel">Cancel</string>
     <string name="core_choose_date">Choose date</string>
     <string name="core_clear">Clear</string>
+    <string name="core_collapse">Collapse</string>
+    <string name="core_decimal_separator">.</string>
     <string name="core_delete">Delete</string>
+    <string name="core_expand">Expand</string>
+    <string name="core_none">None</string>
     <string name="core_ok">OK</string>
     <string name="core_retry">Try again</string>
     <string name="core_save">Save</string>
@@ -38,6 +43,7 @@
     <string name="account_reason_unknown">Unknown reason.</string>
     <string name="account_rejected_inspection">A check was not saved.</string>
     <string name="account_rejected_item">A change to an item was not saved.</string>
+    <string name="account_rejected_kit">A change to a kit was not saved.</string>
     <string name="account_rejected_other">A change was not saved.</string>
     <string name="account_rejected_title">Refused changes</string>
     <string name="account_signed_in_as">Signed in as</string>
@@ -63,6 +69,10 @@
     <string name="inspections_outcome_unknown">Unknown result</string>
 
     <string name="inventory_add">Add item</string>
+    <string name="inventory_attribute_gate_type">Gate</string>
+    <string name="inventory_attribute_rope_diameter">Diameter in mm</string>
+    <string name="inventory_attribute_rope_length">Length in m</string>
+    <string name="inventory_attribute_sling_length">Length in cm</string>
     <string name="inventory_brand">Brand</string>
     <string name="inventory_category">Category</string>
     <string name="inventory_category_belay_device">Belay device</string>
@@ -79,6 +89,7 @@
     <string name="inventory_category_sling">Sling</string>
     <string name="inventory_category_unknown">Unknown category</string>
     <string name="inventory_category_via_ferrata_set">Via ferrata set</string>
+    <string name="inventory_check_interval">Check every … days</string>
     <string name="inventory_condition">Condition</string>
     <string name="inventory_condition_damaged">Damaged, do not use</string>
     <string name="inventory_condition_good">Good</string>
@@ -86,6 +97,10 @@
     <string name="inventory_condition_retired">Retired</string>
     <string name="inventory_condition_unknown">Unknown condition</string>
     <string name="inventory_condition_worn">Worn</string>
+    <string name="inventory_copy">Copy</string>
+    <string name="inventory_count">Number of items</string>
+    <string name="inventory_count_hint">More than one creates identical items with consecutive tag IDs.</string>
+    <string name="inventory_count_result">Creates %1$s to %2$s</string>
     <string name="inventory_delete_explanation">Delete %1$s? It disappears from all your devices.</string>
     <string name="inventory_delete_title">Delete item</string>
     <string name="inventory_discard_action">Discard</string>
@@ -96,8 +111,37 @@
     <string name="inventory_editor_edit_title">Edit item</string>
     <string name="inventory_empty">You have not added any gear yet.</string>
     <string name="inventory_error_invalid">Please check this value.</string>
+    <string name="inventory_error_number">Please enter a number from %1$d to %2$d.</string>
     <string name="inventory_error_required">Please fill in this field.</string>
+    <string name="inventory_error_tag_length">The IDs get too long.</string>
+    <string name="inventory_error_tag_number">To count up, the ID needs a number, for example A12.</string>
+    <string name="inventory_errors">Not saved yet: please check the marked fields.</string>
     <string name="inventory_first_use_date">First used on</string>
+    <string name="inventory_gate_screw">Screw gate</string>
+    <string name="inventory_gate_solid">Solid gate</string>
+    <string name="inventory_gate_triple_lock">Triple lock</string>
+    <string name="inventory_gate_twist_lock">Twist lock</string>
+    <string name="inventory_gate_wire">Wire gate</string>
+    <string name="inventory_group_by_model">Group by model</string>
+    <string name="inventory_group_title">%1$d× %2$s</string>
+    <string name="inventory_items_title">Items</string>
+    <string name="inventory_kit">Kit</string>
+    <string name="inventory_kit_add">Add kit</string>
+    <string name="inventory_kit_delete_explanation">Delete %1$s? The items themselves stay.</string>
+    <string name="inventory_kit_delete_title">Delete kit</string>
+    <string name="inventory_kit_description">Description</string>
+    <string name="inventory_kit_editor_add_title">New kit</string>
+    <string name="inventory_kit_editor_edit_title">Edit kit</string>
+    <string name="inventory_kit_item_count">Items: %1$d</string>
+    <string name="inventory_kit_items_hint">Choose the items of the kit.</string>
+    <string name="inventory_kit_name">Name</string>
+    <string name="inventory_kit_not_found">This kit does not exist any more.</string>
+    <string name="inventory_kit_select_shown">Select all shown</string>
+    <string name="inventory_kit_too_many_items">A kit can have at most %1$d items.</string>
+    <string name="inventory_kit_without_items">There are no items in this kit.</string>
+    <string name="inventory_kits_empty">No kits yet. A kit is a list of items that you take with you together, for example your alpine rack.</string>
+    <string name="inventory_kits_title">Kits</string>
+    <string name="inventory_lifetime">Lifetime in days from manufacture</string>
     <string name="inventory_loading">Loading your gear…</string>
     <string name="inventory_manufacture_date">Manufactured on</string>
     <string name="inventory_material">Material</string>
@@ -114,7 +158,13 @@
     <string name="inventory_purchase_date">Bought on</string>
     <string name="inventory_retire_by">Retire by</string>
     <string name="inventory_retired_at">Retired on</string>
+    <string name="inventory_retired_reason">Reason for retiring</string>
+    <string name="inventory_rule_of_material">Leave it empty to use the value of the material: %1$d</string>
+    <string name="inventory_rule_unlimited">The material sets no limit from manufacture.</string>
+    <string name="inventory_rules_title">Rules of the manufacturer</string>
     <string name="inventory_search">Search your gear</string>
+    <string name="inventory_sort_by_next_check">Next check first</string>
+    <string name="inventory_status">Status</string>
     <string name="inventory_status_check_due_soon">Check soon</string>
     <string name="inventory_status_check_overdue">Check overdue</string>
     <string name="inventory_status_do_not_use">Do not use</string>
@@ -124,6 +174,7 @@
     <string name="inventory_status_retire_due_soon">Replace soon</string>
     <string name="inventory_status_retired">Retired</string>
     <string name="inventory_tag_duplicate">Another item already has this tag.</string>
+    <string name="inventory_tag_duplicates">These tags already exist: %1$s</string>
     <string name="inventory_tag_hint">The ID on the tag, for example A12</string>
     <string name="inventory_tag_id">Tag ID</string>
     <string name="inventory_unknown_material">Unknown material</string>

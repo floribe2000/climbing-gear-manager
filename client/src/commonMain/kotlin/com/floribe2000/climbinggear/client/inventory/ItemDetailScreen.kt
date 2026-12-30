@@ -15,6 +15,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -28,15 +29,20 @@ import com.floribe2000.climbinggear.client.core.ui.formatDate
 import com.floribe2000.climbinggear.client.inspections.api.ItemInspections
 import com.floribe2000.climbinggear.client.resources.Res
 import com.floribe2000.climbinggear.client.resources.core_delete
+import com.floribe2000.climbinggear.client.resources.ic_copy
 import com.floribe2000.climbinggear.client.resources.ic_delete
 import com.floribe2000.climbinggear.client.resources.ic_edit
 import com.floribe2000.climbinggear.client.resources.inventory_brand
 import com.floribe2000.climbinggear.client.resources.inventory_category
+import com.floribe2000.climbinggear.client.resources.inventory_check_interval
 import com.floribe2000.climbinggear.client.resources.inventory_condition
+import com.floribe2000.climbinggear.client.resources.inventory_copy
 import com.floribe2000.climbinggear.client.resources.inventory_delete_explanation
 import com.floribe2000.climbinggear.client.resources.inventory_delete_title
 import com.floribe2000.climbinggear.client.resources.inventory_edit
 import com.floribe2000.climbinggear.client.resources.inventory_first_use_date
+import com.floribe2000.climbinggear.client.resources.inventory_kits_title
+import com.floribe2000.climbinggear.client.resources.inventory_lifetime
 import com.floribe2000.climbinggear.client.resources.inventory_loading
 import com.floribe2000.climbinggear.client.resources.inventory_manufacture_date
 import com.floribe2000.climbinggear.client.resources.inventory_material
@@ -48,8 +54,11 @@ import com.floribe2000.climbinggear.client.resources.inventory_notes
 import com.floribe2000.climbinggear.client.resources.inventory_purchase_date
 import com.floribe2000.climbinggear.client.resources.inventory_retire_by
 import com.floribe2000.climbinggear.client.resources.inventory_retired_at
+import com.floribe2000.climbinggear.client.resources.inventory_retired_reason
 import com.floribe2000.climbinggear.client.resources.inventory_tag_duplicate
 import com.floribe2000.climbinggear.client.resources.inventory_unknown_material
+import com.floribe2000.climbinggear.contract.inventory.AttributeSchema
+import com.floribe2000.climbinggear.contract.inventory.Kit
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
@@ -61,6 +70,7 @@ internal fun ItemDetailScreen(
     itemId: String,
     onBack: () -> Unit,
     onEdit: () -> Unit,
+    onCopy: () -> Unit,
 ) {
     val viewModel = koinViewModel<ItemDetailViewModel> { parametersOf(itemId) }
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -71,6 +81,9 @@ internal fun ItemDetailScreen(
         onBack = onBack,
         actions = {
             if (row != null) {
+                IconButton(onClick = onCopy, enabled = state.canEdit) {
+                    Icon(painterResource(Res.drawable.ic_copy), stringResource(Res.string.inventory_copy))
+                }
                 IconButton(onClick = onEdit, enabled = state.canEdit) {
                     Icon(painterResource(Res.drawable.ic_edit), stringResource(Res.string.inventory_edit))
                 }
@@ -85,7 +98,7 @@ internal fun ItemDetailScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             when {
-                row != null -> ItemDetails(row, state.hasDuplicateTag)
+                row != null -> ItemDetails(row, state.kits, state.hasDuplicateTag)
                 state.isLoading -> Text(stringResource(Res.string.inventory_loading))
                 else -> Text(stringResource(Res.string.inventory_not_found))
             }
@@ -106,6 +119,7 @@ internal fun ItemDetailScreen(
 @Composable
 private fun ItemDetails(
     row: ItemWithStatus,
+    kits: List<Kit>,
     hasDuplicateTag: Boolean,
 ) {
     val item = row.item
@@ -120,6 +134,7 @@ private fun ItemDetails(
         Fact(stringResource(Res.string.inventory_retire_by), row.retireBy?.let(::formatDate))
         Fact(stringResource(Res.string.inventory_condition), conditionLabel(item.condition))
         Fact(stringResource(Res.string.inventory_retired_at), item.retiredAt?.let(::formatDate))
+        Fact(stringResource(Res.string.inventory_retired_reason), item.retiredReason)
     }
     HorizontalDivider()
     ItemInspections(item)
@@ -132,9 +147,15 @@ private fun ItemDetails(
         )
         Fact(stringResource(Res.string.inventory_brand), item.brand)
         Fact(stringResource(Res.string.inventory_model), item.model)
+        AttributeSchema.forCategory(item.category).forEach { (key) ->
+            Fact(attributeLabel(key), item.attributes[key]?.let { attributeValueLabel(it) })
+        }
+        Fact(stringResource(Res.string.inventory_kits_title), kits.joinToString { it.name }.ifEmpty { null })
         Fact(stringResource(Res.string.inventory_manufacture_date), item.manufactureDate?.let(::formatDate))
         Fact(stringResource(Res.string.inventory_purchase_date), item.purchaseDate?.let(::formatDate))
         Fact(stringResource(Res.string.inventory_first_use_date), item.firstUseDate?.let(::formatDate))
+        Fact(stringResource(Res.string.inventory_check_interval), item.checkIntervalDaysOverride?.toString())
+        Fact(stringResource(Res.string.inventory_lifetime), item.maxLifetimeFromManufactureDaysOverride?.toString())
         Fact(stringResource(Res.string.inventory_notes), item.notes)
     }
 }

@@ -1,5 +1,6 @@
 package com.floribe2000.climbinggear.client
 
+import androidx.compose.foundation.layout.size
 import com.floribe2000.climbinggear.client.core.net.ApiClient
 import com.floribe2000.climbinggear.client.core.net.ApiSession
 import com.floribe2000.climbinggear.contract.account.AccountApi
@@ -7,6 +8,7 @@ import com.floribe2000.climbinggear.contract.account.MeResponse
 import com.floribe2000.climbinggear.contract.inspections.Inspection
 import com.floribe2000.climbinggear.contract.inspections.InspectionRules
 import com.floribe2000.climbinggear.contract.inventory.GearItem
+import com.floribe2000.climbinggear.contract.inventory.Kit
 import com.floribe2000.climbinggear.core.GearJson
 import com.floribe2000.climbinggear.core.sync.Change
 import com.floribe2000.climbinggear.core.sync.Mutation
@@ -36,7 +38,7 @@ import kotlin.time.Instant
 
 /** A small stand-in for the server that follows the documented rules of the sync messages. */
 class FakeServer {
-    private val entities = listOf(GearItem.ENTITY, Inspection.ENTITY).associateBy { it.name }
+    private val entities = listOf(GearItem.ENTITY, Inspection.ENTITY, Kit.ENTITY).associateBy { it.name }
     private val changes = mutableMapOf<Pair<String, String>, Change>()
     private var sequence = 0L
 
@@ -98,6 +100,14 @@ class FakeServer {
 
     fun item(id: String): GearItem? =
         changes[GearItem.ENTITY.name to id]?.record?.let { GearJson.decodeFromJsonElement(GearItem.serializer(), it) }
+
+    fun put(kit: Kit) = put(Kit.ENTITY, Kit.serializer(), kit)
+
+    fun kits(): List<Kit> =
+        changes
+            .filterKeys { (entity) -> entity == Kit.ENTITY.name }
+            .values
+            .mapNotNull { change -> change.record?.let { GearJson.decodeFromJsonElement(Kit.serializer(), it) } }
 
     /** As if the record had never existed, for example after losing access to it. */
     fun forget(

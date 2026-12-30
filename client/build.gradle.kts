@@ -56,6 +56,7 @@ kotlin {
         // Needs a database, which the Android tests on the host cannot open.
         listOf(jvmTest, wasmJsTest).forEach { it.configure { kotlin.srcDir("src/databaseTest/kotlin") } }
         jvmTest.dependencies {
+            implementation(libs.androidx.room.testing)
             implementation(libs.archunit)
         }
     }

@@ -370,6 +370,7 @@ object InspectionRules {
 object TagIds {
   fun normalise(raw: String): String                               // trim, uppercase, collapse inner whitespace
   val naturalOrder: Comparator<String>                             // A2 < A10 < B1
+  fun sequence(first: String, count: Int): List<String>?           // Q09, Q10, …; null if there is no number to count
   fun candidatesFromOcr(lines: List<String>, known: Set<String>): List<String>   // exact + fuzzy (O/0, I/1, S/5) matches
 }
 ```
@@ -596,8 +597,15 @@ Screens (v1), grouped by owning slice:
 3. **Item detail** (`inventory`) – all fields, computed next check / retire-by, kits;
    inspection history is a composable provided by `inspections.api` and embedded here.
 4. **Item editor** (`inventory`) – create/edit; **bulk create**: same model, N items, start
-   tag ID + increment (`A12`…`A23`), duplicate-ID validation against local data.
-5. **Kits** (`inventory`) – list, editor (multi-select items), kit detail.
+   tag ID + number of items, counted up by one (`A12`…`A23`), up to 100 at once, with a warning (not an error) for IDs that exist
+   already.
+   **Copy** (from the item detail): a new item with the general properties of an existing one (category, material,
+   brand, model, name, attributes and the item's own check interval and lifetime). An archived material has to be
+   replaced. Everything that belongs to the single piece starts as for any new item: tag ID, dates, condition,
+   retirement and notes. Inspections are not copied.
+5. **Kits** (`inventory`) – list, editor (multi-select items, with search and "select all shown"), kit detail. List and
+   detail show the most urgent status of the items. Retired items only count if there are no others, and can only be added
+   while they are not retired. If two devices change the items of a kit while its editor is open, both changes are kept.
 6. **Inspection session** (`inspections`) – choose scope (all / kit / filter / due items),
    then item-by-item wizard: category questions, outcome (auto from answers, editable),
    resulting condition, notes; "apply same answers to next identical item" shortcut; progress
@@ -1174,8 +1182,8 @@ Can be built in parallel to kits, dashboard and export; needs the item list and 
 - Whether `NEW` condition is kept after a passed inspection (currently: only if `firstUseDate == null`).
 - Due-soon window default (30 days). Decided: per user, stored in the synced `UserSettings`
   entity (needed by the future reminder scheduler); the server default applies until set.
-- Exact attribute schema per category (start with rope length/diameter, sling length, carabiner
-  gate type, and extend by data, not code, if it grows).
+- More attributes per category (rope length/diameter, sling length and carabiner gate type exist; extend by data, not
+  code, if it grows).
 - Decided 2026-12-29: no iPhone support. The web app targets desktop browsers and is not tested on
   phone screens.
 - Raised by the 2026-12-29 review, not decided: gate only `/api/` with the login instead of the

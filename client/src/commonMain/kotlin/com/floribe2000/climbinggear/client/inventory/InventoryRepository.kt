@@ -30,10 +30,13 @@ class InventoryRepository(
 
     override suspend fun find(id: String): GearItem? = dao.find(id)?.toItem(inspectionDates.lastInspectionDate(id))
 
-    suspend fun add(item: GearItem) =
+    /** Stores all [items] or none. */
+    suspend fun add(items: List<GearItem>) =
         transactions.write {
-            dao.save(item.toEntity(serverUpdatedAt = null))
-            outbox.create(GearItem.ENTITY, GearItem.serializer(), item)
+            items.forEach { item ->
+                dao.save(item.toEntity(serverUpdatedAt = null))
+                outbox.create(GearItem.ENTITY, GearItem.serializer(), item)
+            }
         }
 
     /** Changes an item and sends the changed fields. Returns false if the item does not exist any more. */
