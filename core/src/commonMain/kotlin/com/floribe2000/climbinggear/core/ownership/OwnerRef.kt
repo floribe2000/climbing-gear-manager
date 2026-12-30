@@ -20,6 +20,9 @@ data class OwnerRef(
     val type: OwnerType,
     val id: String,
 ) {
+    /** Null if this is a user. */
+    val clubId: String? get() = id.takeIf { type == OwnerType.GROUP }
+
     companion object {
         fun user(userId: String) = OwnerRef(OwnerType.USER, userId)
 

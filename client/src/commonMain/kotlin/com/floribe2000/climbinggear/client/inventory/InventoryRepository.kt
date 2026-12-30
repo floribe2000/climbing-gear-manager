@@ -1,5 +1,6 @@
 package com.floribe2000.climbinggear.client.inventory
 
+import com.floribe2000.climbinggear.client.clubs.api.Inventories
 import com.floribe2000.climbinggear.client.core.database.LocalTransactions
 import com.floribe2000.climbinggear.client.core.sync.Outbox
 import com.floribe2000.climbinggear.client.core.sync.SyncHandler
@@ -8,6 +9,7 @@ import com.floribe2000.climbinggear.client.inventory.api.Inventory
 import com.floribe2000.climbinggear.contract.inspections.Inspection
 import com.floribe2000.climbinggear.contract.inspections.InspectionRules
 import com.floribe2000.climbinggear.contract.inventory.GearItem
+import com.floribe2000.climbinggear.core.ownership.OwnerRef
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -17,16 +19,20 @@ import kotlin.time.Instant
 class InventoryRepository(
     private val dao: GearItemDao,
     private val inspectionDates: InspectionDates,
+    private val inventories: Inventories,
     private val outbox: Outbox,
     private val transactions: LocalTransactions,
 ) : Inventory {
     override fun items(): Flow<List<GearItem>> =
+        combine(allItems(), inventories.chosen) { items, owner -> items.filter { it.owner == owner } }
+
+    override fun allItems(): Flow<List<GearItem>> =
         combine(dao.all(), inspectionDates.lastInspectionDates()) { items, dates ->
             items.map { it.toItem(lastInspectionDate = dates[it.id]) }
         }
 
     override fun item(id: String): Flow<GearItem?> =
-        items().map { items -> items.find { it.id == id } }.distinctUntilChanged()
+        allItems().map { items -> items.find { it.id == id } }.distinctUntilChanged()
 
     override suspend fun find(id: String): GearItem? = dao.find(id)?.toItem(inspectionDates.lastInspectionDate(id))
 
@@ -75,7 +81,7 @@ class GearItemSyncHandler(
 ) : SyncHandler<GearItem>(GearItem.ENTITY, GearItem.serializer()) {
     override suspend fun save(record: GearItem) = dao.save(record.toEntity(serverUpdatedAt = record.updatedAt))
 
-    override suspend fun localIds(): List<String> = dao.ids()
+    override suspend fun localIds(owner: OwnerRef): List<String> = dao.ids(owner.type, owner.id)
 
     override suspend fun remove(id: String) = dao.remove(id)
 

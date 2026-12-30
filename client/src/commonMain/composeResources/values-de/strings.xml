@@ -10,7 +10,11 @@
     <string name="core_collapse">Zuklappen</string>
     <string name="core_decimal_separator">,</string>
     <string name="core_delete">Löschen</string>
+    <string name="core_discard_action">Verwerfen</string>
+    <string name="core_discard_explanation">Deine Änderungen wurden nicht gespeichert.</string>
+    <string name="core_discard_title">Änderungen verwerfen?</string>
     <string name="core_expand">Aufklappen</string>
+    <string name="core_loading">Wird geladen…</string>
     <string name="core_none">Keine Angabe</string>
     <string name="core_ok">OK</string>
     <string name="core_retry">Erneut versuchen</string>
@@ -18,7 +22,7 @@
 
     <string name="sync_changes_paused">Keine Verbindung zum Server. Du kannst alles lesen, aber nichts ändern.</string>
     <string name="sync_failed">Synchronisierung fehlgeschlagen. Die App versucht es erneut.</string>
-    <string name="sync_notice_overwrote">Deine Änderung hat eine neuere von einem anderen Gerät ersetzt.</string>
+    <string name="sync_notice_overwrote">Deine Änderung hat eine neuere von einem anderen Gerät oder Vereinsmitglied ersetzt.</string>
     <string name="sync_notice_rejected">Der Server hat eine Änderung abgelehnt. Details findest du in deinem Konto.</string>
     <string name="sync_offline">Offline. Deine Änderungen sind auf diesem Gerät gespeichert und werden später gesendet.</string>
     <string name="sync_session_expired">Deine Sitzung ist abgelaufen.</string>
@@ -52,6 +56,21 @@
     <string name="account_synced_at">Zuletzt synchronisiert: %1$s</string>
     <string name="account_syncing">Wird synchronisiert…</string>
     <string name="account_title">Konto</string>
+
+    <string name="clubs_add">Verein hinzufügen</string>
+    <string name="clubs_edit_title">Verein bearbeiten</string>
+    <string name="clubs_empty">Es gibt noch keine Vereine.</string>
+    <string name="clubs_load_failed">Die Vereine konnten nicht geladen werden. Diese Seite braucht eine Verbindung zum Server.</string>
+    <string name="clubs_member_count">Mitglieder: %1$d</string>
+    <string name="clubs_members">Mitglieder</string>
+    <string name="clubs_members_hint">Mitglieder können die gesamte Ausrüstung des Vereins sehen, ändern und prüfen. Aufgeführt ist nur, wer sich schon einmal angemeldet hat.</string>
+    <string name="clubs_name">Name</string>
+    <string name="clubs_name_invalid">Bitte gib einen Namen ein.</string>
+    <string name="clubs_own_gear">Meine Ausrüstung</string>
+    <string name="clubs_owner">Verein: %1$s</string>
+    <string name="clubs_save_failed">Der Verein wurde nicht gespeichert. Bitte prüfe deine Verbindung und versuche es erneut.</string>
+    <string name="clubs_switch">Auswählen, wessen Ausrüstung angezeigt wird</string>
+    <string name="clubs_title">Vereine</string>
 
     <string name="inspections_check_action">Als geprüft markieren</string>
     <string name="inspections_check_damaged">Dieser Gegenstand ist als beschädigt markiert. Fahre nur fort, wenn er repariert wurde. Sein Zustand wird auf gut gesetzt.</string>
@@ -101,15 +120,12 @@
     <string name="inventory_count">Anzahl</string>
     <string name="inventory_count_hint">Bei mehr als einem entstehen gleiche Gegenstände mit fortlaufenden IDs.</string>
     <string name="inventory_count_result">Es entstehen %1$s bis %2$s</string>
-    <string name="inventory_delete_explanation">%1$s löschen? Der Gegenstand verschwindet von allen deinen Geräten.</string>
+    <string name="inventory_delete_explanation">%1$s löschen? Der Gegenstand verschwindet von allen Geräten.</string>
     <string name="inventory_delete_title">Gegenstand löschen</string>
-    <string name="inventory_discard_action">Verwerfen</string>
-    <string name="inventory_discard_explanation">Deine Änderungen wurden nicht gespeichert.</string>
-    <string name="inventory_discard_title">Änderungen verwerfen?</string>
     <string name="inventory_edit">Bearbeiten</string>
     <string name="inventory_editor_add_title">Neuer Gegenstand</string>
     <string name="inventory_editor_edit_title">Gegenstand bearbeiten</string>
-    <string name="inventory_empty">Du hast noch keine Ausrüstung hinzugefügt.</string>
+    <string name="inventory_empty">Hier gibt es noch keine Ausrüstung.</string>
     <string name="inventory_error_invalid">Bitte prüfe diesen Wert.</string>
     <string name="inventory_error_number">Bitte gib eine Zahl von %1$d bis %2$d ein.</string>
     <string name="inventory_error_required">Bitte fülle dieses Feld aus.</string>
@@ -142,7 +158,6 @@
     <string name="inventory_kits_empty">Noch keine Sets. Ein Set ist eine Liste von Gegenständen, die du zusammen mitnimmst, zum Beispiel deine alpine Ausrüstung.</string>
     <string name="inventory_kits_title">Sets</string>
     <string name="inventory_lifetime">Lebensdauer in Tagen ab Herstellung</string>
-    <string name="inventory_loading">Deine Ausrüstung wird geladen…</string>
     <string name="inventory_manufacture_date">Hergestellt am</string>
     <string name="inventory_material">Material</string>
     <string name="inventory_materials_missing">Die Materialien werden geladen, sobald sich die App zum ersten Mal synchronisiert.</string>

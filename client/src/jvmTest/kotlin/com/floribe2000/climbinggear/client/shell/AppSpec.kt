@@ -5,6 +5,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -39,10 +40,20 @@ import com.floribe2000.climbinggear.client.material
 import com.floribe2000.climbinggear.client.resources.Res
 import com.floribe2000.climbinggear.client.resources.account_login
 import com.floribe2000.climbinggear.client.resources.account_logout
+import com.floribe2000.climbinggear.client.resources.account_sync_now
 import com.floribe2000.climbinggear.client.resources.account_title
+import com.floribe2000.climbinggear.client.resources.app_name
+import com.floribe2000.climbinggear.client.resources.clubs_add
+import com.floribe2000.climbinggear.client.resources.clubs_edit_title
+import com.floribe2000.climbinggear.client.resources.clubs_name
+import com.floribe2000.climbinggear.client.resources.clubs_name_invalid
+import com.floribe2000.climbinggear.client.resources.clubs_own_gear
+import com.floribe2000.climbinggear.client.resources.clubs_owner
+import com.floribe2000.climbinggear.client.resources.clubs_title
 import com.floribe2000.climbinggear.client.resources.core_all
 import com.floribe2000.climbinggear.client.resources.core_back
 import com.floribe2000.climbinggear.client.resources.core_delete
+import com.floribe2000.climbinggear.client.resources.core_discard_action
 import com.floribe2000.climbinggear.client.resources.core_save
 import com.floribe2000.climbinggear.client.resources.inspections_check_action
 import com.floribe2000.climbinggear.client.resources.inspections_outcome_pass
@@ -56,7 +67,6 @@ import com.floribe2000.climbinggear.client.resources.inventory_condition_retired
 import com.floribe2000.climbinggear.client.resources.inventory_copy
 import com.floribe2000.climbinggear.client.resources.inventory_count
 import com.floribe2000.climbinggear.client.resources.inventory_count_result
-import com.floribe2000.climbinggear.client.resources.inventory_discard_action
 import com.floribe2000.climbinggear.client.resources.inventory_edit
 import com.floribe2000.climbinggear.client.resources.inventory_empty
 import com.floribe2000.climbinggear.client.resources.inventory_error_required
@@ -80,12 +90,14 @@ import com.floribe2000.climbinggear.client.resources.inventory_tag_duplicate
 import com.floribe2000.climbinggear.client.resources.inventory_tag_id
 import com.floribe2000.climbinggear.client.resources.sync_changes_paused
 import com.floribe2000.climbinggear.client.testUser
+import com.floribe2000.climbinggear.contract.account.Roles
 import com.floribe2000.climbinggear.contract.account.UserInfo
 import com.floribe2000.climbinggear.contract.gearconfig.Material
 import com.floribe2000.climbinggear.contract.inventory.Category
 import com.floribe2000.climbinggear.contract.inventory.Condition
 import com.floribe2000.climbinggear.contract.inventory.GearItem
 import com.floribe2000.climbinggear.core.Ids
+import com.floribe2000.climbinggear.core.ownership.OwnerRef
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
@@ -106,13 +118,14 @@ import org.jetbrains.compose.resources.getString
 
 private class FakeAuthSession(
     signedIn: Boolean,
+    private val user: UserInfo = testUser,
 ) : AuthSession,
     UserUpdates {
     override val state =
-        MutableStateFlow<AuthState>(if (signedIn) AuthState.SignedIn(testUser) else AuthState.SignedOut())
+        MutableStateFlow<AuthState>(if (signedIn) AuthState.SignedIn(user) else AuthState.SignedOut())
 
     override suspend fun login() {
-        state.value = AuthState.SignedIn(testUser)
+        state.value = AuthState.SignedIn(user)
     }
 
     override suspend fun logout() {
@@ -150,11 +163,12 @@ class AppSpec :
             signedIn: Boolean = true,
             onlineOnly: Boolean = true,
             openedRoute: Any? = null,
+            user: UserInfo = testUser,
             test: suspend ComposeUiTest.(FakeAuthSession) -> Unit,
         ) {
             server.put(Material.ENTITY, Material.serializer(), material())
             val scope = CoroutineScope(Job() + Dispatchers.Main)
-            val session = FakeAuthSession(signedIn)
+            val session = FakeAuthSession(signedIn, user)
             val container = AppContainer(platform(server, session, onlineOnly), scope)
             try {
                 runComposeUiTest {
@@ -224,7 +238,7 @@ class AppSpec :
                 type(field(Res.string.inventory_tag_id), "A1")
 
                 click(hasContentDescription(text(Res.string.core_back)))
-                click(button(Res.string.inventory_discard_action))
+                click(button(Res.string.core_discard_action))
 
                 waitUntilAtLeastOneExists(hasText(text(Res.string.inventory_empty)), TIMEOUT)
             }
@@ -474,6 +488,75 @@ class AppSpec :
                 waitUntilAtLeastOneExists(hasText(text(Res.string.inventory_empty)), TIMEOUT)
 
                 onNode(hasText("A1")).assertDoesNotExist()
+            }
+        }
+
+        test("a member of a club can switch to its gear and add something there") {
+            val server = FakeServer()
+            server.put(gearItem("i1", tagId = "Mine"))
+            server.addClub("club", name = "Alpine club")
+            server.put(gearItem("i2", tagId = "Shared", owner = OwnerRef.club("club")))
+            server.join("club")
+            appTest(server) {
+                type(hasSetTextAction() and hasText(text(Res.string.inventory_search)), "min")
+                onNode(hasText("Shared")).assertDoesNotExist()
+
+                click(button(Res.string.clubs_own_gear))
+                click(hasText("Alpine club") and hasClickAction())
+                waitUntilAtLeastOneExists(hasText("Shared"), TIMEOUT)
+                onNode(hasText("Mine")).assertDoesNotExist()
+
+                click(hasContentDescription(text(Res.string.inventory_add)))
+                waitUntilAtLeastOneExists(hasText(text(Res.string.clubs_owner, "Alpine club")), TIMEOUT)
+                // Another inventory may use the same tag.
+                type(field(Res.string.inventory_tag_id), "Mine")
+                choose(Res.string.inventory_category, text(Res.string.inventory_category_rope))
+                choose(Res.string.inventory_material, material().name)
+                onNode(hasText(text(Res.string.inventory_tag_duplicate))).assertDoesNotExist()
+                click(button(Res.string.core_save))
+                waitUntil(timeoutMillis = TIMEOUT) { server.pushed.isNotEmpty() }
+                val id =
+                    server.pushed
+                        .single()
+                        .single()
+                        .recordId
+                server.item(id)?.owner shouldBe OwnerRef.club("club")
+
+                server.leave("club")
+                click(hasContentDescription(text(Res.string.account_title)))
+                click(button(Res.string.account_sync_now))
+                click(hasContentDescription(text(Res.string.core_back)))
+                waitUntilDoesNotExist(hasText("Shared"), TIMEOUT)
+                waitUntilAtLeastOneExists(hasText(text(Res.string.app_name)), TIMEOUT)
+            }
+        }
+
+        test("an admin can create a club and choose its members") {
+            val server = FakeServer()
+            appTest(server, user = testUser.copy(roles = setOf(Roles.ADMIN))) {
+                click(hasContentDescription(text(Res.string.account_title)))
+                click(button(Res.string.clubs_title))
+                click(hasContentDescription(text(Res.string.clubs_add)))
+                click(button(Res.string.core_save))
+                waitUntilAtLeastOneExists(hasText(text(Res.string.clubs_name_invalid)), TIMEOUT)
+                type(field(Res.string.clubs_name), "Alpine club")
+                click(hasText(testUser.username) and isToggleable())
+                click(button(Res.string.core_save))
+                click(hasText("Alpine club"))
+                waitUntilAtLeastOneExists(hasText(text(Res.string.clubs_edit_title)), TIMEOUT)
+                onNode(hasText(testUser.username) and isToggleable()).assertIsOn()
+
+                repeat(times = 3) { click(hasContentDescription(text(Res.string.core_back))) }
+                click(button(Res.string.clubs_own_gear))
+                waitUntilAtLeastOneExists(hasText("Alpine club"), TIMEOUT)
+            }
+        }
+
+        test("nobody else is offered to manage clubs") {
+            appTest {
+                click(hasContentDescription(text(Res.string.account_title)))
+                waitUntilAtLeastOneExists(button(Res.string.account_logout), TIMEOUT)
+                onNode(button(Res.string.clubs_title)).assertDoesNotExist()
             }
         }
 

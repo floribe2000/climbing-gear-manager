@@ -16,7 +16,7 @@ import kotlin.io.path.Path
 /** Installed apps keep their data. Above all, changes that were not sent yet must survive every update. */
 class DatabaseMigrationSpec :
     FunSpec({
-        val newestVersion = 2
+        val newestVersion = 3
 
         test("a database of the first version can be opened") {
             val file = tempdir().toPath().resolve("gear.db")
@@ -53,6 +53,10 @@ class DatabaseMigrationSpec :
                     .kitDao()
                     .all()
                     .first()
+                    .shouldBeEmpty()
+                database
+                    .clubDao()
+                    .joinedClubIds()
                     .shouldBeEmpty()
             } finally {
                 database.close()

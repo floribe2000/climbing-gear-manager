@@ -11,6 +11,7 @@ import com.floribe2000.climbinggear.contract.inspections.InspectionOutcome
 import com.floribe2000.climbinggear.contract.inspections.InspectionRules
 import com.floribe2000.climbinggear.contract.inventory.GearItem
 import com.floribe2000.climbinggear.core.Ids
+import com.floribe2000.climbinggear.core.ownership.OwnerRef
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.datetime.LocalDate
@@ -89,7 +90,7 @@ class InspectionSyncHandler(
 ) : SyncHandler<Inspection>(Inspection.ENTITY, Inspection.serializer()) {
     override suspend fun save(record: Inspection) = dao.save(record.toEntity(serverUpdatedAt = record.updatedAt))
 
-    override suspend fun localIds(): List<String> = dao.ids()
+    override suspend fun localIds(owner: OwnerRef): List<String> = dao.ids(owner.type, owner.id)
 
     override suspend fun remove(id: String) = dao.remove(id)
 

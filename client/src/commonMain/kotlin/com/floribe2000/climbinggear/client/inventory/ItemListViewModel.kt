@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.floribe2000.climbinggear.client.clubs.api.Inventories
 import com.floribe2000.climbinggear.client.core.sync.SyncEngine
 import com.floribe2000.climbinggear.client.core.sync.SyncState
 import com.floribe2000.climbinggear.client.core.ui.Today
@@ -16,7 +17,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 /** @property items null while loading */
 data class ItemListState(
@@ -29,6 +32,7 @@ data class ItemListState(
 class ItemListViewModel(
     repository: InventoryRepository,
     kits: KitRepository,
+    private val inventories: Inventories,
     materials: MaterialQueries,
     private val engine: SyncEngine,
     private val savedState: SavedStateHandle,
@@ -41,12 +45,24 @@ class ItemListViewModel(
 
     val state: StateFlow<ItemListState> =
         combine(
-            itemsWithStatus(repository, materials, today),
+            itemsWithStatus(repository.items(), materials, today),
             kits.kits(),
             engine.canEdit,
             engine.state,
             ::ItemListState,
         ).stateIn(viewModelScope, SharingStarted.Eagerly, ItemListState())
+
+    /** The club whose items are shown, or null for the user's own ones. */
+    val clubId: String? get() = inventories.chosen.value.clubId
+
+    init {
+        viewModelScope.launch {
+            // What was searched for in one inventory would only hide the items of the next one.
+            inventories.chosen.drop(1).collect {
+                change { ItemListOptions(sort = it.sort, isGrouped = it.isGrouped) }
+            }
+        }
+    }
 
     fun change(update: (ItemListOptions) -> ItemListOptions) {
         options = update(options)

@@ -71,8 +71,11 @@ interface InspectionDao {
     @Query("SELECT * FROM inspection WHERE id = :id")
     suspend fun find(id: String): InspectionEntity?
 
-    @Query("SELECT id FROM inspection")
-    suspend fun ids(): List<String>
+    @Query("SELECT id FROM inspection WHERE ownerType = :ownerType AND ownerId = :ownerId")
+    suspend fun ids(
+        ownerType: OwnerType,
+        ownerId: String,
+    ): List<String>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun save(inspection: InspectionEntity)

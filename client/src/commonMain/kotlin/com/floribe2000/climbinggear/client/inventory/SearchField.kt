@@ -1,0 +1,38 @@
+package com.floribe2000.climbinggear.client.inventory
+
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import com.floribe2000.climbinggear.client.resources.Res
+import com.floribe2000.climbinggear.client.resources.core_clear
+import com.floribe2000.climbinggear.client.resources.ic_close
+import com.floribe2000.climbinggear.client.resources.ic_search
+import com.floribe2000.climbinggear.client.resources.inventory_search
+import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.stringResource
+
+@Composable
+internal fun SearchField(
+    query: String,
+    onSearch: (String) -> Unit,
+) {
+    OutlinedTextField(
+        value = query,
+        onValueChange = onSearch,
+        singleLine = true,
+        placeholder = { Text(stringResource(Res.string.inventory_search)) },
+        leadingIcon = { Icon(painterResource(Res.drawable.ic_search), contentDescription = null) },
+        trailingIcon = {
+            if (query.isNotEmpty()) {
+                IconButton(onClick = { onSearch("") }) {
+                    Icon(painterResource(Res.drawable.ic_close), stringResource(Res.string.core_clear))
+                }
+            }
+        },
+        modifier = Modifier.fillMaxWidth(),
+    )
+}

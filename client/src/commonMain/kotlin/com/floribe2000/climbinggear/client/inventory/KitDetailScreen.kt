@@ -23,7 +23,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.floribe2000.climbinggear.client.clubs.api.OwnerNote
 import com.floribe2000.climbinggear.client.core.ui.ConfirmDialog
+import com.floribe2000.climbinggear.client.core.ui.Loading
+import com.floribe2000.climbinggear.client.core.ui.Message
 import com.floribe2000.climbinggear.client.core.ui.Screen
 import com.floribe2000.climbinggear.client.resources.Res
 import com.floribe2000.climbinggear.client.resources.core_delete
@@ -101,6 +104,7 @@ internal fun KitDetailScreen(
 @Composable
 private fun KitSummary(kit: KitWithItems) {
     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        OwnerNote(kit.kit.owner)
         kit.kit.description?.let { Text(it) }
         if (kit.items.isEmpty()) {
             Text(stringResource(Res.string.inventory_kit_without_items))

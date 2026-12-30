@@ -1,0 +1,67 @@
+package com.floribe2000.climbinggear.client.clubs.api
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.floribe2000.climbinggear.client.resources.Res
+import com.floribe2000.climbinggear.client.resources.clubs_own_gear
+import com.floribe2000.climbinggear.client.resources.clubs_switch
+import com.floribe2000.climbinggear.client.resources.ic_expand
+import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.koinInject
+
+/**
+ * The title of a list that shows one inventory. Members of a club can choose another one here.
+ *
+ * @param title shown to users without a club, who have nothing to choose
+ */
+@Composable
+fun InventorySwitcher(title: String) {
+    val inventories = koinInject<Inventories>()
+    val clubs by inventories.clubs.collectAsStateWithLifecycle()
+    val chosen by inventories.chosen.collectAsStateWithLifecycle()
+    var expanded by remember { mutableStateOf(false) }
+    if (clubs.isEmpty()) return Text(title)
+    val ownGear = stringResource(Res.string.clubs_own_gear)
+    Box {
+        Row(
+            Modifier.clickable(
+                onClickLabel = stringResource(Res.string.clubs_switch),
+                role = Role.DropdownList,
+                onClick = { expanded = true },
+            ),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                clubs.find { it.id == chosen.clubId }?.name ?: ownGear,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            Icon(painterResource(Res.drawable.ic_expand), contentDescription = null)
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            fun choose(clubId: String?) {
+                inventories.choose(clubId)
+                expanded = false
+            }
+            DropdownMenuItem(text = { Text(ownGear) }, onClick = { choose(null) })
+            clubs.forEach { club -> DropdownMenuItem(text = { Text(club.name) }, onClick = { choose(club.id) }) }
+        }
+    }
+}

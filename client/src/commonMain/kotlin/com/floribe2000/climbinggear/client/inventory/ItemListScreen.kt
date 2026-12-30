@@ -29,7 +29,11 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.floribe2000.climbinggear.client.clubs.api.InventorySwitcher
+import com.floribe2000.climbinggear.client.core.ui.AddButton
 import com.floribe2000.climbinggear.client.core.ui.FilterChoice
+import com.floribe2000.climbinggear.client.core.ui.Loading
+import com.floribe2000.climbinggear.client.core.ui.Message
 import com.floribe2000.climbinggear.client.core.ui.Screen
 import com.floribe2000.climbinggear.client.resources.Res
 import com.floribe2000.climbinggear.client.resources.app_name
@@ -51,22 +55,24 @@ import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
-/** All items of the user, which is the start screen. */
+/** All items of the chosen inventory, which is the start screen. */
 @Composable
 internal fun ItemListScreen(
     onOpenItem: (id: String) -> Unit,
-    onAddItem: () -> Unit,
+    onAddItem: (clubId: String?) -> Unit,
     actions: @Composable () -> Unit,
 ) {
     val viewModel = koinViewModel<ItemListViewModel>()
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val title = stringResource(Res.string.app_name)
     Screen(
-        title = stringResource(Res.string.app_name),
+        title = title,
         onBack = null,
+        titleContent = { InventorySwitcher(title) },
         actions = { actions() },
         floatingActionButton = {
             if (state.canAdd) {
-                AddButton(stringResource(Res.string.inventory_add), onAddItem)
+                AddButton(stringResource(Res.string.inventory_add)) { onAddItem(viewModel.clubId) }
             }
         },
     ) {

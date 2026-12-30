@@ -29,9 +29,10 @@ fun gearItem(
     id: String,
     tagId: String = "A12",
     condition: Condition = Condition.GOOD,
+    owner: OwnerRef = OwnerRef.user(testUser.id),
 ) = GearItem(
     id = id,
-    owner = OwnerRef.user(testUser.id),
+    owner = owner,
     tagId = tagId,
     category = Category.CARABINER,
     materialId = material().id,

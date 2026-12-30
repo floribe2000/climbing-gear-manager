@@ -15,6 +15,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.floribe2000.climbinggear.client.clubs.api.InventorySwitcher
+import com.floribe2000.climbinggear.client.core.ui.AddButton
+import com.floribe2000.climbinggear.client.core.ui.Loading
+import com.floribe2000.climbinggear.client.core.ui.Message
 import com.floribe2000.climbinggear.client.core.ui.Screen
 import com.floribe2000.climbinggear.client.resources.Res
 import com.floribe2000.climbinggear.client.resources.inventory_kit_add
@@ -24,24 +28,26 @@ import com.floribe2000.climbinggear.client.resources.inventory_kits_title
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
-/** All kits of the user. */
+/** All kits of the chosen inventory. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun KitListScreen(
     onOpenKit: (id: String) -> Unit,
-    onAddKit: () -> Unit,
+    onAddKit: (clubId: String?) -> Unit,
     actions: @Composable () -> Unit,
 ) {
     val viewModel = koinViewModel<KitListViewModel>()
     val state by viewModel.state.collectAsStateWithLifecycle()
     val kits = state.kits
     val isLoading = kits == null || (kits.isEmpty() && state.sync.isFirstSync)
+    val title = stringResource(Res.string.inventory_kits_title)
     Screen(
-        title = stringResource(Res.string.inventory_kits_title),
+        title = title,
         onBack = null,
+        titleContent = { InventorySwitcher(title) },
         actions = { actions() },
         floatingActionButton = {
-            if (state.canAdd) AddButton(stringResource(Res.string.inventory_kit_add), onAddKit)
+            if (state.canAdd) AddButton(stringResource(Res.string.inventory_kit_add)) { onAddKit(viewModel.clubId) }
         },
     ) {
         PullToRefreshBox(

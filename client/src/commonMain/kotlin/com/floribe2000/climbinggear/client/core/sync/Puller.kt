@@ -1,0 +1,143 @@
+package com.floribe2000.climbinggear.client.core.sync
+
+import co.touchlab.kermit.Logger
+import com.floribe2000.climbinggear.client.core.database.ClubSyncStateEntity
+import com.floribe2000.climbinggear.client.core.database.LocalTransactions
+import com.floribe2000.climbinggear.client.core.database.SyncDao
+import com.floribe2000.climbinggear.client.core.database.SyncStateEntity
+import com.floribe2000.climbinggear.client.core.net.ApiException
+import com.floribe2000.climbinggear.core.ownership.OwnerRef
+import com.floribe2000.climbinggear.core.sync.PullResponse
+import com.floribe2000.climbinggear.core.sync.SyncApi
+import kotlin.time.Clock
+
+private val log = Logger.withTag("sync")
+
+/**
+ * Reads what is new on the server: the user's own stream, then the stream of every club of the user.
+ *
+ * Every stream has its own cursor, because a user can join a club whose records are older than the last pull.
+ */
+internal class Puller(
+    private val api: SyncApiClient,
+    private val dao: SyncDao,
+    private val transactions: LocalTransactions,
+    private val records: LocalRecords,
+    private val user: OwnerRef,
+    private val joinedClubs: JoinedClubs,
+    private val appVersion: String,
+    private val clock: Clock,
+) {
+    suspend fun pull() {
+        pull(user)
+        // The user's own stream contains the memberships, so they are up to date now.
+        val joined = joinedClubs.clubIds()
+        dao.syncedClubIds().filter { it !in joined }.forEach { removeClub(it) }
+        joined.forEach { pullClub(it) }
+        dao.markSynced(clock.now())
+    }
+
+    /** There are no tombstones for this, because the club still has its records. */
+    private suspend fun removeClub(clubId: String) =
+        transactions.write {
+            log.i { "Removing the records of the club $clubId" }
+            records.removeAllOf(OwnerRef.club(clubId))
+            dao.removeClubState(clubId)
+        }
+
+    private suspend fun pullClub(clubId: String) {
+        try {
+            pull(OwnerRef.club(clubId))
+        } catch (failure: ApiException.Failed) {
+            // The user has just left the club, or the server was reset to a version without clubs. The next
+            // synchronisation finds out. Until then everything else goes on.
+            if (failure.status != HTTP_FORBIDDEN && failure.status != HTTP_NOT_FOUND) throw failure
+            log.w { "Skipped the club $clubId, status ${failure.status}" }
+        }
+    }
+
+    private suspend fun pull(owner: OwnerRef) {
+        val cursor = cursor(owner)
+        if (cursor == SyncApi.INITIAL_CURSOR || !pullChanges(owner, cursor)) pullEverything(owner)
+    }
+
+    /** @return false if the server wants the client to pull everything instead */
+    private suspend fun pullChanges(
+        owner: OwnerRef,
+        since: Long,
+    ): Boolean {
+        var cursor = since
+        while (true) {
+            val answer = pullPage(owner, cursor)
+            if (answer.resync) return false
+            transactions.write {
+                answer.changes.forEach { records.apply(it) }
+                saveCursor(owner, answer.next)
+            }
+            cursor = answer.next
+            if (!answer.hasMore) return true
+        }
+    }
+
+    /**
+     * Reads all records of [owner] and removes local ones that the server does not have.
+     *
+     * The cursor is only stored at the end. If this is interrupted, it starts from the beginning the next time.
+     */
+    private suspend fun pullEverything(owner: OwnerRef) {
+        // Before the first record arrives, so that the records of a club can be found again after leaving it.
+        saveCursor(owner, SyncApi.INITIAL_CURSOR)
+        val received = mutableSetOf<Pair<String, String>>()
+        var cursor = SyncApi.INITIAL_CURSOR
+        do {
+            val answer = pullPage(owner, cursor)
+            transactions.write { answer.changes.forEach { records.apply(it) } }
+            answer.changes.mapNotNullTo(received) { change -> change.recordId?.let { change.entity to it } }
+            cursor = answer.next
+        } while (answer.hasMore)
+        transactions.write {
+            records.removeAllOf(owner, except = received)
+            saveCursor(owner, cursor)
+        }
+    }
+
+    private suspend fun pullPage(
+        owner: OwnerRef,
+        cursor: Long,
+    ): PullResponse {
+        val answer = api.pull(owner, cursor)
+        if (answer.hasMore && answer.next <= cursor) throw ApiException.Failed(HTTP_OK, "cursor does not advance")
+        log.d { "Pulled ${answer.changes.size} changes" }
+        return answer
+    }
+
+    private suspend fun cursor(owner: OwnerRef): Long {
+        val clubId = owner.clubId
+        val (cursor, version) =
+            if (clubId == null) {
+                dao.state().let { it?.cursor to it?.appVersion }
+            } else {
+                dao.clubState(clubId).let { it?.cursor to it?.appVersion }
+            }
+        // Another app version may have skipped or simplified something that this one understands.
+        return cursor?.takeIf { version == appVersion } ?: SyncApi.INITIAL_CURSOR
+    }
+
+    private suspend fun saveCursor(
+        owner: OwnerRef,
+        cursor: Long,
+    ) {
+        val clubId = owner.clubId
+        if (clubId == null) {
+            dao.saveState(SyncStateEntity(cursor = cursor, appVersion = appVersion, syncedAt = dao.state()?.syncedAt))
+        } else {
+            dao.saveClubState(ClubSyncStateEntity(clubId, cursor, appVersion))
+        }
+    }
+
+    private companion object {
+        const val HTTP_OK = 200
+        const val HTTP_FORBIDDEN = 403
+        const val HTTP_NOT_FOUND = 404
+    }
+}

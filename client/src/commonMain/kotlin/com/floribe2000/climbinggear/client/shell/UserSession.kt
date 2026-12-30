@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
 import com.floribe2000.climbinggear.client.account.AccountGate
 import com.floribe2000.climbinggear.client.account.accountModule
+import com.floribe2000.climbinggear.client.clubs.clubsModule
 import com.floribe2000.climbinggear.client.core.database.LocalTransactions
 import com.floribe2000.climbinggear.client.core.database.SessionTransactions
 import com.floribe2000.climbinggear.client.core.net.ApiClient
@@ -19,6 +20,7 @@ import com.floribe2000.climbinggear.client.inventory.inventoryModule
 import com.floribe2000.climbinggear.contract.account.AccountApi
 import com.floribe2000.climbinggear.contract.account.MeResponse
 import com.floribe2000.climbinggear.contract.account.UserInfo
+import com.floribe2000.climbinggear.core.ownership.OwnerRef
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -52,6 +54,7 @@ class UserSession(
             modules(
                 coreModule(platform),
                 accountModule(),
+                clubsModule(),
                 gearConfigModule(),
                 inspectionsModule(),
                 inventoryModule(),
@@ -64,6 +67,7 @@ class UserSession(
         module {
             single { user }
             single { platform.session }
+            single { platform.api }
             single { platform.syncPolicy }
             single { Today() }
             single<LocalTransactions> { SessionTransactions(database, scope) }
@@ -76,16 +80,19 @@ class UserSession(
             single { database.gearItemDao() }
             single { database.inspectionDao() }
             single { database.kitDao() }
+            single { database.clubDao() }
             single { Outbox(get()) }
             single<SyncGate> {
                 AccountGate(user, platform.session, platform.userUpdates, platform.versionCode) { platform.api.me() }
             }
             single {
                 Synchronizer(
-                    api = SyncApiClient(platform.api),
+                    api = SyncApiClient(get()),
                     dao = get(),
                     transactions = get(),
                     handlers = getAll(),
+                    user = OwnerRef.user(user.id),
+                    joinedClubs = get(),
                     appVersion = platform.versionName,
                 )
             }

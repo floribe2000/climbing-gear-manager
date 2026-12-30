@@ -1,4 +1,4 @@
-package com.floribe2000.climbinggear.client.inventory
+package com.floribe2000.climbinggear.client.core.ui
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,20 +17,11 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import com.floribe2000.climbinggear.client.core.sync.SyncEngine
-import com.floribe2000.climbinggear.client.core.ui.BackInterceptor
-import com.floribe2000.climbinggear.client.core.ui.ConfirmDialog
-import com.floribe2000.climbinggear.client.core.ui.Screen
 import com.floribe2000.climbinggear.client.resources.Res
+import com.floribe2000.climbinggear.client.resources.core_discard_action
+import com.floribe2000.climbinggear.client.resources.core_discard_explanation
+import com.floribe2000.climbinggear.client.resources.core_discard_title
 import com.floribe2000.climbinggear.client.resources.core_save
-import com.floribe2000.climbinggear.client.resources.inventory_discard_action
-import com.floribe2000.climbinggear.client.resources.inventory_discard_explanation
-import com.floribe2000.climbinggear.client.resources.inventory_discard_title
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.mapNotNull
-import kotlinx.coroutines.flow.onEach
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -39,19 +30,18 @@ import org.jetbrains.compose.resources.stringResource
  * @param isChanged whether there is something to lose
  * @param problems why the last attempt to save failed. Always visible, because the marked fields may be outside of the
  * visible part.
- * @param isMissing the record to edit does not exist, see [missingText]
+ * @param missing says that the record to edit does not exist, null while it may still arrive
  * @param content null while loading or if the record is missing
  */
 @Composable
-internal fun EditorScreen(
+fun EditorScreen(
     title: String,
     isChanged: Boolean,
     canSave: Boolean,
     problems: List<String>,
     onSave: () -> Unit,
     onClose: () -> Unit,
-    isMissing: Boolean,
-    missingText: String,
+    missing: String? = null,
     content: (@Composable () -> Unit)?,
 ) {
     var discarding by rememberSaveable { mutableStateOf(false) }
@@ -64,7 +54,7 @@ internal fun EditorScreen(
         },
     ) {
         if (content == null) {
-            if (isMissing) Message(missingText) else Loading()
+            if (missing == null) Loading() else Message(missing)
         } else {
             Column(Modifier.fillMaxSize().imePadding()) {
                 problems.forEach { EditorProblem(it) }
@@ -74,9 +64,9 @@ internal fun EditorScreen(
     }
     if (discarding) {
         ConfirmDialog(
-            title = stringResource(Res.string.inventory_discard_title),
-            text = stringResource(Res.string.inventory_discard_explanation),
-            confirmLabel = stringResource(Res.string.inventory_discard_action),
+            title = stringResource(Res.string.core_discard_title),
+            text = stringResource(Res.string.core_discard_explanation),
+            confirmLabel = stringResource(Res.string.core_discard_action),
             onConfirm = onClose,
             onDismiss = { discarding = false },
         )
@@ -92,13 +82,3 @@ private fun EditorProblem(text: String) =
         modifier =
             Modifier.padding(horizontal = 16.dp, vertical = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
     )
-
-/** Waits until [record] exists. Until then [onMissing] is told whether it is missing or may still arrive. */
-internal suspend fun <T : Any> SyncEngine.firstOf(
-    record: Flow<T?>,
-    onMissing: (Boolean) -> Unit,
-): T =
-    combine(record, state) { found, sync -> found to (found == null && !sync.isFirstSync) }
-        .onEach { (_, isMissing) -> onMissing(isMissing) }
-        .mapNotNull { (found) -> found }
-        .first()

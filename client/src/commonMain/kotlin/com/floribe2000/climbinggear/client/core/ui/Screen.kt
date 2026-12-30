@@ -28,6 +28,7 @@ private val widestContent = 720.dp
 /**
  * The frame of every screen. On wide windows the content stays in a column that is comfortable to read.
  *
+ * @param titleContent replaces the plain [title]
  * @param onBack null for the start screen, which has no way back
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -35,6 +36,7 @@ private val widestContent = 720.dp
 fun Screen(
     title: String,
     onBack: (() -> Unit)?,
+    titleContent: @Composable () -> Unit = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
     actions: @Composable RowScope.() -> Unit = {},
     floatingActionButton: @Composable () -> Unit = {},
     content: @Composable BoxScope.() -> Unit,
@@ -42,7 +44,7 @@ fun Screen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                title = titleContent,
                 navigationIcon = {
                     if (onBack != null) {
                         IconButton(onClick = onBack) {

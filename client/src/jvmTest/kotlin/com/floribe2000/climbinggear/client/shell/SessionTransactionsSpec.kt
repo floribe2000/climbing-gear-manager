@@ -12,6 +12,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 class SessionTransactionsSpec :
@@ -39,7 +40,11 @@ class SessionTransactionsSpec :
             mayContinue.complete(Unit)
             session.children.forEach { it.join() }
 
-            database.gearItemDao().ids() shouldContainExactly listOf("i1")
+            database
+                .gearItemDao()
+                .all()
+                .first()
+                .map { it.id } shouldContainExactly listOf("i1")
         }
 
         test("the end of the session waits for a running transaction and undoes it") {
@@ -57,7 +62,11 @@ class SessionTransactionsSpec :
 
             session.cancelAndJoin()
 
-            database.gearItemDao().ids() shouldBe emptyList()
+            database
+                .gearItemDao()
+                .all()
+                .first()
+                .map { it.id } shouldBe emptyList()
         }
 
         test("the caller gets the failure, and the next transaction works") {

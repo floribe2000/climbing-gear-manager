@@ -14,7 +14,7 @@ import com.floribe2000.climbinggear.client.inventory.KitListScreen
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-/** All items of the user. */
+/** All items of the chosen inventory. */
 @Serializable
 @SerialName("items")
 data object ItemsRoute
@@ -28,15 +28,18 @@ data class ItemRoute(
 /**
  * @property id null to create a new item
  * @property copyOf id of the item whose general properties the new one gets
+ * @property clubId the club that a new item belongs to, or null for the user. A copy belongs to the same owner as the
+ * original.
  */
 @Serializable
 @SerialName("edit-item")
 data class ItemEditorRoute(
     val id: String? = null,
     val copyOf: String? = null,
+    val clubId: String? = null,
 )
 
-/** All kits of the user. */
+/** All kits of the chosen inventory. */
 @Serializable
 @SerialName("kits")
 data object KitsRoute
@@ -47,11 +50,15 @@ data class KitRoute(
     val id: String,
 )
 
-/** @property id null to create a new kit */
+/**
+ * @property id null to create a new kit
+ * @property clubId the club that a new kit belongs to, or null for the user
+ */
 @Serializable
 @SerialName("edit-kit")
 data class KitEditorRoute(
     val id: String? = null,
+    val clubId: String? = null,
 )
 
 /** @param listActions further buttons at the top of the lists */
@@ -62,7 +69,7 @@ fun NavGraphBuilder.inventoryGraph(
     composable<ItemsRoute> {
         ItemListScreen(
             onOpenItem = { navigation.navigate(ItemRoute(it)) },
-            onAddItem = { navigation.navigate(ItemEditorRoute()) },
+            onAddItem = { clubId -> navigation.navigate(ItemEditorRoute(clubId = clubId)) },
             actions = listActions,
         )
     }
@@ -102,7 +109,7 @@ private fun NavGraphBuilder.kitGraph(
     composable<KitsRoute> {
         KitListScreen(
             onOpenKit = { navigation.navigate(KitRoute(it)) },
-            onAddKit = { navigation.navigate(KitEditorRoute()) },
+            onAddKit = { clubId -> navigation.navigate(KitEditorRoute(clubId = clubId)) },
             actions = listActions,
         )
     }
@@ -117,7 +124,7 @@ private fun NavGraphBuilder.kitGraph(
     }
     composable<KitEditorRoute> { entry ->
         KitEditorScreen(
-            kitId = entry.toRoute<KitEditorRoute>().id,
+            route = entry.toRoute<KitEditorRoute>(),
             onClose = { navigation.popBackStack<KitEditorRoute>(inclusive = true) },
         )
     }

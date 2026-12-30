@@ -12,6 +12,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.floribe2000.climbinggear.client.clubs.api.OwnerNote
+import com.floribe2000.climbinggear.client.core.ui.EditorScreen
 import com.floribe2000.climbinggear.client.core.ui.FormTextField
 import com.floribe2000.climbinggear.client.inventory.api.ItemEditorRoute
 import com.floribe2000.climbinggear.client.resources.Res
@@ -50,8 +52,7 @@ internal fun ItemEditorScreen(
             ),
         onSave = save,
         onClose = onClose,
-        isMissing = viewModel.isMissing,
-        missingText = stringResource(Res.string.inventory_not_found),
+        missing = stringResource(Res.string.inventory_not_found).takeIf { viewModel.isMissing },
         content = state?.let { { EditorFields(it, isNew = route.id == null, viewModel::change, save) } },
     )
 }
@@ -70,6 +71,7 @@ private fun EditorFields(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        OwnerNote(state.owner)
         IdentityFields(state, isNew, onChange)
         DescriptionFields(state, onChange)
         ConditionFields(state, onChange)

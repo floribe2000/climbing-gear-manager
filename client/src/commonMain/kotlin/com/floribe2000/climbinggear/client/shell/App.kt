@@ -38,6 +38,7 @@ import com.floribe2000.climbinggear.client.account.api.AccountRoute
 import com.floribe2000.climbinggear.client.account.api.AuthState
 import com.floribe2000.climbinggear.client.account.api.LoginScreen
 import com.floribe2000.climbinggear.client.account.api.accountGraph
+import com.floribe2000.climbinggear.client.clubs.api.clubGraph
 import com.floribe2000.climbinggear.client.core.sync.SyncEngine
 import com.floribe2000.climbinggear.client.core.sync.SyncNotice
 import com.floribe2000.climbinggear.client.core.ui.GearTheme
@@ -122,6 +123,7 @@ private fun SignedInApp(
                         listActions = { AccountButton(sync.rejectedChanges) { navigation.navigate(AccountRoute) } },
                     )
                     accountGraph(navigation, container.platform.versionName)
+                    clubGraph(navigation)
                 }
                 SnackbarHost(snackbars, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
             }

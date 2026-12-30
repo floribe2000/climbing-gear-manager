@@ -23,7 +23,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.floribe2000.climbinggear.client.clubs.api.OwnerNote
 import com.floribe2000.climbinggear.client.core.ui.ConfirmDialog
+import com.floribe2000.climbinggear.client.core.ui.Loading
 import com.floribe2000.climbinggear.client.core.ui.Screen
 import com.floribe2000.climbinggear.client.core.ui.formatDate
 import com.floribe2000.climbinggear.client.inspections.api.ItemInspections
@@ -43,7 +45,6 @@ import com.floribe2000.climbinggear.client.resources.inventory_edit
 import com.floribe2000.climbinggear.client.resources.inventory_first_use_date
 import com.floribe2000.climbinggear.client.resources.inventory_kits_title
 import com.floribe2000.climbinggear.client.resources.inventory_lifetime
-import com.floribe2000.climbinggear.client.resources.inventory_loading
 import com.floribe2000.climbinggear.client.resources.inventory_manufacture_date
 import com.floribe2000.climbinggear.client.resources.inventory_material
 import com.floribe2000.climbinggear.client.resources.inventory_missing_data
@@ -99,7 +100,7 @@ internal fun ItemDetailScreen(
         ) {
             when {
                 row != null -> ItemDetails(row, state.kits, state.hasDuplicateTag)
-                state.isLoading -> Text(stringResource(Res.string.inventory_loading))
+                state.isLoading -> Loading()
                 else -> Text(stringResource(Res.string.inventory_not_found))
             }
         }
@@ -127,6 +128,7 @@ private fun ItemDetails(
         Text(itemTitle(item), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
         StatusChip(row.status)
     }
+    OwnerNote(item.owner)
     if (hasDuplicateTag) Warning(stringResource(Res.string.inventory_tag_duplicate))
     if (row.isMissingData) Warning(stringResource(Res.string.inventory_missing_data))
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

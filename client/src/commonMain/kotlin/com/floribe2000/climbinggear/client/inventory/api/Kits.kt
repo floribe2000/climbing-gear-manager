@@ -5,6 +5,6 @@ import kotlinx.coroutines.flow.Flow
 
 /** What other slices may do with kits. */
 interface Kits {
-    /** All kits, sorted for display. */
-    fun kits(): Flow<List<Kit>>
+    /** The kits of the user and of all clubs, sorted for display. */
+    fun allKits(): Flow<List<Kit>>
 }

@@ -10,7 +10,11 @@
     <string name="core_collapse">Collapse</string>
     <string name="core_decimal_separator">.</string>
     <string name="core_delete">Delete</string>
+    <string name="core_discard_action">Discard</string>
+    <string name="core_discard_explanation">Your changes have not been saved.</string>
+    <string name="core_discard_title">Discard changes?</string>
     <string name="core_expand">Expand</string>
+    <string name="core_loading">Loading…</string>
     <string name="core_none">None</string>
     <string name="core_ok">OK</string>
     <string name="core_retry">Try again</string>
@@ -18,7 +22,7 @@
 
     <string name="sync_changes_paused">No connection to the server. You can read everything, but not change anything.</string>
     <string name="sync_failed">Synchronisation failed. The app will try again.</string>
-    <string name="sync_notice_overwrote">Your change replaced a newer one from another device.</string>
+    <string name="sync_notice_overwrote">Your change replaced a newer one from another device or club member.</string>
     <string name="sync_notice_rejected">The server refused a change. You can find details in your account.</string>
     <string name="sync_offline">Offline. Your changes are saved on this device and sent later.</string>
     <string name="sync_session_expired">Your session has expired.</string>
@@ -52,6 +56,21 @@
     <string name="account_synced_at">Last synchronised: %1$s</string>
     <string name="account_syncing">Synchronising…</string>
     <string name="account_title">Account</string>
+
+    <string name="clubs_add">Add club</string>
+    <string name="clubs_edit_title">Edit club</string>
+    <string name="clubs_empty">There are no clubs yet.</string>
+    <string name="clubs_load_failed">The clubs could not be loaded. This page needs a connection to the server.</string>
+    <string name="clubs_member_count">Members: %1$d</string>
+    <string name="clubs_members">Members</string>
+    <string name="clubs_members_hint">Members can see, change and check all gear of the club. Only people who have signed in at least once are listed.</string>
+    <string name="clubs_name">Name</string>
+    <string name="clubs_name_invalid">Please enter a name.</string>
+    <string name="clubs_own_gear">My gear</string>
+    <string name="clubs_owner">Club: %1$s</string>
+    <string name="clubs_save_failed">The club was not saved. Please check your connection and try again.</string>
+    <string name="clubs_switch">Choose whose gear is shown</string>
+    <string name="clubs_title">Clubs</string>
 
     <string name="inspections_check_action">Mark as checked</string>
     <string name="inspections_check_damaged">This item is marked as damaged. Only continue if it has been repaired. Its condition changes to good.</string>
@@ -101,15 +120,12 @@
     <string name="inventory_count">Number of items</string>
     <string name="inventory_count_hint">More than one creates identical items with consecutive tag IDs.</string>
     <string name="inventory_count_result">Creates %1$s to %2$s</string>
-    <string name="inventory_delete_explanation">Delete %1$s? It disappears from all your devices.</string>
+    <string name="inventory_delete_explanation">Delete %1$s? It disappears from all devices.</string>
     <string name="inventory_delete_title">Delete item</string>
-    <string name="inventory_discard_action">Discard</string>
-    <string name="inventory_discard_explanation">Your changes have not been saved.</string>
-    <string name="inventory_discard_title">Discard changes?</string>
     <string name="inventory_edit">Edit</string>
     <string name="inventory_editor_add_title">New item</string>
     <string name="inventory_editor_edit_title">Edit item</string>
-    <string name="inventory_empty">You have not added any gear yet.</string>
+    <string name="inventory_empty">There is no gear here yet.</string>
     <string name="inventory_error_invalid">Please check this value.</string>
     <string name="inventory_error_number">Please enter a number from %1$d to %2$d.</string>
     <string name="inventory_error_required">Please fill in this field.</string>
@@ -142,7 +158,6 @@
     <string name="inventory_kits_empty">No kits yet. A kit is a list of items that you take with you together, for example your alpine rack.</string>
     <string name="inventory_kits_title">Kits</string>
     <string name="inventory_lifetime">Lifetime in days from manufacture</string>
-    <string name="inventory_loading">Loading your gear…</string>
     <string name="inventory_manufacture_date">Manufactured on</string>
     <string name="inventory_material">Material</string>
     <string name="inventory_materials_missing">The materials are loaded when the app synchronises for the first time.</string>

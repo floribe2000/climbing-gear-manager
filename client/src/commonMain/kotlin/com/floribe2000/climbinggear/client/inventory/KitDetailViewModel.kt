@@ -30,7 +30,7 @@ class KitDetailViewModel(
 ) : ViewModel(scope) {
     val state: StateFlow<KitDetailState> =
         combine(
-            kitsWithItems(kits.kits(), itemsWithStatus(inventory, materials, today)),
+            kitsWithItems(kits.allKits(), itemsWithStatus(inventory.allItems(), materials, today)),
             engine.canEdit,
             engine.state,
         ) { all, canEdit, sync ->

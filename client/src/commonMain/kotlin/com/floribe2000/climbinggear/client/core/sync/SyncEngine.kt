@@ -18,7 +18,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
@@ -201,3 +204,13 @@ class SyncEngine(
         const val MAX_DOUBLINGS = 10
     }
 }
+
+/** Waits until [record] exists. Until then [onMissing] is told whether it is missing or may still arrive. */
+suspend fun <T : Any> SyncEngine.firstOf(
+    record: Flow<T?>,
+    onMissing: (Boolean) -> Unit,
+): T =
+    combine(record, state) { found, sync -> found to (found == null && !sync.isFirstSync) }
+        .onEach { (_, isMissing) -> onMissing(isMissing) }
+        .mapNotNull { (found) -> found }
+        .first()
