@@ -4,6 +4,8 @@ import com.floribe2000.climbinggear.contract.account.MeResponse
 import com.floribe2000.climbinggear.contract.account.Roles
 import com.floribe2000.climbinggear.contract.account.UserInfo
 import com.floribe2000.climbinggear.contract.account.UserSettings
+import com.floribe2000.climbinggear.contract.clubs.Club
+import com.floribe2000.climbinggear.contract.clubs.ClubMembership
 import com.floribe2000.climbinggear.contract.gearconfig.ChecklistQuestion
 import com.floribe2000.climbinggear.contract.gearconfig.LocalizedText
 import com.floribe2000.climbinggear.contract.gearconfig.Material
@@ -79,6 +81,8 @@ class RecordFormatSpec :
                     createdAt = timestamp,
                     updatedAt = timestamp,
                 )
+            val club = Club("c1", OwnerRef.club("c1"), "Climbers", createdAt = timestamp, updatedAt = timestamp)
+            val membership = ClubMembership("m1", owner, clubId = "c1", createdAt = timestamp, updatedAt = timestamp)
             val me = MeResponse(UserInfo("u1", "anna", roles = setOf(Roles.ADMIN)), minClientVersion = 1)
 
             roundTrip(GearItem.serializer(), fullItem) shouldBe fullItem
@@ -88,6 +92,8 @@ class RecordFormatSpec :
             roundTrip(ChecklistQuestion.serializer(), question) shouldBe question
             roundTrip(Material.serializer(), metal) shouldBe metal
             roundTrip(UserSettings.serializer(), settings) shouldBe settings
+            roundTrip(Club.serializer(), club) shouldBe club
+            roundTrip(ClubMembership.serializer(), membership) shouldBe membership
             roundTrip(MeResponse.serializer(), me) shouldBe me
         }
 
@@ -171,6 +177,8 @@ class RecordFormatSpec :
                 ChecklistQuestion.ENTITY,
                 Material.ENTITY,
                 UserSettings.ENTITY,
+                Club.ENTITY,
+                ClubMembership.ENTITY,
             ).map { it.name }.shouldBeUnique()
         }
     })

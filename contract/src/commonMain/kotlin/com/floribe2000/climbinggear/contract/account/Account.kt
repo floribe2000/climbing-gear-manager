@@ -23,7 +23,7 @@ data class UserInfo(
 }
 
 object Roles {
-    /** May edit materials and checklist questions. */
+    /** May edit materials and checklist questions, and decides about clubs and their members. */
     const val ADMIN = "gear-admin"
 }
 
@@ -40,7 +40,22 @@ data class MeResponse(
 
 object AccountApi {
     const val ME_PATH = "/api/v1/me"
+
+    /** Only for admins. Answers with [UserList]. */
+    const val ADMIN_USERS_PATH = "/api/v1/admin/users"
 }
+
+/** Everybody who has signed in at least once. */
+@Serializable
+data class UserList(
+    val users: List<UserSummary>,
+)
+
+@Serializable
+data class UserSummary(
+    val id: String,
+    val username: String,
+)
 
 /**
  * Settings that follow the user to every device. There is exactly one record per user. The server creates it at the

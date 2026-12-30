@@ -31,7 +31,7 @@ open class SyncHandler<T : SyncRecord>(
     internal fun decode(json: JsonObject): T = GearJson.decodeFromJsonElement(serializer, json)
 }
 
-/** A kind of record that belongs to a user, who can also change it. */
+/** A kind of record that belongs to a user or a club and that they can also change. */
 abstract class OwnedSyncHandler<T : OwnedRecord>(
     entity: SyncEntity,
     serializer: KSerializer<T>,

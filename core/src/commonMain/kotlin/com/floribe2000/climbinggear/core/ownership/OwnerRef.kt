@@ -5,14 +5,15 @@ import kotlinx.serialization.Serializable
 enum class OwnerType {
     USER,
 
-    /** Reserved for club and group gear. Nothing creates it yet. */
+    /** A club. */
     GROUP,
 }
 
 /**
  * Who a record belongs to.
  *
- * @property id for [OwnerType.USER] the internal user id (`users.id`), never the Keycloak `sub`
+ * @property id for [OwnerType.USER] the internal user id (`users.id`), never the Keycloak `sub`; for
+ * [OwnerType.GROUP] the id of the club
  */
 @Serializable
 data class OwnerRef(
@@ -21,5 +22,7 @@ data class OwnerRef(
 ) {
     companion object {
         fun user(userId: String) = OwnerRef(OwnerType.USER, userId)
+
+        fun club(clubId: String) = OwnerRef(OwnerType.GROUP, clubId)
     }
 }

@@ -51,7 +51,7 @@ internal class PushProcessor(
             when (handler) {
                 is OwnedSyncHandler<*> -> apply(handler, mutation)
 
-                // Global configuration: nobody can change it through the API yet.
+                // Global configuration, clubs and memberships are not changed by a push.
                 else -> reject(RejectionReason.FORBIDDEN)
             }
         }
