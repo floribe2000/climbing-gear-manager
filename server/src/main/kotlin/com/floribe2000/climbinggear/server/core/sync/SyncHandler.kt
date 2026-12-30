@@ -2,6 +2,7 @@ package com.floribe2000.climbinggear.server.core.sync
 
 import com.floribe2000.climbinggear.core.GearJson
 import com.floribe2000.climbinggear.core.sync.Change
+import com.floribe2000.climbinggear.core.sync.MutationOp
 import com.floribe2000.climbinggear.core.sync.OwnedRecord
 import com.floribe2000.climbinggear.core.sync.SyncEntity
 import com.floribe2000.climbinggear.core.sync.SyncRecord
@@ -37,6 +38,9 @@ abstract class OwnedSyncHandler<T : OwnedRecord>(
     serializer: KSerializer<T>,
     override val table: OwnedSyncTable<T>,
 ) : SyncHandler<T>(entity, serializer, table) {
+    /** What clients may do with these records. */
+    open val allowedOps: Set<MutationOp> = MutationOp.entries.toSet()
+
     /**
      * Whether [record] follows the rules of its slice. Id, owner, length and texts have been checked already.
      *

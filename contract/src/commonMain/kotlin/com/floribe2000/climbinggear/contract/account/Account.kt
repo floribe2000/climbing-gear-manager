@@ -62,8 +62,10 @@ data class UserSummary(
  * first login, and clients only update it, so two new devices cannot create it twice.
  *
  * @property id the id of the user
- * @property timezone IANA name, for example `Europe/Berlin`
- * @property locale `en` or `de`
+ * @property dueSoonWindowDays how many days before a check or a replacement is due the app starts to show it
+ * @property timezone IANA name, for example `Europe/Berlin`. Like [locale] meant for messages that the server sends,
+ * which do not exist yet.
+ * @property locale one of [LOCALES]
  */
 @Serializable
 data class UserSettings(
@@ -78,6 +80,8 @@ data class UserSettings(
 ) : OwnedRecord {
     companion object {
         const val DEFAULT_DUE_SOON_WINDOW_DAYS = 30
+        val DUE_SOON_WINDOW_DAYS = 0..365
+        val LOCALES = setOf("en", "de")
         val ENTITY = SyncEntity("userSettings")
     }
 }

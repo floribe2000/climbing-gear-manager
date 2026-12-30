@@ -3,6 +3,7 @@ package com.floribe2000.climbinggear.server
 import com.floribe2000.climbinggear.contract.account.AccountApi
 import com.floribe2000.climbinggear.contract.account.MeResponse
 import com.floribe2000.climbinggear.contract.account.Roles
+import com.floribe2000.climbinggear.contract.account.UserSettings
 import com.floribe2000.climbinggear.contract.clubs.ClubChange
 import com.floribe2000.climbinggear.contract.clubs.ClubsApi
 import com.floribe2000.climbinggear.contract.export.ExportApi
@@ -122,6 +123,8 @@ class TestUser(
         pull(club = club).changes.records(GearItem.ENTITY, GearItem.serializer())
 
     suspend fun inspections(): List<Inspection> = pull().changes.records(Inspection.ENTITY, Inspection.serializer())
+
+    suspend fun settings(): List<UserSettings> = pull().changes.records(UserSettings.ENTITY, UserSettings.serializer())
 
     suspend fun kits(): List<Kit> = pull().changes.records(Kit.ENTITY, Kit.serializer())
 
