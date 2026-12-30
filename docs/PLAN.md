@@ -573,7 +573,9 @@ Screens (v1), grouped by owning slice:
    brand, model, name, attributes and the item's own check interval and lifetime). An archived material has to be
    replaced. Everything that belongs to the single piece starts as for any new item: tag ID, dates, condition,
    retirement and notes. Inspections are not copied.
-5. **Kits** (`inventory`) – list, editor (multi-select items), kit detail.
+5. **Kits** (`inventory`) – list, editor (multi-select items, with search and "select all shown"), kit detail. List and
+   detail show the most urgent status of the items. Retired items only count if there are no others, and can only be added
+   while they are not retired. If two devices change the items of a kit while its editor is open, both changes are kept.
 6. **Inspection session** (`inspections`) – choose scope (all / kit / filter / due items),
    then item-by-item wizard: category questions, outcome (auto from answers, editable),
    resulting condition, notes; "apply same answers to next identical item" shortcut; progress

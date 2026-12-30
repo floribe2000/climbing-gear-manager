@@ -3,10 +3,12 @@ package com.floribe2000.climbinggear.client.inventory
 import com.floribe2000.climbinggear.client.gearItem
 import com.floribe2000.climbinggear.client.material
 import com.floribe2000.climbinggear.client.testDay
+import com.floribe2000.climbinggear.client.testTime
 import com.floribe2000.climbinggear.contract.inventory.Category
 import com.floribe2000.climbinggear.contract.inventory.Condition
 import com.floribe2000.climbinggear.contract.inventory.DerivedStatus
 import com.floribe2000.climbinggear.contract.inventory.GearItem
+import com.floribe2000.climbinggear.contract.inventory.Kit
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.shouldBe
@@ -42,6 +44,15 @@ class ItemListOptionsSpec :
             tags(ItemListOptions(status = DerivedStatus.CHECK_OVERDUE, query = "a2")) shouldBe emptyList()
             tags(ItemListOptions(category = Category.CARABINER)) shouldBe listOf("A1", "A2", "A10")
             tags(ItemListOptions(category = Category.ROPE)) shouldBe emptyList()
+        }
+
+        test("a kit limits the list to its items, unless it has been deleted") {
+            val kit =
+                Kit("k1", fine.item.owner, "Rack", itemIds = listOf("A2"), createdAt = testTime, updatedAt = testTime)
+            val options = ItemListOptions(kitId = "k1")
+
+            options.select(listOf(overdue, fine), listOf(kit)) shouldBe listOf(fine)
+            options.select(listOf(fine, overdue), kits = emptyList()) shouldBe listOf(fine, overdue)
         }
 
         test("a missing date is found even if something else is more urgent") {

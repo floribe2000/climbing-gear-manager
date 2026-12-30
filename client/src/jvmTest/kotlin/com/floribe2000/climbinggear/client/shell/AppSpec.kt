@@ -12,6 +12,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isEnabled
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
@@ -37,6 +38,7 @@ import com.floribe2000.climbinggear.client.resources.account_logout
 import com.floribe2000.climbinggear.client.resources.account_title
 import com.floribe2000.climbinggear.client.resources.core_all
 import com.floribe2000.climbinggear.client.resources.core_back
+import com.floribe2000.climbinggear.client.resources.core_delete
 import com.floribe2000.climbinggear.client.resources.core_save
 import com.floribe2000.climbinggear.client.resources.inspections_check_action
 import com.floribe2000.climbinggear.client.resources.inspections_outcome_pass
@@ -57,6 +59,14 @@ import com.floribe2000.climbinggear.client.resources.inventory_error_required
 import com.floribe2000.climbinggear.client.resources.inventory_errors
 import com.floribe2000.climbinggear.client.resources.inventory_group_by_model
 import com.floribe2000.climbinggear.client.resources.inventory_group_title
+import com.floribe2000.climbinggear.client.resources.inventory_items_title
+import com.floribe2000.climbinggear.client.resources.inventory_kit
+import com.floribe2000.climbinggear.client.resources.inventory_kit_add
+import com.floribe2000.climbinggear.client.resources.inventory_kit_delete_title
+import com.floribe2000.climbinggear.client.resources.inventory_kit_name
+import com.floribe2000.climbinggear.client.resources.inventory_kit_select_shown
+import com.floribe2000.climbinggear.client.resources.inventory_kits_empty
+import com.floribe2000.climbinggear.client.resources.inventory_kits_title
 import com.floribe2000.climbinggear.client.resources.inventory_material
 import com.floribe2000.climbinggear.client.resources.inventory_model
 import com.floribe2000.climbinggear.client.resources.inventory_retired_reason
@@ -308,6 +318,49 @@ class AppSpec :
             }
         }
 
+        test("a kit is put together, filters the list and can be deleted without its items") {
+            val server = FakeServer()
+            server.put(gearItem("i1", tagId = "A1"))
+            server.put(gearItem("i2", tagId = "A2"))
+            server.put(gearItem("i3", tagId = "B1"))
+            appTest(server) {
+                waitUntilAtLeastOneExists(hasText("B1"), TIMEOUT)
+                click(tab(Res.string.inventory_kits_title))
+                click(hasContentDescription(text(Res.string.inventory_kit_add)))
+                click(button(Res.string.core_save))
+                waitUntilAtLeastOneExists(hasText(text(Res.string.inventory_errors)), TIMEOUT)
+
+                type(field(Res.string.inventory_kit_name), "Alpine rack")
+                click(hasText("B1"))
+                type(hasText(text(Res.string.inventory_search)), "a")
+                waitUntilDoesNotExist(hasText("B1"), TIMEOUT)
+                click(button(Res.string.inventory_kit_select_shown))
+                click(hasText("A1"))
+                click(button(Res.string.core_save))
+                waitUntilDoesNotExist(field(Res.string.inventory_kit_name), TIMEOUT)
+
+                click(hasText("Alpine rack"))
+                waitUntilAtLeastOneExists(hasText("A2"), TIMEOUT)
+                onNode(hasText("A1")).assertDoesNotExist()
+                waitUntil(timeoutMillis = TIMEOUT) { server.kits().map { it.itemIds } == listOf(listOf("i3", "i2")) }
+
+                click(hasContentDescription(text(Res.string.core_back)))
+                click(tab(Res.string.inventory_items_title))
+                choose(Res.string.inventory_kit, "Alpine rack")
+                waitUntilDoesNotExist(hasText("A1"), TIMEOUT)
+
+                click(tab(Res.string.inventory_kits_title))
+                click(hasText("Alpine rack"))
+                click(hasContentDescription(text(Res.string.inventory_kit_delete_title)))
+                click(button(Res.string.core_delete))
+                waitUntilAtLeastOneExists(hasText(text(Res.string.inventory_kits_empty)), TIMEOUT)
+
+                click(tab(Res.string.inventory_items_title))
+                waitUntilAtLeastOneExists(hasText("A1"), TIMEOUT)
+                waitUntil(timeoutMillis = TIMEOUT) { server.kits().isEmpty() }
+            }
+        }
+
         test("a copy only needs a tag and is shown after it was saved") {
             val server = FakeServer()
             server.put(gearItem("i1", tagId = "A1").copy(brand = "Petzl", model = "Spirit", notes = "Has a scratch"))
@@ -417,6 +470,9 @@ private fun text(
 ) = runBlocking { getString(resource, *arguments) }
 
 private fun button(label: StringResource) = hasText(text(label)) and hasClickAction()
+
+/** An entry of the main navigation. */
+private fun tab(label: StringResource) = hasText(text(label)) and isSelectable()
 
 private fun field(label: StringResource) = hasText(text(label)) and hasSetTextAction()
 

@@ -75,6 +75,7 @@ class UserSession(
             single { database.materialDao() }
             single { database.gearItemDao() }
             single { database.inspectionDao() }
+            single { database.kitDao() }
             single { Outbox(get()) }
             single<SyncGate> {
                 AccountGate(user, platform.session, platform.userUpdates, platform.versionCode) { platform.api.me() }

@@ -3,6 +3,7 @@ package com.floribe2000.climbinggear.client.inventory
 import com.floribe2000.climbinggear.contract.inventory.Category
 import com.floribe2000.climbinggear.contract.inventory.DerivedStatus
 import com.floribe2000.climbinggear.contract.inventory.GearItem
+import com.floribe2000.climbinggear.contract.inventory.Kit
 import com.floribe2000.climbinggear.contract.inventory.TagIds
 import kotlinx.datetime.LocalDate
 import kotlinx.serialization.Serializable
@@ -13,7 +14,7 @@ enum class ItemSort { TAG, NEXT_CHECK }
  * Which items the list shows, and how.
  *
  * @property query words that have to occur somewhere in the item
- * @property category null for all, like [status]
+ * @property category null for all, like [status] and [kitId]
  * @property isGrouped shows items of the same model as one row that can be opened
  * @property openGroups the [ItemGroup.key] of every opened row
  */
@@ -22,12 +23,19 @@ data class ItemListOptions(
     val query: String = "",
     val category: Category? = null,
     val status: DerivedStatus? = null,
+    val kitId: String? = null,
     val sort: ItemSort = ItemSort.TAG,
     val isGrouped: Boolean = false,
     val openGroups: Set<String> = emptySet(),
 ) {
-    /** The items that fit, in the chosen order. */
-    fun select(items: List<ItemWithStatus>): List<ItemWithStatus> = items.filter(::accepts).sortedWith(sort.order)
+    /** The items that fit, in the chosen order. A kit that is not one of [kits] has been deleted and is ignored. */
+    fun select(
+        items: List<ItemWithStatus>,
+        kits: List<Kit> = emptyList(),
+    ): List<ItemWithStatus> {
+        val kitItems = kits.find { it.id == kitId }?.itemIds?.toSet()
+        return items.filter { accepts(it) && (kitItems == null || it.item.id in kitItems) }.sortedWith(sort.order)
+    }
 
     private fun accepts(row: ItemWithStatus) =
         (category == null || row.item.category == category) &&
@@ -42,13 +50,7 @@ data class ItemGroup(
     /** The same for all items of the group and different for every group. */
     val key: String get() = items.first().item.modelKey
 
-    /** What is most urgent for any of the items, and whether data is missing for one, see [ItemWithStatus]. */
-    val shownStatuses: Set<DerivedStatus>
-        get() =
-            buildSet {
-                add(items.map { it.status }.minBy(urgency::indexOf))
-                if (items.any { it.isMissingData }) add(DerivedStatus.MISSING_DATA)
-            }
+    val shownStatuses: Set<DerivedStatus> get() = items.combinedStatuses()
 }
 
 /** Keeps the order: a group is where its first item was. */

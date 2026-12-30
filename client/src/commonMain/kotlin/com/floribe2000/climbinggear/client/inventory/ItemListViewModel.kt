@@ -10,6 +10,7 @@ import com.floribe2000.climbinggear.client.core.sync.SyncEngine
 import com.floribe2000.climbinggear.client.core.sync.SyncState
 import com.floribe2000.climbinggear.client.core.ui.Today
 import com.floribe2000.climbinggear.client.gearconfig.api.MaterialQueries
+import com.floribe2000.climbinggear.contract.inventory.Kit
 import com.floribe2000.climbinggear.core.GearJson
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
@@ -20,12 +21,14 @@ import kotlinx.coroutines.flow.stateIn
 /** @property items null while loading */
 data class ItemListState(
     val items: List<ItemWithStatus>? = null,
+    val kits: List<Kit> = emptyList(),
     val canAdd: Boolean = false,
     val sync: SyncState = SyncState(),
 )
 
 class ItemListViewModel(
     repository: InventoryRepository,
+    kits: KitRepository,
     materials: MaterialQueries,
     private val engine: SyncEngine,
     private val savedState: SavedStateHandle,
@@ -36,19 +39,14 @@ class ItemListViewModel(
     var options by mutableStateOf(restoreOptions() ?: ItemListOptions())
         private set
 
-    private val items =
-        combine(repository.items(), materials.materials(), today.updates()) { items, materials, date ->
-            items.map { it.withStatus(materials, date) }
-        }
-
     val state: StateFlow<ItemListState> =
-        combine(items, engine.canEdit, engine.state) { items, canEdit, sync ->
-            ItemListState(
-                items = items,
-                canAdd = canEdit,
-                sync = sync,
-            )
-        }.stateIn(viewModelScope, SharingStarted.Eagerly, ItemListState())
+        combine(
+            itemsWithStatus(repository, materials, today),
+            kits.kits(),
+            engine.canEdit,
+            engine.state,
+            ::ItemListState,
+        ).stateIn(viewModelScope, SharingStarted.Eagerly, ItemListState())
 
     fun change(update: (ItemListOptions) -> ItemListOptions) {
         options = update(options)

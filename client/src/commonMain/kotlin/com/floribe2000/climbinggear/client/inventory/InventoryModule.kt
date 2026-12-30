@@ -11,9 +11,26 @@ fun inventoryModule() =
     module {
         single { InventoryRepository(get(), get(), get(), get()) } bind Inventory::class
         single { GearItemSyncHandler(get()) } bind SyncHandler::class
-        viewModel { ItemListViewModel(get(), get(), get(), get(), get(), get()) }
-        viewModel { (itemId: String) -> ItemDetailViewModel(itemId, get(), get(), get(), get(), get()) }
+        single { KitRepository(get(), get(), get()) }
+        single { KitSyncHandler(get()) } bind SyncHandler::class
+        viewModel { ItemListViewModel(get(), get(), get(), get(), get(), get(), get()) }
+        viewModel { (itemId: String) -> ItemDetailViewModel(itemId, get(), get(), get(), get(), get(), get()) }
         viewModel { params ->
             ItemEditorViewModel(params.get<ItemEditorRoute>(), get(), get(), get(), get(), get(), get(), get())
+        }
+        viewModel { KitListViewModel(get(), get(), get(), get(), get(), get()) }
+        viewModel { (kitId: String) -> KitDetailViewModel(kitId, get(), get(), get(), get(), get(), get()) }
+        viewModel { params ->
+            KitEditorViewModel(
+                params.getOrNull<String>(),
+                get(),
+                get(),
+                get(),
+                get(),
+                get(),
+                get(),
+                get(),
+                get(),
+            )
         }
     }
