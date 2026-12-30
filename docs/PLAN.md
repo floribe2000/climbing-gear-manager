@@ -385,6 +385,8 @@ data class ClubMembership(id, owner: OwnerRef /* the member: (USER, userId) */, 
   follow the same rules. An inspection and a kit always have the owner of their items.
 - First version: every member can add, change, check and delete the club's gear. Only `gear-admin` creates and renames
   clubs and decides who belongs to them. Finer permissions come later (§11).
+- Members can delete each other's checks, for example one recorded for the wrong item, but only the inspector can change a
+  check. Otherwise a check could say something that the person named in it never recorded.
 - Both records are read-only in the sync. They change through the admin routes (§5).
 - An admin sees no club gear without being a member.
 - Only people who have signed in once can become members, because the server learns about a user at the first request.
@@ -431,11 +433,12 @@ slices in `Application.module()`.
   - `GET  /me` → user + roles + `minClientVersion` (§6.2)
   - `POST /sync/push` `{ mutations: [ { mutationId, entity, op: CREATE|UPDATE|DELETE, recordId, payload /* UPDATE: changed fields only */, baseUpdatedAt? } ] }` → `{ results: [ { mutationId, result: APPLIED|ALREADY_APPLIED|OVERWROTE_NEWER|REJECTED, updatedAt?, reason?, current? /* only for REJECTED: the server's record or tombstone, so the client can undo its change */ } ] }`, at most 500 mutations
   - `GET  /sync/pull?since=<seq>&limit=500` → `{ changes: [ { entity, record | tombstone, serverSeq } ], next: <seq>, hasMore }` (own records + global config)
-  - `GET  /sync/pull?club=<clubId>&since=…` → the same for the records of one club, without the global config; 403 for
-    everybody who is not a member
+  - `GET  /sync/clubs/{id}/pull?since=…` → the same for the records of one club, without the global config; 403 for
+    everybody who is not a member. A path of its own, because an older server would ignore a new parameter of the other one
   - Admin only: `GET /admin/users` (id and username), `GET /admin/clubs` (with the ids of the members) and
-    `PUT /admin/clubs/{id}` `{ name, memberIds }`, which creates the club or changes it. The app chooses the id, so the
-    request can be repeated.
+    `PUT /admin/clubs/{id}` `{ name, memberIds }`, which creates the club or changes it (the app chooses the id). 400 if the
+    name is empty, longer than 100 characters or has spaces around it, or if a member does not exist. If two admins save
+    the same club, the later one wins as a whole
   - Plain REST for non-sync clients and admin tooling: `GET/POST/PUT/DELETE /items`, `/kits`, `/inspections`, `/sessions`; `GET /config/materials|questions`, admin-only `POST/PUT/DELETE` on those.
   - `GET /export` → JSON of the user's full data (same schema as client-side export).
   - `DELETE /me` → account deletion: hard-deletes the user's records (with memberships), tombstones and `users` row. Club gear stays. The Keycloak account is removed by the admin.
@@ -605,13 +608,13 @@ Screens (v1), grouped by owning slice:
    known tags (from `inventory.api`), tap to open item; falls back to typed search.
 9. **Admin** (`gearconfig`, role-gated) – materials CRUD, questions CRUD per category,
    archive instead of delete.
-10. **Clubs** (`clubs`) – the title of the gear list becomes a menu ("My gear", then the clubs) as soon as the user
+10. **Settings** (`account` for the synced `UserSettings`: due-soon window, timezone,
+    locale; `client.core` for device-local options and about).
+11. **Clubs** (`clubs`) – the title of the gear list becomes a menu ("My gear", then the clubs) as soon as the user
     belongs to a club. The choice applies to all screens with gear (list, kits, dashboard, export); everything below
     works the same in either inventory. The app starts with the user's own gear. The editor names the club that a new
     item will belong to, and duplicate tag IDs are only looked for within the same inventory. Admins get a page to
     create and rename clubs and to choose members; it needs a connection.
-11. **Settings** (`account` for the synced `UserSettings`: due-soon window, timezone,
-    locale; `client.core` for device-local options and about).
 
 i18n: `composeResources/values/strings.xml` (EN) + `values-de/strings.xml` in `client`,
 keys prefixed by slice (`inventory_…`, `inspections_…`); enum display names via string
@@ -643,18 +646,24 @@ resources; dates via `kotlinx-datetime` + platform formatter.
 ## 7. Sync data contract (summary)
 
 - Syncable entities: `GearItem`, `Kit`, `InspectionSession`, `Inspection` (answers
-  embedded as JSON), `UserSettings`, and read-only `Material`, `ChecklistQuestion`.
+  embedded as JSON), `UserSettings`, and read-only `Material`, `ChecklistQuestion`,
+  `Club`, `ClubMembership`.
 - Record envelope fields: `id`, `owner` (`ownerType` + `ownerId`; absent for global config),
   `updatedAt` (server clock), `deletedAt?`, `serverSeq`.
 - Client cursor = highest `serverSeq` seen. This is only safe because writes are serialised by the advisory lock (§5). Pull returns records with `serverSeq > cursor`
   where `owner = user OR owner IS NULL`, ordered by `serverSeq`, paginated.
-- Every club is a stream of its own (`club=<clubId>`) with its own cursor. An app that does not know clubs never asks
-  for one, so it cannot mix club gear into the personal list.
+- Every club is a stream of its own (`/sync/clubs/{id}/pull`) with its own cursor. An app that does not know clubs never
+  asks for one, so it cannot mix club gear into the personal list.
 - The user's `ClubMembership` records arrive in the personal stream. A new one makes the client pull that club from the
-  start, so it gets the gear that was there before. After a tombstone the client removes the club's records and cursor.
+  start, so it gets the gear that was there before. As soon as there is no membership for a club any more, whether
+  through a tombstone or a full pull, the client removes the club's records and cursor.
   Records with changes still in the outbox stay until the server has refused those changes. They then appear among
   the rejected changes, so nothing disappears silently.
-- A pull from the start removes only local records of the same stream.
+- A pull from the start removes only local records of the same stream. A rejected change makes the client pull all
+  streams from the start.
+- A club whose pull fails with 403 or 404 (a member removed at this moment, an older server) is skipped until the next
+  sync; the others continue.
+- The name of a club comes with its own records. The app offers a club only after its first pull.
 - Local Room tables are keyed the same way; a user who logs into a different account on the
   same device gets a separate database file (`gear-<userId>.db`) so replicas never mix.
 - Mutation idempotency: `mutationId` (UUID) stored in `sync_mutations`; replays answer
