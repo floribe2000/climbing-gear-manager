@@ -20,7 +20,13 @@ echo no | "$tools/avdmanager" create avd --force --name "$name" --package "$imag
 "$ANDROID_HOME/emulator/emulator" -avd "$name" -no-window -no-audio -no-boot-anim -no-snapshot \
     -gpu swiftshader_indirect -camera-back none &
 emulator=$!
-trap 'kill "$emulator" 2> /dev/null || true; rm -rf "$ANDROID_AVD_HOME"' EXIT
+# The emulator writes files until its very end, so removing them too early can fail. That says nothing about the tests.
+clean_up() {
+    kill "$emulator" 2> /dev/null || true
+    wait "$emulator" 2> /dev/null || true
+    rm -rf "$ANDROID_AVD_HOME" || true
+}
+trap clean_up EXIT
 
 deadline=$((SECONDS + 300))
 until [ "$("$adb" shell getprop sys.boot_completed 2> /dev/null | tr -d '\r')" = 1 ]; do
