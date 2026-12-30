@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.systemBars
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.CircularProgressIndicator
@@ -45,6 +44,7 @@ import com.floribe2000.climbinggear.client.account.api.accountGraph
 import com.floribe2000.climbinggear.client.core.sync.SyncEngine
 import com.floribe2000.climbinggear.client.core.sync.SyncNotice
 import com.floribe2000.climbinggear.client.core.ui.GearTheme
+import com.floribe2000.climbinggear.client.core.ui.systemInsets
 import com.floribe2000.climbinggear.client.dashboard.api.DashboardRoute
 import com.floribe2000.climbinggear.client.dashboard.api.dashboardGraph
 import com.floribe2000.climbinggear.client.inventory.api.inventoryGraph
@@ -127,7 +127,7 @@ private fun SignedInApp(
             val insets = if (hasBanner || hasBar) systemBarBelow() else WindowInsets(0)
             Row(Modifier.weight(1f).consumeWindowInsets(insets)) {
                 if (hasRail) MainNavigationRail(navigation, currentPage)
-                val sideInsets = if (hasRail) systemBarBeside() else WindowInsets(0)
+                val sideInsets = if (hasRail) systemInsets(WindowInsetsSides.Start) else WindowInsets(0)
                 Box(Modifier.weight(1f).consumeWindowInsets(sideInsets)) {
                     NavHost(navigation, startDestination = DashboardRoute) {
                         val accountButton =
@@ -166,9 +166,6 @@ private fun SignedInApp(
 /** Not the sides, because in landscape the buttons of the system can be there. */
 @Composable
 private fun systemBarBelow() = WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)
-
-@Composable
-private fun systemBarBeside() = WindowInsets.systemBars.only(WindowInsetsSides.Start)
 
 @Composable
 private fun WithSession(

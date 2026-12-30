@@ -55,7 +55,7 @@ import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
-/** All items of the user, which is the start screen. */
+/** All items of the user. */
 @Composable
 internal fun ItemListScreen(
     selected: String?,

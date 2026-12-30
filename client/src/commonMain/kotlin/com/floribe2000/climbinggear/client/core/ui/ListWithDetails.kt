@@ -1,18 +1,20 @@
 package com.floribe2000.climbinggear.client.core.ui
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -20,14 +22,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.rememberViewModelStoreOwner
 
 private val listWidth = 400.dp
 
-/** Below this the details would be too narrow next to the list. */
-private val minWidthForBoth = 760.dp
+/** Below this width of the window the details would be too narrow next to the list. */
+private val minWidthForBoth = 840.dp
 
 /**
  * A main page. If there is enough space, a touched entry appears next to the list instead of on a page of its own.
@@ -45,29 +48,38 @@ fun ListWithDetails(
     list: @Composable (selected: String?, open: (id: String) -> Unit) -> Unit,
 ) {
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val hasSpace = maxWidth >= minWidthForBoth
-        Row(Modifier.fillMaxSize()) {
-            // The list stays at the same place in the code, so that it keeps its position when the window changes.
-            val listInsets = if (hasSpace) sideOfSystemBars(WindowInsetsSides.End) else WindowInsets(0)
-            Box((if (hasSpace) Modifier.width(listWidth) else Modifier.weight(1f)).consumeWindowInsets(listInsets)) {
-                list(selected.takeIf { hasSpace }) { id -> if (hasSpace) selected = id else onOpen(id) }
-            }
-            if (hasSpace) {
-                VerticalDivider()
-                Box(Modifier.weight(1f).consumeWindowInsets(sideOfSystemBars(WindowInsetsSides.Start))) {
-                    when (val id = selected) {
-                        null -> Hint(hint)
-                        else -> key(id) { WithViewModels { details(id) { selected = null } } }
-                    }
+    // Not the width of this page, because that changes when the navigation at the side comes and goes.
+    val hasSpace = LocalWindowInfo.current.containerDpSize.width >= minWidthForBoth
+    LaunchedEffect(hasSpace) {
+        val id = selected
+        if (!hasSpace && id != null) {
+            // The window has become narrower. What the user is looking at must not disappear.
+            selected = null
+            onOpen(id)
+        }
+    }
+    Row(Modifier.fillMaxSize()) {
+        // The list stays at the same place in the code, so that it keeps its position when the window changes.
+        val listInsets = if (hasSpace) systemInsets(WindowInsetsSides.End) else WindowInsets(0)
+        Box((if (hasSpace) Modifier.width(listWidth) else Modifier.weight(1f)).consumeWindowInsets(listInsets)) {
+            list(selected.takeIf { hasSpace }) { id -> if (hasSpace) selected = id else onOpen(id) }
+        }
+        if (hasSpace) {
+            VerticalDivider()
+            Box(Modifier.weight(1f).consumeWindowInsets(systemInsets(WindowInsetsSides.Start))) {
+                when (val id = selected) {
+                    null -> Hint(hint)
+                    else -> key(id) { WithViewModels { details(id) { selected = null } } }
                 }
             }
         }
     }
 }
 
+/** The space that system bars and cameras need at one side. The parts of Material keep away from both. */
 @Composable
-private fun sideOfSystemBars(side: WindowInsetsSides) = WindowInsets.systemBars.only(side)
+fun systemInsets(side: WindowInsetsSides): WindowInsets =
+    WindowInsets.systemBars.union(WindowInsets.displayCutout).only(side)
 
 @Composable
 private fun Hint(text: String) = Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Message(text) }

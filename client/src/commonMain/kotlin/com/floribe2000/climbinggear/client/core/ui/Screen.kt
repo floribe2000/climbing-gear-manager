@@ -28,7 +28,7 @@ private val widestContent = 720.dp
 /**
  * The frame of every screen. On wide windows the content stays in a column that is comfortable to read.
  *
- * @param onBack null for the start screen, which has no way back
+ * @param onBack null for main pages and for details next to a list, which have no way back
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

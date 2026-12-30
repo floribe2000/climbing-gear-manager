@@ -15,6 +15,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -95,6 +96,8 @@ internal fun KitDetailScreen(
             }
         }
     }
+    // Deleted on another device. Next to the list there is no way back.
+    if (onBack == null && kit == null && !state.isLoading) LaunchedEffect(Unit) { onDeleted() }
     if (deleting && kit != null) {
         ConfirmDialog(
             title = stringResource(Res.string.inventory_kit_delete_title),

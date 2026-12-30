@@ -553,15 +553,17 @@ objects in `api` and a `NavGraphBuilder.<slice>Graph()` extension that the app s
 every route has a stable deep link (`https://gear.floribe2000.com/app/items/<id>`,
 `/app/dashboard?status=OVERDUE`, Android intent filter for the same paths plus
 `climbinggear://…`) so future notifications and shared links can open a screen directly. Until notifications need
-them, only the web app has addresses for its screens, as `/app/#item/<id>`;
-On wide windows (`ListWithDetails` in `client.core`) a touched item or kit appears next to the list of the dashboard, the
-items or the kits. On a phone it opens its own page. The address in the browser only changes with the page, so it does not
-name an item that is shown next to a list. This is written with plain Compose, because the adaptive library of Material 3
-would make the web bundle larger and brings its own navigation.
+them, only the web app has addresses for its screens, as `/app/#item/<id>`.
 
-The main pages (dashboard, items and kits) are entries of a navigation bar at the bottom, or at the side from a
-width of 600 dp on. It is only shown on these pages. Changing between them keeps their filters and their position. Going back from any of them leads to the dashboard, the
-start page, and closes the other page.
+The main pages (dashboard, items and kits) are entries of a navigation bar at the bottom, or at the side if the window is
+at least 600 dp wide. It is only shown on these pages. Changing between them keeps their filters and their position.
+Going back from any of them leads to the dashboard, the start page, and closes the other page.
+
+If the window is at least 840 dp wide, which includes many phones in landscape, a touched item or kit appears next to the
+list of the main page (`ListWithDetails` in `client.core`). Otherwise it opens its own page, and it moves there if the
+window becomes narrower. Editors, a new copy and the items of a kit always have their own page. The address in the browser
+only changes with the page, so it does not name an item that is shown next to a list. This is plain Compose instead of the
+adaptive library of Material 3, because two panes need little code and the library brings a navigation of its own.
 
 Screens (v1), grouped by owning slice:
 
@@ -854,7 +856,7 @@ existing Grafana ◀── datasources: Prometheus/Mimir, Tempo, Loki (provision
 | Layer | Tooling | What |
 |---|---|---|
 | `contract.<slice>` | Kotest `FunSpec` + `withData` tables + `kotest-property`, run on JVM + wasmJs | Table-driven tests for `CheckRules`, `InspectionRules`, `TagIds` (natural sort, normalisation, OCR candidate matching), attribute validation per category; property tests (normalise is idempotent, natural order is a total order, OCR fuzzing); DTO round-trips |
-| `client.<slice>` | Kotest + Room on JVM (`BundledSQLiteDriver`, in-memory), kotlinx-coroutines-test, Turbine, Compose UI Test (v2 `runComposeUiTest`) on the JVM target with fakes for other slices' `api` | Per slice: DAO queries, repository behaviour, sync handler upsert/tombstone, view models, screens (item editor validation, bulk-create ID generation, inspection wizard flow, admin gating) |
+| `client.<slice>` | Kotest + Room on JVM (`BundledSQLiteDriver`, in-memory), kotlinx-coroutines-test, Turbine, Compose UI Test (v2) on the JVM target with fakes for other slices' `api` | Per slice: DAO queries, repository behaviour, sync handler upsert/tombstone, view models, screens (item editor validation, bulk-create ID generation, inspection wizard flow, admin gating) |
 | `client.core` | same + Ktor `MockEngine`, real server in `testApplication`, `eventually` for async sync states | Migrations (`MigrationTestHelper` + exported schemas), outbox ordering, `SyncEngine` end-to-end with all registered handlers, navigation graph assembles, EN/DE string completeness |
 | Architecture | ArchUnit inside a Kotest spec (`jvmTest` in `contract`, `client`, `server`; common code is analysed through the JVM target) | Slice boundary rules from §3: no cross-slice imports except via `api`, core never imports a slice, contract/core are Compose- and Room-free |
 | `server.<slice>` / `server.core` | Kotest + Ktor `testApplication`, Testcontainers Postgres via `kotest-extensions-testcontainers` (one container per test run), JWT test issuer (RSA key pair, in-test JWKS endpoint) | Per slice: routes, tables, sync handler. Core: auth/role gating, CSRF content-type guard (415), sync push/pull semantics (idempotency, tombstones, pagination, OVERWROTE_NEWER), cross-user isolation, Flyway migrations from empty DB |

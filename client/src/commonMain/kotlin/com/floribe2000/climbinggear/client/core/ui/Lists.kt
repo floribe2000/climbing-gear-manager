@@ -21,6 +21,8 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.floribe2000.climbinggear.client.resources.Res
@@ -80,3 +82,6 @@ fun rowColors(isSelected: Boolean): ListItemColors =
     } else {
         ListItemDefaults.colors()
     }
+
+/** Without a selection nothing is announced, because screen readers would call every other row "not selected". */
+fun Modifier.markSelected(isSelected: Boolean): Modifier = if (isSelected) semantics { selected = true } else this

@@ -9,13 +9,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.floribe2000.climbinggear.client.core.ui.Loading
 import com.floribe2000.climbinggear.client.core.ui.Message
 import com.floribe2000.climbinggear.client.core.ui.RefreshableList
 import com.floribe2000.climbinggear.client.core.ui.Screen
+import com.floribe2000.climbinggear.client.core.ui.markSelected
 import com.floribe2000.climbinggear.client.core.ui.rowColors
 import com.floribe2000.climbinggear.client.inventory.api.StatusChips
 import com.floribe2000.climbinggear.client.resources.Res
@@ -77,7 +76,7 @@ private fun KitRow(
     ListItem(
         supportingContent = { Text(stringResource(Res.string.inventory_kit_item_count, kit.items.size)) },
         trailingContent = { StatusChips(kit.shownStatuses) },
-        modifier = Modifier.clickable(onClick = onClick).semantics { selected = isSelected },
+        modifier = Modifier.clickable(onClick = onClick).markSelected(isSelected),
         colors = rowColors(isSelected),
     ) {
         Text(kit.kit.name)

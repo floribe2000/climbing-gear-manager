@@ -7,9 +7,11 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
@@ -20,9 +22,12 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.test.waitUntilDoesNotExist
+import androidx.compose.ui.unit.dp
 import com.floribe2000.climbinggear.client.FakeServer
 import com.floribe2000.climbinggear.client.account.UserUpdates
 import com.floribe2000.climbinggear.client.account.api.AuthSession
@@ -112,14 +117,11 @@ import io.kotest.matchers.string.shouldEndWith
 import io.kotest.matchers.types.shouldNotBeSameInstanceAs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.resetMain
-import kotlinx.coroutines.test.setMain
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.todayIn
@@ -146,13 +148,9 @@ private class FakeAuthSession(
 }
 
 /** Clicks through the whole app, with a simulated server. */
-@OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
+@OptIn(ExperimentalTestApi::class)
 class AppSpec :
     FunSpec({
-        // The navigation insists on the main thread, and the test clicks on its own thread. This way both are the same.
-        beforeSpec { Dispatchers.setMain(Dispatchers.Unconfined) }
-        afterSpec { Dispatchers.resetMain() }
-
         fun platform(
             server: FakeServer,
             session: FakeAuthSession,
@@ -189,7 +187,7 @@ class AppSpec :
                     test(session)
                 }
             } finally {
-                runBlocking { container.userSession.value?.close() }
+                runBlocking(Dispatchers.Main) { container.userSession.value?.close() }
                 scope.cancel()
             }
         }
@@ -537,6 +535,31 @@ class AppSpec :
                 click(button(Res.string.core_delete))
                 waitUntilAtLeastOneExists(hasText(text(Res.string.inventory_choose)), TIMEOUT)
                 onNode(hasText("B1")).assertDoesNotExist()
+            }
+        }
+
+        test("details next to a list close if the item is deleted on another device") {
+            val server = FakeServer()
+            server.put(gearItem("i1", tagId = "A1", condition = Condition.DAMAGED).copy(notes = "Has a scratch"))
+            appTest(server, openedRoute = null, windowWidth = WIDE_WINDOW) {
+                click(hasText("A1"))
+                waitUntilAtLeastOneExists(hasText("Has a scratch"), TIMEOUT)
+
+                server.delete(GearItem.ENTITY.name, "i1")
+                onNode(hasScrollToIndexAction()).performTouchInput { swipeDown() }
+                waitUntilDoesNotExist(hasText("Has a scratch"), TIMEOUT)
+                waitUntilAtLeastOneExists(hasText(text(Res.string.inventory_choose)), TIMEOUT)
+            }
+        }
+
+        test("the main navigation is at the bottom of a phone and at the side of a wide window") {
+            appTest(openedRoute = null) {
+                waitUntilAtLeastOneExists(tab(Res.string.dashboard_title), TIMEOUT)
+                (onNode(tab(Res.string.dashboard_title)).getBoundsInRoot().top > 700.dp) shouldBe true
+            }
+            appTest(openedRoute = null, windowWidth = WIDE_WINDOW) {
+                waitUntilAtLeastOneExists(tab(Res.string.dashboard_title), TIMEOUT)
+                (onNode(tab(Res.string.dashboard_title)).getBoundsInRoot().right < 100.dp) shouldBe true
             }
         }
 
