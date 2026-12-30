@@ -62,6 +62,9 @@ interface InspectionDao {
     @Query("SELECT MAX(inspectedAt) FROM inspection WHERE itemId = :itemId")
     suspend fun lastInspectionDate(itemId: String): LocalDate?
 
+    @Query("SELECT * FROM inspection")
+    fun all(): Flow<List<InspectionEntity>>
+
     @Query("SELECT * FROM inspection WHERE itemId = :itemId ORDER BY inspectedAt DESC, createdAt DESC")
     fun ofItem(itemId: String): Flow<List<InspectionEntity>>
 

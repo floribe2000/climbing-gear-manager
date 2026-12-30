@@ -10,7 +10,7 @@ The API and its database, in `com.floribe2000.climbinggear.server.<slice>`.
 | `inspections` | Inspections and sessions |
 | `gearconfig` | Materials and checklist questions |
 | `account` | Users and their settings |
-| `export` | Data export |
+| `export` | Data export: all records of a user in one JSON file, `GET /api/v1/export` |
 
 A slice may use `core`, any contract, and the `api` package of other slices. `ArchitectureSpec` enforces this.
 

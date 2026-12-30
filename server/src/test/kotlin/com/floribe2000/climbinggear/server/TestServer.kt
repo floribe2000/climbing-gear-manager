@@ -2,6 +2,8 @@ package com.floribe2000.climbinggear.server
 
 import com.floribe2000.climbinggear.contract.account.AccountApi
 import com.floribe2000.climbinggear.contract.account.MeResponse
+import com.floribe2000.climbinggear.contract.export.ExportApi
+import com.floribe2000.climbinggear.contract.export.GearExport
 import com.floribe2000.climbinggear.contract.inspections.Inspection
 import com.floribe2000.climbinggear.contract.inspections.InspectionOutcome
 import com.floribe2000.climbinggear.contract.inventory.Category
@@ -96,6 +98,12 @@ class TestUser(
     suspend fun inspections(): List<Inspection> = pull().changes.records(Inspection.ENTITY, Inspection.serializer())
 
     suspend fun kits(): List<Kit> = pull().changes.records(Kit.ENTITY, Kit.serializer())
+
+    suspend fun export(): GearExport {
+        val response = client.get(ExportApi.EXPORT_PATH) { bearerAuth(token) }
+        response.status shouldBe HttpStatusCode.OK
+        return GearJson.decodeFromString(response.bodyAsText())
+    }
 
     fun newKit(vararg itemIds: String) =
         Kit(
