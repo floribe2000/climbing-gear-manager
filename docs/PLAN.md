@@ -558,8 +558,8 @@ Material 3 adaptive layouts (list-detail on wide screens, single pane on phone) 
 design system in `client.core`.
 
 The main pages (dashboard, items and kits) are entries of a navigation bar at the bottom. It is only shown on
-these pages. Each of them keeps its filters and its position, and going back from any of them leads to the dashboard, the
-start page.
+these pages. Changing between them keeps their filters and their position. Going back from any of them leads to the dashboard, the
+start page, and closes the other page.
 
 Screens (v1), grouped by owning slice:
 
@@ -587,8 +587,10 @@ Screens (v1), grouped by owning slice:
    resulting condition, notes; "apply same answers to next identical item" shortcut; progress
    bar; resume later. Reads items via `inventory.api`, questions via `gearconfig.api`.
 7. **Due dashboard** (`dashboard`, home) – counts + lists, the most urgent first: do not use, too old, check overdue,
-   replace soon, check soon (30 days), date missing. An item that needs two things is in both lists. Choosing a count shows
-   only these items, otherwise every list starts with five of them. If nothing is due, the dashboard names the next check.
+   replace soon, check soon (30 days), date missing. An item is in the list of its most urgent need (§4.4),
+   and in the last one as well if a date is missing. Choosing a count shows
+   only these items, otherwise every list starts with five of them. If all lists are empty, the dashboard names the next check. It never
+   says that everything is fine before all gear has arrived.
    Pure consumer of `inventory.api`, whose items already contain the date of their last inspection.
 8. **Scan** (`scanning`, Android only) – camera preview, OCR, candidate IDs matched against
    known tags (from `inventory.api`), tap to open item; falls back to typed search.
@@ -994,8 +996,7 @@ Each milestone is shippable and ends with green CI. Estimated sizes are relative
 
 ### M5 – Client slices: inspections and gearconfig UI (M)
 - `client.inspections`: session creation with scope, wizard, answers → outcome → condition,
-  resume, a hint about unanswered questions before suggesting PASS, history composable exposed via `api` and embedded in item detail; dashboard counts
-  driven by real data. `client.gearconfig`: admin screens for materials + questions
+  resume, a hint about unanswered questions before suggesting PASS, history composable exposed via `api` and embedded in item detail. `client.gearconfig`: admin screens for materials + questions
   (for YES_NO questions the admin picks the failing answer: yes, no or none).
 - Tests: wizard flow UI tests, `InspectionRules.apply` integration via repository, admin gating.
 
@@ -1071,8 +1072,9 @@ Each milestone is shippable and ends with green CI. Estimated sizes are relative
   - **Prepared in v1** so R1/R2 are additive: `UserSettings` is a synced entity with
     `dueSoonWindowDays`, `timezone` and `locale` (server needs them for R2); every screen has a
     stable deep-link route (`/app/items/<id>`, `/app/dashboard?status=OVERDUE`, Android
-    `climbinggear://…`); the dashboard's due computation is a reusable `api` query
-    (`ItemStatuses` in `inventory.api`) rather than screen-local code.
+    `climbinggear://…`); the due computation is a reusable `api` query
+    (`ItemStatuses` in `inventory.api`: every item with its status and dates, for the day and later the window of the
+    user) rather than screen-local code.
   - Cost stays zero: FCM, Web Push and self-hosted ntfy are free; e-mail uses the existing SMTP.
   - Tests: due-transition logic and de-duplication are pure functions in `contract.reminders`
     (property-tested with fake clocks); senders are tested against fake transports; the

@@ -183,7 +183,9 @@
     <string name="dashboard_add">Ersten Gegenstand eintragen</string>
     <string name="dashboard_all_fine">Deine Ausrüstung ist in Ordnung.</string>
     <string name="dashboard_empty">Du hast noch keine Ausrüstung eingetragen.</string>
+    <string name="dashboard_incomplete">Deine Ausrüstung konnte nicht vollständig geladen werden. Hier kann also etwas fehlen.</string>
     <string name="dashboard_next_check">Die nächste Prüfung steht am %1$s an: %2$s</string>
+    <string name="dashboard_none_in_use">Du hast keine Ausrüstung mehr in Gebrauch.</string>
     <string name="dashboard_show_all">Alle anzeigen (%1$d)</string>
     <string name="dashboard_title">Übersicht</string>
 </resources>

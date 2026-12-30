@@ -128,6 +128,8 @@ private fun NavController.showCopies(ids: List<String>) {
         }
 
         !popBackStack<ItemsRoute>(inclusive = false) -> {
+            // Otherwise the list comes back later with an old filter that may not show the copies.
+            clearBackStack<ItemsRoute>()
             navigate(ItemsRoute) { popUpTo(graph.findStartDestination().id) }
         }
     }

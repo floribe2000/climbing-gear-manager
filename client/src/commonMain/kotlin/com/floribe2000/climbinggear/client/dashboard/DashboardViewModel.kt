@@ -6,6 +6,7 @@ import com.floribe2000.climbinggear.client.core.sync.SyncEngine
 import com.floribe2000.climbinggear.client.core.sync.SyncState
 import com.floribe2000.climbinggear.client.inventory.api.ItemStatuses
 import com.floribe2000.climbinggear.client.inventory.api.ItemWithStatus
+import com.floribe2000.climbinggear.contract.inventory.DerivedStatus
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -18,8 +19,12 @@ internal data class DashboardState(
     val canAdd: Boolean = false,
     val sync: SyncState = SyncState(),
 ) {
-    /** Until the first synchronisation has finished, an empty list does not mean that there is no gear. */
-    val isLoading: Boolean get() = items == null || (items.isEmpty() && sync.isFirstSync)
+    /** Gear arrives in parts. Before the last one is here, nobody knows whether something damaged is still missing. */
+    val isLoading: Boolean get() = items == null || sync.isFirstSync
+
+    /** The first synchronisation has failed, so there may be more gear than this. */
+    val isIncomplete: Boolean get() = !isLoading && !sync.hasSynced
+    val isAnythingInUse: Boolean get() = items.orEmpty().any { it.status != DerivedStatus.RETIRED }
     val sections: List<DueSection> = items.orEmpty().dueSections()
     val nextCheck: ItemWithStatus? get() =
         items

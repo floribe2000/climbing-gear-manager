@@ -183,7 +183,9 @@
     <string name="dashboard_add">Add your first item</string>
     <string name="dashboard_all_fine">All of your gear is fine.</string>
     <string name="dashboard_empty">You have not entered any gear yet.</string>
+    <string name="dashboard_incomplete">Your gear could not be loaded completely, so something may be missing here.</string>
     <string name="dashboard_next_check">The next check is due on %1$s: %2$s</string>
+    <string name="dashboard_none_in_use">None of your gear is in use any more.</string>
     <string name="dashboard_show_all">Show all (%1$d)</string>
     <string name="dashboard_title">Overview</string>
 </resources>

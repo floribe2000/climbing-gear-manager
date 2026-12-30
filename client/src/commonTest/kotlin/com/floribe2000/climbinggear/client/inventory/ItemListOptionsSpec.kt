@@ -114,7 +114,7 @@ class ItemListOptionsSpec :
                 listOf(listOf("A1", "A3"), listOf("A2"), listOf("A4"))
         }
 
-        test("every status has a place in the order of statusesByUrgency") {
+        test("every status has a place in the order of urgency") {
             statusesByUrgency shouldContainExactlyInAnyOrder DerivedStatus.entries
         }
     })

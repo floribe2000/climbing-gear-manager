@@ -34,7 +34,8 @@ internal class MainPage(
 
     /**
      * Always directly above the start page, so that going back never leads through all pages visited before. The page
-     * looks the way the user left it, for example with the same filter.
+     * looks the way the user left it, for example with the same filter. Only
+     * going back closes it.
      */
     fun open(navigation: NavController) {
         if (route == DashboardRoute) {

@@ -84,16 +84,7 @@ fun ItemRow(
             Text(row.item.tagId, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
         },
         supportingContent = {
-            val nextCheck = row.nextCheck
-            val retireBy = row.retireBy.takeIf { row.status in retireStatuses }
-            Text(
-                when {
-                    retireBy != null -> stringResource(Res.string.inventory_retire_by_row, formatDate(retireBy))
-                    nextCheck != null -> stringResource(Res.string.inventory_next_check_row, formatDate(nextCheck))
-                    row.item.lastInspectionDate == null -> stringResource(Res.string.inventory_not_checked)
-                    else -> categoryLabel(row.item.category)
-                },
-            )
+            Text(rowDates(row).ifEmpty { listOf(categoryLabel(row.item.category)) }.joinToString("\n"))
         },
         leadingContent = leadingContent,
         trailingContent = { StatusChips(row.shownStatuses) },
@@ -101,6 +92,21 @@ fun ItemRow(
     ) {
         Text(itemTitle(row.item))
     }
+}
+
+/** What has to be done until when. A check that comes before the item has to be replaced must not be hidden. */
+@Composable
+private fun rowDates(row: ItemWithStatus): List<String> {
+    val retireBy = row.retireBy.takeIf { row.status in retireStatuses }
+    val nextCheck = row.nextCheck.takeIf { it == null || retireBy == null || it < retireBy }
+    return listOfNotNull(
+        retireBy?.let { stringResource(Res.string.inventory_retire_by_row, formatDate(it)) },
+        when {
+            nextCheck != null -> stringResource(Res.string.inventory_next_check_row, formatDate(nextCheck))
+            retireBy == null && row.item.lastInspectionDate == null -> stringResource(Res.string.inventory_not_checked)
+            else -> null
+        },
+    )
 }
 
 @Composable

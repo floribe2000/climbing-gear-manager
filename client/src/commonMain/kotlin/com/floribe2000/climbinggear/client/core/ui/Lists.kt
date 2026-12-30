@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
@@ -53,6 +55,7 @@ fun RefreshableList(
     isLoading: Boolean,
     isSyncing: Boolean,
     onRefresh: () -> Unit,
+    state: LazyListState = rememberLazyListState(),
     content: LazyListScope.() -> Unit,
 ) {
     PullToRefreshBox(
@@ -62,6 +65,6 @@ fun RefreshableList(
     ) {
         // Everything is in the list, because only something scrollable can be pulled. The space at the end keeps the
         // last row visible above the floating button.
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp), content = content)
+        LazyColumn(Modifier.fillMaxSize(), state, contentPadding = PaddingValues(bottom = 96.dp), content = content)
     }
 }

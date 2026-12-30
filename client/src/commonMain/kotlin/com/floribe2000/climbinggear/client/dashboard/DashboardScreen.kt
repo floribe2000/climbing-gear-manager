@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -16,6 +17,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -40,7 +42,9 @@ import com.floribe2000.climbinggear.client.resources.app_name
 import com.floribe2000.climbinggear.client.resources.dashboard_add
 import com.floribe2000.climbinggear.client.resources.dashboard_all_fine
 import com.floribe2000.climbinggear.client.resources.dashboard_empty
+import com.floribe2000.climbinggear.client.resources.dashboard_incomplete
 import com.floribe2000.climbinggear.client.resources.dashboard_next_check
+import com.floribe2000.climbinggear.client.resources.dashboard_none_in_use
 import com.floribe2000.climbinggear.client.resources.dashboard_show_all
 import com.floribe2000.climbinggear.contract.inventory.DerivedStatus
 import org.jetbrains.compose.resources.stringResource
@@ -57,44 +61,57 @@ internal fun DashboardScreen(
 ) {
     val viewModel = koinViewModel<DashboardViewModel>()
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val list = rememberLazyListState()
     var selected by rememberSaveable { mutableStateOf<DerivedStatus?>(null) }
-    // The last item of the chosen section may have been checked in the meantime.
     val open = state.sections.find { it.status == selected }
+    LaunchedEffect(state.isLoading, open) {
+        // The last item of the chosen section was checked, for example.
+        if (!state.isLoading && open == null) selected = null
+    }
+
+    fun select(status: DerivedStatus?) {
+        selected = status
+        // Otherwise the shorter list could start below its most urgent items.
+        list.requestScrollToItem(0)
+    }
     Screen(title = stringResource(Res.string.app_name), onBack = null, actions = { actions() }) {
-        RefreshableList(state.isLoading, state.sync.isSyncing, viewModel::refresh) {
-            when {
-                state.isLoading -> {
-                    item { Loading() }
-                }
-
-                state.items.isNullOrEmpty() -> {
-                    item { NoGear(state.canAdd, onAddItem) }
-                }
-
-                state.sections.isEmpty() -> {
-                    item { AllFine(state.nextCheck) }
-                }
-
-                else -> {
-                    item {
-                        Counts(
-                            state.sections,
-                            selected = open?.status,
-                            onSelect = { selected = it.takeIf { it != open?.status } },
-                        )
-                    }
-                    (open?.let(::listOf) ?: state.sections).forEach { section ->
-                        section(
-                            section,
-                            size = if (open == null) PREVIEW_SIZE else section.items.size,
-                            onShowAll = { selected = section.status },
-                            onOpenItem = onOpenItem,
-                        )
-                    }
-                }
+        RefreshableList(state.isLoading, state.sync.isSyncing, viewModel::refresh, list) {
+            if (state.isLoading) {
+                item { Loading() }
+                return@RefreshableList
+            }
+            item { Summary(state, onAddItem) }
+            if (state.sections.isEmpty()) return@RefreshableList
+            item {
+                Counts(
+                    state.sections,
+                    selected = open?.status,
+                    onSelect = { status -> select(status.takeIf { it != open?.status }) },
+                )
+            }
+            (open?.let(::listOf) ?: state.sections).forEach { section ->
+                section(
+                    section,
+                    size = if (open == null) PREVIEW_SIZE else section.items.size,
+                    onShowAll = { select(section.status) },
+                    onOpenItem = onOpenItem,
+                )
             }
         }
     }
+}
+
+/** What there is to say apart from the sections. Nothing may sound reassuring as long as gear could be missing. */
+@Composable
+private fun Summary(
+    state: DashboardState,
+    onAddItem: () -> Unit,
+) = when {
+    state.isIncomplete -> Message(stringResource(Res.string.dashboard_incomplete))
+    state.items.isNullOrEmpty() -> NoGear(state.canAdd, onAddItem)
+    !state.isAnythingInUse -> Message(stringResource(Res.string.dashboard_none_in_use))
+    state.sections.isEmpty() -> AllFine(state.nextCheck)
+    else -> Unit
 }
 
 private fun LazyListScope.section(
