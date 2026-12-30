@@ -433,8 +433,9 @@ slices in `Application.module()`.
   - `GET  /sync/pull?since=<seq>&limit=500` → `{ changes: [ { entity, record | tombstone, serverSeq } ], next: <seq>, hasMore }` (own records + global config)
   - `GET  /sync/pull?club=<clubId>&since=…` → the same for the records of one club, without the global config; 403 for
     everybody who is not a member
-  - Admin only: `GET /admin/users` (id and username), `GET /admin/clubs` (with their members), `POST /admin/clubs`,
-    `PUT /admin/clubs/{id}` (rename), `PUT` and `DELETE /admin/clubs/{id}/members/{userId}`
+  - Admin only: `GET /admin/users` (id and username), `GET /admin/clubs` (with the ids of the members) and
+    `PUT /admin/clubs/{id}` `{ name, memberIds }`, which creates the club or changes it. The app chooses the id, so the
+    request can be repeated.
   - Plain REST for non-sync clients and admin tooling: `GET/POST/PUT/DELETE /items`, `/kits`, `/inspections`, `/sessions`; `GET /config/materials|questions`, admin-only `POST/PUT/DELETE` on those.
   - `GET /export` → JSON of the user's full data (same schema as client-side export).
   - `DELETE /me` → account deletion: hard-deletes the user's records (with memberships), tombstones and `users` row. Club gear stays. The Keycloak account is removed by the admin.
