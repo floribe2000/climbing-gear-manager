@@ -4,10 +4,14 @@ import com.floribe2000.climbinggear.contract.inventory.Category
 import com.floribe2000.climbinggear.contract.inventory.Condition
 import com.floribe2000.climbinggear.contract.inventory.GearItem
 import com.floribe2000.climbinggear.core.GearJson
+import com.floribe2000.climbinggear.core.ownership.OwnerRef
 import com.floribe2000.climbinggear.server.core.sync.OwnedSyncTable
 import org.jetbrains.exposed.v1.core.ResultRow
+import org.jetbrains.exposed.v1.core.and
+import org.jetbrains.exposed.v1.core.inList
 import org.jetbrains.exposed.v1.core.statements.UpdateBuilder
 import org.jetbrains.exposed.v1.datetime.date
+import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.json.jsonb
 import kotlin.uuid.Uuid
 
@@ -32,6 +36,16 @@ internal object GearItemsTable : OwnedSyncTable<GearItem>("gear_items") {
     private val notes = text("notes").nullable()
     private val retiredAt = date("retired_at").nullable()
     private val retiredReason = text("retired_reason").nullable()
+
+    /** Whether every item exists and has this owner. Deleted items count as well. */
+    fun allBelongTo(
+        owner: OwnerRef,
+        itemIds: List<String>,
+    ): Boolean =
+        itemIds.isEmpty() ||
+            select(id)
+                .where { visibleTo(setOf(owner)) and (id inList itemIds.map(Uuid::parse)) }
+                .count() == itemIds.size.toLong()
 
     override fun toRecord(row: ResultRow) =
         GearItem(

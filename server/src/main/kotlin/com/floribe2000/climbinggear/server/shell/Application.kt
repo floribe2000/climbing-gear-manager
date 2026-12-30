@@ -17,6 +17,7 @@ import com.floribe2000.climbinggear.server.core.webApp
 import com.floribe2000.climbinggear.server.gearconfig.MaterialSync
 import com.floribe2000.climbinggear.server.inspections.InspectionSync
 import com.floribe2000.climbinggear.server.inventory.GearItemSync
+import com.floribe2000.climbinggear.server.inventory.KitSync
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.Application
 import io.ktor.server.application.install
@@ -45,7 +46,7 @@ fun Application.gearServer(
     val materials = MaterialSync()
     val items = GearItemSync(materials)
     val inspections = InspectionSync(items)
-    val sync = SyncService(database, listOf(materials, items, inspections))
+    val sync = SyncService(database, listOf(materials, items, KitSync(), inspections))
 
     installRequestLogging()
     installErrorResponses()

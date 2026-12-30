@@ -45,6 +45,7 @@ The tests start their own PostgreSQL and need Docker.
 |---|---|
 | `material` | read |
 | `item` | read and change |
+| `kit` | read and change; may only contain items of the same owner |
 | `inspection` | read and change; a new one also updates condition and `lastInspectionDate` of its item |
 
 A new kind of record needs a table (`SyncTable` or `OwnedSyncTable`), a handler (`SyncHandler` or `OwnedSyncHandler`) and
@@ -53,7 +54,7 @@ one line in `Application.gearServer`. Push, pull, ownership and conflicts are th
 ## Changing the database
 
 Add a new file to `src/main/resources/db/migration` with the next number and the slice in its name, for example
-`V6__inventory_kits.sql`. Never change a file that has been on `main`: databases that already ran it refuse to start.
+`V7__inventory_item_photos.sql`. Never change a file that has been on `main`: databases that already ran it refuse to start.
 Existing data has to survive every migration.
 
 - A migration that changes records clients can pull has to set `server_seq = nextval('server_seq')` and `updated_at` on
