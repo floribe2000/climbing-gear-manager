@@ -48,6 +48,7 @@ The tests start their own PostgreSQL and need Docker.
 | `item` | read and change |
 | `kit` | read and change; contains no items of other owners |
 | `inspection` | read and change; a new one also updates condition and `lastInspectionDate` of its item |
+| `userSettings` | read, update; the server creates them at the first login |
 | `club`, `clubMembership` | read; admins change them through `/api/v1/admin/clubs` |
 
 A pull contains the records of the user and the materials, or, at `/api/v1/sync/clubs/<id>/pull`, the records of one
