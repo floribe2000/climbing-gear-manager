@@ -3,10 +3,12 @@ package com.floribe2000.climbinggear.client.shell
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.CircularProgressIndicator
@@ -108,11 +110,11 @@ private fun SignedInApp(
     WithSession(session) {
         val navigation = rememberNavController()
         Column(Modifier.fillMaxSize()) {
-            // The banner already keeps its distance from the navigation bar of the system.
+            // The banner and the main navigation already keep their distance from the navigation bar of the system.
             val hasBanner = sessionExpired || sync.problem != null
             val currentPage by navigation.currentBackStackEntryAsState()
             val hasMainNavigation = mainPages.any { it.isShown(currentPage) }
-            val insets = if (hasBanner || hasMainNavigation) WindowInsets.navigationBars else WindowInsets(0)
+            val insets = if (hasBanner || hasMainNavigation) systemBarBelow() else WindowInsets(0)
             Box(Modifier.weight(1f).consumeWindowInsets(insets)) {
                 NavHost(navigation, startDestination = ItemsRoute) {
                     inventoryGraph(
@@ -127,7 +129,12 @@ private fun SignedInApp(
                 MainNavigation(
                     navigation,
                     currentPage,
-                    insets = if (hasBanner) WindowInsets(0) else NavigationBarDefaults.windowInsets,
+                    insets =
+                        if (hasBanner) {
+                            NavigationBarDefaults.windowInsets.only(WindowInsetsSides.Horizontal)
+                        } else {
+                            NavigationBarDefaults.windowInsets
+                        },
                 )
             }
             SyncBanner(
@@ -141,6 +148,10 @@ private fun SignedInApp(
         LaunchedEffect(navigation) { onNavigationReady(navigation) }
     }
 }
+
+/** Not the sides, because in landscape the buttons of the system can be there. */
+@Composable
+private fun systemBarBelow() = WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)
 
 @Composable
 private fun WithSession(

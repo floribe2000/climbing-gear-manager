@@ -1,6 +1,5 @@
 package com.floribe2000.climbinggear.client.account
 
-import androidx.compose.foundation.lazy.items
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.floribe2000.climbinggear.client.account.api.AuthSession
@@ -10,6 +9,7 @@ import com.floribe2000.climbinggear.client.core.sync.SyncEngine
 import com.floribe2000.climbinggear.client.core.sync.SyncPolicy
 import com.floribe2000.climbinggear.client.core.sync.SyncState
 import com.floribe2000.climbinggear.client.inventory.api.Inventory
+import com.floribe2000.climbinggear.client.inventory.api.Kits
 import com.floribe2000.climbinggear.contract.account.UserInfo
 import com.floribe2000.climbinggear.contract.inventory.GearItem
 import com.floribe2000.climbinggear.contract.inventory.Kit
@@ -30,12 +30,16 @@ data class RejectedChange(
     val title: String?,
 )
 
-private fun DeadLetterEntity.title(items: List<GearItem>): String? {
+private fun DeadLetterEntity.title(
+    items: List<GearItem>,
+    kits: List<Kit>,
+): String? {
     val payload = GearJson.decodeFromString<JsonObject>(payloadJson)
 
     fun text(field: String) = (payload[field] as? JsonPrimitive)?.contentOrNull
+    if (entity == Kit.ENTITY.name) return kits.find { it.id == recordId }?.name ?: text("name")
     val itemId = text("itemId") ?: recordId
-    return items.find { it.id == itemId }?.tagId ?: text("tagId") ?: text("name").takeIf { entity == Kit.ENTITY.name }
+    return items.find { it.id == itemId }?.tagId ?: text("tagId")
 }
 
 class AccountViewModel(
@@ -44,14 +48,15 @@ class AccountViewModel(
     private val engine: SyncEngine,
     private val syncDao: SyncDao,
     inventory: Inventory,
+    kits: Kits,
     policy: SyncPolicy,
     scope: CoroutineScope,
 ) : ViewModel(scope) {
     val sync: StateFlow<SyncState> = engine.state
 
     val rejectedChanges: StateFlow<List<RejectedChange>> =
-        combine(syncDao.deadLetters(), inventory.items()) { changes, items ->
-            changes.map { change -> RejectedChange(change, title = change.title(items)) }
+        combine(syncDao.deadLetters(), inventory.items(), kits.kits()) { changes, items, allKits ->
+            changes.map { change -> RejectedChange(change, title = change.title(items, allKits)) }
         }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     /** Whether changes that were not sent survive signing out. */

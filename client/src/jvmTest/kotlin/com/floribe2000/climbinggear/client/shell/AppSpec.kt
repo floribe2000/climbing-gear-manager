@@ -13,6 +13,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.isSelectable
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
@@ -31,6 +32,9 @@ import com.floribe2000.climbinggear.client.gearconfig.api.MaterialQueries
 import com.floribe2000.climbinggear.client.inspections.api.InspectionDates
 import com.floribe2000.climbinggear.client.inventory.api.Inventory
 import com.floribe2000.climbinggear.client.inventory.api.ItemEditorRoute
+import com.floribe2000.climbinggear.client.inventory.api.KitEditorRoute
+import com.floribe2000.climbinggear.client.inventory.api.KitRoute
+import com.floribe2000.climbinggear.client.kit
 import com.floribe2000.climbinggear.client.material
 import com.floribe2000.climbinggear.client.resources.Res
 import com.floribe2000.climbinggear.client.resources.account_login
@@ -64,6 +68,7 @@ import com.floribe2000.climbinggear.client.resources.inventory_kit
 import com.floribe2000.climbinggear.client.resources.inventory_kit_add
 import com.floribe2000.climbinggear.client.resources.inventory_kit_delete_title
 import com.floribe2000.climbinggear.client.resources.inventory_kit_name
+import com.floribe2000.climbinggear.client.resources.inventory_kit_not_found
 import com.floribe2000.climbinggear.client.resources.inventory_kit_select_shown
 import com.floribe2000.climbinggear.client.resources.inventory_kits_empty
 import com.floribe2000.climbinggear.client.resources.inventory_kits_title
@@ -78,6 +83,7 @@ import com.floribe2000.climbinggear.client.testUser
 import com.floribe2000.climbinggear.contract.account.UserInfo
 import com.floribe2000.climbinggear.contract.gearconfig.Material
 import com.floribe2000.climbinggear.contract.inventory.Category
+import com.floribe2000.climbinggear.contract.inventory.Condition
 import com.floribe2000.climbinggear.contract.inventory.GearItem
 import com.floribe2000.climbinggear.core.Ids
 import io.kotest.core.spec.style.FunSpec
@@ -358,6 +364,33 @@ class AppSpec :
                 click(tab(Res.string.inventory_items_title))
                 waitUntilAtLeastOneExists(hasText("A1"), TIMEOUT)
                 waitUntil(timeoutMillis = TIMEOUT) { server.kits().isEmpty() }
+            }
+        }
+
+        test("a kit can be changed, and the item shows it") {
+            val server = FakeServer()
+            server.put(gearItem("i1", tagId = "A1"))
+            server.put(gearItem("i2", tagId = "A2"))
+            server.put(gearItem("i3", tagId = "A3", condition = Condition.RETIRED))
+            server.put(kit("k1", "Rack", "i1"))
+            appTest(server, openedRoute = KitRoute("k1")) {
+                click(hasContentDescription(text(Res.string.inventory_edit)))
+                waitUntilAtLeastOneExists(hasText("A2") and isToggleable(), TIMEOUT)
+                onNode(hasText("A3")).assertDoesNotExist()
+                click(hasText("A1") and isToggleable())
+                click(hasText("A2") and isToggleable())
+                click(button(Res.string.core_save))
+
+                waitUntil(timeoutMillis = TIMEOUT) { server.kits().single().itemIds == listOf("i2") }
+                click(hasText("A2") and hasClickAction())
+                waitUntilAtLeastOneExists(button(Res.string.inspections_check_action), TIMEOUT)
+                onNode(hasText("Rack")).assertExists()
+            }
+        }
+
+        test("the editor says if the kit does not exist") {
+            appTest(FakeServer(), openedRoute = KitEditorRoute("gone")) {
+                waitUntilAtLeastOneExists(hasText(text(Res.string.inventory_kit_not_found)), TIMEOUT)
             }
         }
 

@@ -54,7 +54,7 @@ internal fun MainNavigation(
         mainPages.forEach { page ->
             NavigationBarItem(
                 selected = page.isShown(currentPage),
-                onClick = { page.open(navigation) },
+                onClick = { if (!page.isShown(currentPage)) page.open(navigation) },
                 icon = { Icon(painterResource(page.icon), contentDescription = null) },
                 label = { Text(stringResource(page.label)) },
             )

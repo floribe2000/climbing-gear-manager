@@ -10,8 +10,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.floribe2000.climbinggear.client.core.ui.FormTextField
@@ -52,6 +50,8 @@ internal fun ItemEditorScreen(
             ),
         onSave = save,
         onClose = onClose,
+        isMissing = viewModel.isMissing,
+        missingText = stringResource(Res.string.inventory_not_found),
         content = state?.let { { EditorFields(it, isNew = route.id == null, viewModel::change, save) } },
     )
 }

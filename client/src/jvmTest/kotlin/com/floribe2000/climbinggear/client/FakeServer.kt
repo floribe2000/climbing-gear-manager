@@ -1,6 +1,5 @@
 package com.floribe2000.climbinggear.client
 
-import androidx.compose.foundation.layout.size
 import com.floribe2000.climbinggear.client.core.net.ApiClient
 import com.floribe2000.climbinggear.client.core.net.ApiSession
 import com.floribe2000.climbinggear.contract.account.AccountApi

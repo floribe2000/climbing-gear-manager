@@ -44,7 +44,7 @@ class ItemDetailViewModel(
         ) { items, allKits, canEdit, sync ->
             val item = items.find { it.item.id == itemId }
             ItemDetailState(
-                isLoading = item == null && !sync.hasSynced && sync.problem == null,
+                isLoading = item == null && sync.isFirstSync,
                 item = item,
                 kits = allKits.filter { itemId in it.itemIds },
                 hasDuplicateTag = item != null && items.any { it.hasSameTag(item) },

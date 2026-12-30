@@ -36,7 +36,7 @@ class KitDetailViewModel(
         ) { all, canEdit, sync ->
             val kit = all.find { it.kit.id == kitId }
             KitDetailState(
-                isLoading = kit == null && !sync.hasSynced && sync.problem == null,
+                isLoading = kit == null && sync.isFirstSync,
                 kit = kit,
                 canEdit = canEdit,
             )

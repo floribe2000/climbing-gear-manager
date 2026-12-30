@@ -9,6 +9,7 @@ import com.floribe2000.climbinggear.server.core.sync.OwnedSyncTable
 import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.inList
+import org.jetbrains.exposed.v1.core.not
 import org.jetbrains.exposed.v1.core.statements.UpdateBuilder
 import org.jetbrains.exposed.v1.datetime.date
 import org.jetbrains.exposed.v1.jdbc.select
@@ -37,15 +38,15 @@ internal object GearItemsTable : OwnedSyncTable<GearItem>("gear_items") {
     private val retiredAt = date("retired_at").nullable()
     private val retiredReason = text("retired_reason").nullable()
 
-    /** Whether every item exists and has this owner. Deleted items count as well. */
-    fun allBelongTo(
+    /** Whether one of the items belongs to somebody else. Items that do not exist belong to nobody. */
+    fun anyBelongsToOthers(
         owner: OwnerRef,
         itemIds: List<String>,
     ): Boolean =
-        itemIds.isEmpty() ||
-            select(id)
-                .where { visibleTo(owner) and (id inList itemIds.map(Uuid::parse)) }
-                .count() == itemIds.size.toLong()
+        itemIds.isNotEmpty() &&
+            !select(id)
+                .where { not(visibleTo(owner)) and (id inList itemIds.map(Uuid::parse)) }
+                .empty()
 
     override fun toRecord(row: ResultRow) =
         GearItem(

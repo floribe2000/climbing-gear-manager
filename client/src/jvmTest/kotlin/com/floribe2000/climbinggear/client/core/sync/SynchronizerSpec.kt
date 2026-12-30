@@ -172,7 +172,7 @@ class SynchronizerSpec :
             phone.items().shouldBeEmpty()
         }
 
-        test("a kit reaches another device, and two devices can add items to it") {
+        test("a kit reaches another device, which can change it after a synchronisation") {
             val server = FakeServer()
             TestDevice(server).use { phone ->
                 TestDevice(server).use { tablet ->
@@ -196,6 +196,26 @@ class SynchronizerSpec :
                         .kits()
                         .first()
                         .shouldBeEmpty()
+                }
+            }
+        }
+
+        test("if two devices change the items of a kit at the same time, the later list wins") {
+            val server = FakeServer()
+            TestDevice(server).use { phone ->
+                TestDevice(server).use { tablet ->
+                    phone.kits.add(
+                        Kit("k1", OwnerRef.user(testUser.id), "Rack", createdAt = testTime, updatedAt = testTime),
+                    )
+                    phone.sync()
+                    tablet.sync()
+
+                    phone.kits.update("k1") { it.copy(itemIds = listOf("a")) }
+                    tablet.kits.update("k1") { it.copy(itemIds = listOf("b")) }
+                    phone.sync()
+                    tablet.sync()
+
+                    server.kits().single().itemIds shouldBe listOf("b")
                 }
             }
         }

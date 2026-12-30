@@ -41,7 +41,10 @@ import com.floribe2000.climbinggear.client.inventory.KitEntity
         KitEntity::class,
     ],
     version = 2,
-    autoMigrations = [AutoMigration(from = 1, to = 2)],
+    autoMigrations = [
+        // inventory: kits
+        AutoMigration(from = 1, to = 2),
+    ],
 )
 @ColumnTypeConverters(Converters::class, InspectionConverters::class)
 @ConstructedBy(AppDatabaseConstructor::class)

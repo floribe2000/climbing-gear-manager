@@ -16,7 +16,6 @@ import com.floribe2000.climbinggear.core.GearJson
 import com.floribe2000.climbinggear.core.ownership.OwnerRef
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -53,7 +52,7 @@ class ItemEditorViewModel(
     private val repository: InventoryRepository,
     private val materials: MaterialQueries,
     private val user: UserInfo,
-    engine: SyncEngine,
+    private val engine: SyncEngine,
     private val savedState: SavedStateHandle,
     private val today: Today,
     scope: CoroutineScope,
@@ -83,6 +82,10 @@ class ItemEditorViewModel(
     private var editing by mutableStateOf(restoreDraft() ?: if (sourceId == null) Editing(ItemForm()) else null)
     private var surroundings by mutableStateOf(Surroundings())
 
+    /** Whether the item to edit or to copy does not exist. */
+    var isMissing by mutableStateOf(false)
+        private set
+
     /** Null while the item to edit or to copy is loading. */
     val state: ItemEditorState?
         get() =
@@ -111,7 +114,7 @@ class ItemEditorViewModel(
         }
         if (sourceId != null && editing == null) {
             viewModelScope.launch {
-                val source = repository.item(sourceId).filterNotNull().first()
+                val source = engine.firstOf(repository.item(sourceId)) { isMissing = it }
                 editing =
                     Editing(if (itemId == null) source.toFormOfCopy().withoutOldMaterial() else source.toForm())
             }

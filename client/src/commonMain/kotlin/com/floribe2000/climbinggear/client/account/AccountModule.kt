@@ -5,5 +5,5 @@ import org.koin.dsl.module
 
 fun accountModule() =
     module {
-        viewModel { AccountViewModel(get(), get(), get(), get(), get(), get(), get()) }
+        viewModel { AccountViewModel(get(), get(), get(), get(), get(), get(), get(), get()) }
     }
