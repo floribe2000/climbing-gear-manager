@@ -73,6 +73,8 @@ class WebApp(
         } catch (unknown: IllegalArgumentException) {
             log.i { "The address leads nowhere: ${unknown::class.simpleName}" }
         }
+        // Otherwise bindToBrowserNavigation opens the page a second time. It writes the address again right away.
+        window.history.replaceState(null, "", window.location.pathname)
     }
 
     init {
