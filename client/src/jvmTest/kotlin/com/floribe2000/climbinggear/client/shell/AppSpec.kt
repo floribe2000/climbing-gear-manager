@@ -41,6 +41,7 @@ import com.floribe2000.climbinggear.client.resources.core_save
 import com.floribe2000.climbinggear.client.resources.inspections_check_action
 import com.floribe2000.climbinggear.client.resources.inspections_outcome_pass
 import com.floribe2000.climbinggear.client.resources.inventory_add
+import com.floribe2000.climbinggear.client.resources.inventory_attribute_rope_diameter
 import com.floribe2000.climbinggear.client.resources.inventory_category
 import com.floribe2000.climbinggear.client.resources.inventory_category_quickdraw
 import com.floribe2000.climbinggear.client.resources.inventory_category_rope
@@ -53,12 +54,14 @@ import com.floribe2000.climbinggear.client.resources.inventory_discard_action
 import com.floribe2000.climbinggear.client.resources.inventory_edit
 import com.floribe2000.climbinggear.client.resources.inventory_empty
 import com.floribe2000.climbinggear.client.resources.inventory_error_required
+import com.floribe2000.climbinggear.client.resources.inventory_errors
 import com.floribe2000.climbinggear.client.resources.inventory_group_by_model
 import com.floribe2000.climbinggear.client.resources.inventory_group_title
 import com.floribe2000.climbinggear.client.resources.inventory_material
 import com.floribe2000.climbinggear.client.resources.inventory_model
 import com.floribe2000.climbinggear.client.resources.inventory_retired_reason
 import com.floribe2000.climbinggear.client.resources.inventory_search
+import com.floribe2000.climbinggear.client.resources.inventory_tag_duplicate
 import com.floribe2000.climbinggear.client.resources.inventory_tag_id
 import com.floribe2000.climbinggear.client.resources.sync_changes_paused
 import com.floribe2000.climbinggear.client.testUser
@@ -262,6 +265,30 @@ class AppSpec :
                 click(button(Res.string.inventory_category_rope))
                 click(button(Res.string.core_all))
                 waitUntilAtLeastOneExists(hasText("A1"), TIMEOUT)
+            }
+        }
+
+        test("details of the category can be entered, and problems are pointed out") {
+            val server = FakeServer()
+            server.put(gearItem("i1", tagId = "A1").copy(category = Category.ROPE))
+            server.put(gearItem("i2", tagId = "A2"))
+            appTest(server) {
+                click(hasText("A1"))
+                click(hasContentDescription(text(Res.string.inventory_edit)))
+                onNode(field(Res.string.inventory_tag_id)).performTextReplacement("A2")
+                waitUntilAtLeastOneExists(hasText(text(Res.string.inventory_tag_duplicate)), TIMEOUT)
+
+                type(field(Res.string.inventory_attribute_rope_diameter), "wide")
+                click(button(Res.string.core_save))
+                waitUntilAtLeastOneExists(hasText(text(Res.string.inventory_errors)), TIMEOUT)
+
+                onNode(field(Res.string.inventory_attribute_rope_diameter)).performTextReplacement("9,8")
+                waitUntilDoesNotExist(hasText(text(Res.string.inventory_errors)), TIMEOUT)
+                click(button(Res.string.core_save))
+                waitUntilAtLeastOneExists(hasText("9.8"), TIMEOUT)
+                waitUntil(timeoutMillis = TIMEOUT) {
+                    server.item("i1")?.attributes == mapOf("rope.diameterMm" to "9.8")
+                }
             }
         }
 

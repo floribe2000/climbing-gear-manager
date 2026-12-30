@@ -85,11 +85,31 @@ class ItemFormSpec :
                 mapOf("rope.diameterMm" to "9.8", "rope.color" to "red")
         }
 
+        test("an attribute that was typed and removed again counts as unchanged") {
+            val item = gearItem("i1").copy(category = Category.ROPE)
+            val initial = item.toForm()
+            val form = initial.withAttribute("rope.lengthM", "6").withAttribute("rope.lengthM", "")
+            form shouldBe initial
+
+            val changedMeanwhile = item.copy(attributes = mapOf("rope.lengthM" to "60"))
+            form.applyTo(changedMeanwhile, initial, testDay) shouldBe changedMeanwhile
+        }
+
+        test("another category means that all of its attributes are checked") {
+            val initial =
+                gearItem("i1").copy(category = Category.SLING, attributes = mapOf("rope.lengthM" to "long")).toForm()
+
+            initial.errors(initial).shouldBeEmpty()
+            initial.copy(category = Category.ROPE).errors(initial) shouldBe setOf(ItemFormError.ATTRIBUTE_INVALID)
+        }
+
         test("values that an older app does not accept can stay, but not be entered") {
             val item = gearItem("i1").copy(attributes = mapOf("carabiner.gateType" to "MAGNETIC"))
             val initial = item.toForm()
 
             initial.copy(notes = "x").errors(initial).shouldBeEmpty()
+            val longTag = item.copy(tagId = "A".repeat(40)).toForm()
+            longTag.copy(notes = "x").errors(longTag).shouldBeEmpty()
             initial.copy(checkIntervalDays = "0").errors(initial) shouldBe setOf(ItemFormError.CHECK_INTERVAL_INVALID)
             initial.copy(lifetimeDays = "ten").errors(initial) shouldBe setOf(ItemFormError.LIFETIME_INVALID)
         }

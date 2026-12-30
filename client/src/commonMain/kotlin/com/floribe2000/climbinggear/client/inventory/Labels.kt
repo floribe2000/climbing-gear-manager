@@ -10,6 +10,7 @@ import androidx.compose.ui.unit.dp
 import com.floribe2000.climbinggear.client.core.ui.SignalColor
 import com.floribe2000.climbinggear.client.core.ui.signalColors
 import com.floribe2000.climbinggear.client.resources.Res
+import com.floribe2000.climbinggear.client.resources.core_decimal_separator
 import com.floribe2000.climbinggear.client.resources.inventory_attribute_gate_type
 import com.floribe2000.climbinggear.client.resources.inventory_attribute_rope_diameter
 import com.floribe2000.climbinggear.client.resources.inventory_attribute_rope_length
@@ -107,8 +108,13 @@ internal fun attributeValueLabel(value: String): String =
         "SCREW" -> stringResource(Res.string.inventory_gate_screw)
         "TWIST_LOCK" -> stringResource(Res.string.inventory_gate_twist_lock)
         "TRIPLE_LOCK" -> stringResource(Res.string.inventory_gate_triple_lock)
-        else -> value
+        else -> decimalLabel(value)
     }
+
+/** Numbers are stored with a point in every language. */
+@Composable
+private fun decimalLabel(value: String): String =
+    if (value.toDoubleOrNull() == null) value else value.replace(".", stringResource(Res.string.core_decimal_separator))
 
 @Composable
 internal fun statusLabel(status: DerivedStatus): String =
@@ -154,7 +160,8 @@ internal fun itemTitle(item: GearItem): String =
     item.name
         ?: modelTitle(item)
 
-/** Brand and model, or the category if both are unknown. */
+/** Brand and model. If both are unknown, the name or else the category. */
 @Composable
 internal fun modelTitle(item: GearItem): String =
-    listOfNotNull(item.brand, item.model).joinToString(" ").ifEmpty { null } ?: categoryLabel(item.category)
+    listOfNotNull(item.brand, item.model).joinToString(" ").ifEmpty { null } ?: item.name
+        ?: categoryLabel(item.category)

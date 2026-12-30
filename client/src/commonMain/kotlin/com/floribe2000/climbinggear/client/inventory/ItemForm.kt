@@ -52,7 +52,9 @@ data class ItemForm(
             if (tag.isEmpty()) add(ItemFormError.TAG_MISSING)
             if (parsedCount == null) add(ItemFormError.COUNT_INVALID)
             if (tag.isNotEmpty() && tagIds() == null) add(ItemFormError.TAG_WITHOUT_NUMBER)
-            if (tagIds().orEmpty().any { it.length > GearItemRules.MAX_TAG_ID_LENGTH }) add(ItemFormError.TAG_TOO_LONG)
+            if (tagId != initial.tagId && tagIds().orEmpty().any { it.length > GearItemRules.MAX_TAG_ID_LENGTH }) {
+                add(ItemFormError.TAG_TOO_LONG)
+            }
             if (category == null) add(ItemFormError.CATEGORY_MISSING)
             if (materialId == null) add(ItemFormError.MATERIAL_MISSING)
             if (checkIntervalDays != initial.checkIntervalDays && !isValidDays(checkIntervalDays)) {
@@ -61,6 +63,12 @@ data class ItemForm(
             if (lifetimeDays != initial.lifetimeDays && !isValidDays(lifetimeDays)) add(ItemFormError.LIFETIME_INVALID)
             if (invalidAttributes(initial).isNotEmpty()) add(ItemFormError.ATTRIBUTE_INVALID)
         }
+
+    /** Without text the attribute is the same as one that was never entered. */
+    fun withAttribute(
+        key: String,
+        text: String,
+    ): ItemForm = copy(attributes = if (text.isEmpty()) attributes - key else attributes + (key to text))
 
     /** The keys of all attributes whose value has to be corrected. */
     fun invalidAttributes(initial: ItemForm = ItemForm()): Set<String> =
@@ -183,7 +191,11 @@ data class ItemForm(
     }
 }
 
-/** For another item of the same kind. What differs from piece to piece is left out: tag, dates, condition and notes. */
+/**
+ * For another item of the same kind. What differs from piece to piece is left out: tag, dates, condition and notes.
+ *
+ * Attributes that this app version does not know, or that belong to another category, are not saved with the copy.
+ */
 internal fun GearItem.toFormOfCopy() =
     ItemForm(
         category = category.takeIf { it != Category.UNKNOWN },

@@ -75,7 +75,30 @@ class ItemListOptionsSpec :
             val groups = rows.groupedByModel()
 
             groups.map { group -> group.items.map { it.item.tagId } } shouldBe listOf(listOf("Q1", "Q2"), listOf("X1"))
-            groups.map { it.status } shouldBe listOf(DerivedStatus.CHECK_OVERDUE, DerivedStatus.OK)
+            groups.map { it.shownStatuses } shouldBe listOf(setOf(DerivedStatus.CHECK_OVERDUE), setOf(DerivedStatus.OK))
+        }
+
+        test("a group does not hide that data is missing") {
+            val damaged =
+                gearItem(
+                    "B1",
+                    tagId = "B1",
+                    condition = Condition.DAMAGED,
+                ).withStatus(listOf(material()), testDay)
+
+            listOf(damaged, fine).groupedByModel().single().shownStatuses shouldBe
+                setOf(DerivedStatus.DO_NOT_USE, DerivedStatus.MISSING_DATA)
+        }
+
+        test("without brand and model only items with the same name form a group") {
+            fun named(
+                id: String,
+                name: String?,
+            ) = row(id, gearItem(id, tagId = id).copy(name = name))
+            val rows = listOf(named("A1", "Blue"), named("A2", "Red"), named("A3", "Blue"), named("A4", null))
+
+            rows.groupedByModel().map { group -> group.items.map { it.item.tagId } } shouldBe
+                listOf(listOf("A1", "A3"), listOf("A2"), listOf("A4"))
         }
 
         test("every status has a place in the order of urgency") {

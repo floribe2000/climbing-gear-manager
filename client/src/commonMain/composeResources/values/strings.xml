@@ -8,8 +8,10 @@
     <string name="core_choose_date">Choose date</string>
     <string name="core_clear">Clear</string>
     <string name="core_collapse">Collapse</string>
+    <string name="core_decimal_separator">.</string>
     <string name="core_delete">Delete</string>
     <string name="core_expand">Expand</string>
+    <string name="core_none">None</string>
     <string name="core_ok">OK</string>
     <string name="core_retry">Try again</string>
     <string name="core_save">Save</string>
@@ -94,10 +96,10 @@
     <string name="inventory_condition_retired">Retired</string>
     <string name="inventory_condition_unknown">Unknown condition</string>
     <string name="inventory_condition_worn">Worn</string>
+    <string name="inventory_copy">Copy</string>
     <string name="inventory_count">Number of items</string>
     <string name="inventory_count_hint">More than one creates identical items with consecutive tag IDs.</string>
     <string name="inventory_count_result">Creates %1$s to %2$s</string>
-    <string name="inventory_copy">Copy</string>
     <string name="inventory_delete_explanation">Delete %1$s? It disappears from all your devices.</string>
     <string name="inventory_delete_title">Delete item</string>
     <string name="inventory_discard_action">Discard</string>
@@ -112,6 +114,7 @@
     <string name="inventory_error_required">Please fill in this field.</string>
     <string name="inventory_error_tag_length">The IDs get too long.</string>
     <string name="inventory_error_tag_number">To count up, the ID needs a number, for example A12.</string>
+    <string name="inventory_errors">Not saved yet: please check the marked fields.</string>
     <string name="inventory_first_use_date">First used on</string>
     <string name="inventory_gate_screw">Screw gate</string>
     <string name="inventory_gate_solid">Solid gate</string>
@@ -139,7 +142,7 @@
     <string name="inventory_retired_at">Retired on</string>
     <string name="inventory_retired_reason">Reason for retiring</string>
     <string name="inventory_rule_of_material">Leave it empty to use the value of the material: %1$d</string>
-    <string name="inventory_rule_unlimited">Leave it empty if there is no limit.</string>
+    <string name="inventory_rule_unlimited">The material sets no limit from manufacture.</string>
     <string name="inventory_rules_title">Rules of the manufacturer</string>
     <string name="inventory_search">Search your gear</string>
     <string name="inventory_sort_by_next_check">Next check first</string>

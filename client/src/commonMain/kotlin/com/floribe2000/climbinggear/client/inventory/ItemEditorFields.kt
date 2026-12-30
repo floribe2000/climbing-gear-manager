@@ -152,7 +152,7 @@ internal fun DescriptionFields(
                 spec,
                 value = form.attributes[spec.key].orEmpty(),
                 isInvalid = spec.key in state.invalidAttributes,
-                onValueChange = { value -> onChange { it.copy(attributes = it.attributes + (spec.key to value)) } },
+                onValueChange = { value -> onChange { it.withAttribute(spec.key, value) } },
             )
         }
     }

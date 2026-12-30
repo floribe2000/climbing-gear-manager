@@ -256,13 +256,18 @@ private fun ItemRow(
             )
         },
         trailingContent = {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp), horizontalAlignment = Alignment.End) {
-                row.shownStatuses.forEach { StatusChip(it) }
-            }
+            StatusChips(row.shownStatuses)
         },
         modifier = Modifier.clickable(onClick = onClick),
     ) {
         Text(itemTitle(row.item))
+    }
+}
+
+@Composable
+private fun StatusChips(statuses: Set<DerivedStatus>) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp), horizontalAlignment = Alignment.End) {
+        statuses.forEach { StatusChip(it) }
     }
 }
 
@@ -277,7 +282,7 @@ private fun GroupRow(
         supportingContent = { Text(tags.joinToString(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
         trailingContent = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                StatusChip(group.status)
+                StatusChips(group.shownStatuses)
                 Icon(
                     painterResource(Res.drawable.ic_expand),
                     stringResource(if (isOpen) Res.string.core_collapse else Res.string.core_expand),

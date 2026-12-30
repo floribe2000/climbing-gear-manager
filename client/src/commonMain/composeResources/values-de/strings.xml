@@ -8,8 +8,10 @@
     <string name="core_choose_date">Datum wählen</string>
     <string name="core_clear">Leeren</string>
     <string name="core_collapse">Zuklappen</string>
+    <string name="core_decimal_separator">,</string>
     <string name="core_delete">Löschen</string>
     <string name="core_expand">Aufklappen</string>
+    <string name="core_none">Keine Angabe</string>
     <string name="core_ok">OK</string>
     <string name="core_retry">Erneut versuchen</string>
     <string name="core_save">Speichern</string>
@@ -94,10 +96,10 @@
     <string name="inventory_condition_retired">Ausgemustert</string>
     <string name="inventory_condition_unknown">Unbekannter Zustand</string>
     <string name="inventory_condition_worn">Abgenutzt</string>
+    <string name="inventory_copy">Kopieren</string>
     <string name="inventory_count">Anzahl</string>
     <string name="inventory_count_hint">Bei mehr als einem entstehen gleiche Gegenstände mit fortlaufenden IDs.</string>
     <string name="inventory_count_result">Es entstehen %1$s bis %2$s</string>
-    <string name="inventory_copy">Kopieren</string>
     <string name="inventory_delete_explanation">%1$s löschen? Der Gegenstand verschwindet von allen deinen Geräten.</string>
     <string name="inventory_delete_title">Gegenstand löschen</string>
     <string name="inventory_discard_action">Verwerfen</string>
@@ -112,6 +114,7 @@
     <string name="inventory_error_required">Bitte fülle dieses Feld aus.</string>
     <string name="inventory_error_tag_length">Die IDs werden zu lang.</string>
     <string name="inventory_error_tag_number">Zum Hochzählen braucht die ID eine Zahl, zum Beispiel A12.</string>
+    <string name="inventory_errors">Noch nicht gespeichert: Bitte prüfe die markierten Felder.</string>
     <string name="inventory_first_use_date">Erste Verwendung am</string>
     <string name="inventory_gate_screw">Schraubverschluss</string>
     <string name="inventory_gate_solid">Massiver Schnapper</string>
@@ -139,7 +142,7 @@
     <string name="inventory_retired_at">Ausgemustert am</string>
     <string name="inventory_retired_reason">Grund für das Ausmustern</string>
     <string name="inventory_rule_of_material">Leer lassen, um den Wert des Materials zu verwenden: %1$d</string>
-    <string name="inventory_rule_unlimited">Leer lassen, wenn es keine Grenze gibt.</string>
+    <string name="inventory_rule_unlimited">Das Material gibt keine Grenze ab Herstellung vor.</string>
     <string name="inventory_rules_title">Vorgaben des Herstellers</string>
     <string name="inventory_search">Ausrüstung durchsuchen</string>
     <string name="inventory_sort_by_next_check">Nächste Prüfung zuerst</string>

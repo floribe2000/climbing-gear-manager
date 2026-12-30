@@ -33,6 +33,7 @@ import com.floribe2000.climbinggear.client.resources.Res
 import com.floribe2000.climbinggear.client.resources.core_cancel
 import com.floribe2000.climbinggear.client.resources.core_choose_date
 import com.floribe2000.climbinggear.client.resources.core_clear
+import com.floribe2000.climbinggear.client.resources.core_none
 import com.floribe2000.climbinggear.client.resources.core_ok
 import com.floribe2000.climbinggear.client.resources.ic_calendar
 import com.floribe2000.climbinggear.client.resources.ic_close
@@ -97,20 +98,22 @@ fun <T : Any> ChoiceField(
             readOnly = true,
             singleLine = true,
             label = { Text(label) },
-            trailingIcon = {
-                if (value != null &&
-                    onClear != null
-                ) {
-                    ClearButton(onClear)
-                } else {
-                    ExposedDropdownMenuDefaults.TrailingIcon(expanded)
-                }
-            },
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) },
             isError = error != null,
             supportingText = error?.let { { Text(it) } },
             modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
         )
         ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            // Not a button in the field, because the field opens the menu wherever it is touched.
+            if (onClear != null) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(Res.string.core_none)) },
+                    onClick = {
+                        onClear()
+                        expanded = false
+                    },
+                )
+            }
             options.forEach { option ->
                 DropdownMenuItem(
                     text = { Text(optionLabel(option)) },

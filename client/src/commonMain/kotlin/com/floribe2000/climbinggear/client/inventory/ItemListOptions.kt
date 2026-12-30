@@ -42,17 +42,25 @@ data class ItemGroup(
     /** The same for all items of the group and different for every group. */
     val key: String get() = items.first().item.modelKey
 
-    /** What is most urgent for any of the items. */
-    val status: DerivedStatus get() = items.map { it.status }.minBy(urgency::indexOf)
+    /** What is most urgent for any of the items, and whether data is missing for one, see [ItemWithStatus]. */
+    val shownStatuses: Set<DerivedStatus>
+        get() =
+            buildSet {
+                add(items.map { it.status }.minBy(urgency::indexOf))
+                if (items.any { it.isMissingData }) add(DerivedStatus.MISSING_DATA)
+            }
 }
 
 /** Keeps the order: a group is where its first item was. */
 internal fun List<ItemWithStatus>.groupedByModel(): List<ItemGroup> =
     groupBy { it.item.modelKey }.values.map(::ItemGroup)
 
-/** Capital letters do not make a new model. Without brand and model all items of a category belong together. */
+/** Capital letters do not make a new model. Without brand and model, items with the same name belong together. */
 private val GearItem.modelKey: String
-    get() = listOf(category.name, brand.orEmpty(), model.orEmpty()).joinToString("\n") { it.trim().lowercase() }
+    get() {
+        val names = listOfNotNull(brand, model).ifEmpty { listOf("", "", name.orEmpty()) }
+        return (listOf(category.name) + names).joinToString("\n") { it.trim().lowercase() }
+    }
 
 private val byTag =
     compareBy<ItemWithStatus, String>(TagIds.naturalOrder) { it.item.tagId }.thenBy { it.item.createdAt }
