@@ -12,6 +12,10 @@ import com.floribe2000.climbinggear.core.sync.SyncApi
 import com.floribe2000.climbinggear.core.sync.SyncEntity
 import com.floribe2000.climbinggear.server.core.auth.asSignedInUser
 import com.floribe2000.climbinggear.server.core.sync.SyncService
+import io.ktor.http.CacheControl
+import io.ktor.http.HttpHeaders
+import io.ktor.server.response.cacheControl
+import io.ktor.server.response.header
 import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
@@ -20,14 +24,21 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlin.time.Clock
 
-/** Everything a user has stored, for people and programs without the app. */
+private const val FILE_NAME = "climbing-gear.json"
+
+/** The gear of a user for people and programs without the app. A browser saves it as a file. */
 fun Route.exportRoutes(sync: SyncService) {
     get(ExportApi.EXPORT_PATH) {
-        call.asSignedInUser { user -> call.respond(sync.export(user.principal)) }
+        call.asSignedInUser { user ->
+            // The browser must not keep a copy on a shared computer.
+            call.response.cacheControl(CacheControl.NoStore(null))
+            call.response.header(HttpHeaders.ContentDisposition, "attachment; filename=\"$FILE_NAME\"")
+            call.respond(sync.export(user.principal))
+        }
     }
 }
 
-/** Reads what a new device would get, so an export never contains more or less than the app. */
+/** Reads what a new device would get, so the file contains the same as one from the app. */
 private suspend fun SyncService.export(principal: Principal): GearExport {
     val records = mutableMapOf<Pair<String, String>, JsonObject>()
     var since = SyncApi.INITIAL_CURSOR

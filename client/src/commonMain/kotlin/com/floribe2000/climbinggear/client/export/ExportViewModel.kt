@@ -56,20 +56,24 @@ internal class ExportViewModel(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (
-                    @Suppress("TooGenericExceptionCaught") e: Exception, // Every platform fails in its own way.
+                    // What a browser throws is not always an Exception.
+                    @Suppress("TooGenericExceptionCaught") e: Throwable,
                 ) {
-                    log.w(e) { "The export failed" }
+                    // Without the message, which can contain what the user has written.
+                    log.w { "The export failed: ${e::class.simpleName}" }
                     ExportState.FAILED
                 }
         }
     }
 
     private suspend fun file(): SharedFile {
+        // First the items. If a synchronisation brings another one now, its material and inspections are not missed.
+        val items = inventory.items().first()
         val export =
             GearExport.of(
                 exportedAt = Clock.System.now(),
                 materials = materials.materials().first(),
-                items = inventory.items().first(),
+                items = items,
                 kits = kits.kits().first(),
                 inspections = inspections.inspections().first(),
             )

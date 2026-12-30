@@ -10,7 +10,7 @@ The API and its database, in `com.floribe2000.climbinggear.server.<slice>`.
 | `inspections` | Inspections and sessions |
 | `gearconfig` | Materials and checklist questions |
 | `account` | Users and their settings |
-| `export` | Data export: all records of a user in one JSON file, `GET /api/v1/export` |
+| `export` | Data export: all gear of a user in one JSON file, `GET /api/v1/export` |
 
 A slice may use `core`, any contract, and the `api` package of other slices. `ArchitectureSpec` enforces this.
 
@@ -49,7 +49,8 @@ The tests start their own PostgreSQL and need Docker.
 | `inspection` | read and change; a new one also updates condition and `lastInspectionDate` of its item |
 
 A new kind of record needs a table (`SyncTable` or `OwnedSyncTable`), a handler (`SyncHandler` or `OwnedSyncHandler`) and
-one line in `Application.gearServer`. Push, pull, ownership and conflicts are the same for all and live in `core.sync`.
+one line in `Application.gearServer`. If users should find it in their export, it also has to be added to
+`GearExport`. Push, pull, ownership and conflicts are the same for all and live in `core.sync`.
 
 ## Changing the database
 

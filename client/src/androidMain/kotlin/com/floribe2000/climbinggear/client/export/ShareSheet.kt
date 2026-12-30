@@ -5,9 +5,11 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.core.content.FileProvider
+import com.floribe2000.climbinggear.core.Ids
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import kotlin.time.Duration.Companion.days
 
 /**
  * Lets the user choose another app that saves or sends the file.
@@ -19,25 +21,31 @@ class ShareSheet(
     private val context: Context,
 ) : FileSharing {
     override suspend fun share(file: SharedFile) {
-        val uri = store(file)
-        val send =
-            Intent(Intent.ACTION_SEND)
-                .setType(file.mimeType)
-                .putExtra(Intent.EXTRA_STREAM, uri)
-                .putExtra(Intent.EXTRA_TITLE, file.name)
-                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        // The share sheet itself may only read the file for its preview if it is in the clip data as well.
-        send.clipData = ClipData.newRawUri(null, uri)
-        context.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        val chooser = Intent.createChooser(sendIntent(file.mimeType, store(file)), null)
+        context.startActivity(chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
-    /** Keeps only the newest file, because nobody deletes them otherwise. */
+    fun sendIntent(
+        mimeType: String,
+        uri: Uri,
+    ): Intent =
+        Intent(Intent.ACTION_SEND)
+            .setType(mimeType)
+            .putExtra(Intent.EXTRA_STREAM, uri)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            // The share sheet itself may only read the file for its preview if it is in the clip data as well.
+            .apply { clipData = ClipData.newRawUri(null, uri) }
+
+    /**
+     * Every file gets an address of its own, so that an app that was allowed to read one cannot read the next one. Old
+     * files are removed here, because nobody else does it. Newer ones may still be in use, for example by an upload.
+     */
     suspend fun store(file: SharedFile): Uri =
         withContext(Dispatchers.IO) {
-            val directory = File(context.cacheDir, "shared")
-            directory.deleteRecursively()
-            directory.mkdirs()
-            val target = File(directory, file.name).apply { writeText(file.content) }
+            val all = File(context.cacheDir, "shared")
+            val yesterday = System.currentTimeMillis() - 1.days.inWholeMilliseconds
+            all.listFiles { it.lastModified() < yesterday }?.forEach { it.deleteRecursively() }
+            val target = File(File(all, Ids.new()).apply { mkdirs() }, file.name).apply { writeText(file.content) }
             FileProvider.getUriForFile(context, "${context.packageName}.files", target)
         }
 }

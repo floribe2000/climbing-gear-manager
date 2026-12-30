@@ -190,7 +190,7 @@
     <string name="dashboard_title">Übersicht</string>
 
     <string name="export_action">Daten exportieren</string>
-    <string name="export_explanation">Speichere deine Ausrüstung, Sets und Prüfungen in einer Datei, die auch andere Programme lesen können (JSON).</string>
+    <string name="export_explanation">Packe deine Ausrüstung, Sets und Prüfungen in eine Datei, die auch andere Programme lesen können (JSON).</string>
     <string name="export_failed">Die Datei konnte nicht erstellt werden. Bitte versuche es noch einmal.</string>
     <string name="export_title">Deine Daten</string>
 </resources>

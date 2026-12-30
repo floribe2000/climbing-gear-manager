@@ -5,6 +5,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
@@ -578,13 +579,15 @@ class AppSpec :
             }
         }
 
-        test("the export is a file with all gear, kits and checks") {
+        test("the export is a file with all gear, kits and checks, also those that were not sent yet") {
             val server = FakeServer()
             val item = gearItem("i1", tagId = "A1")
             server.put(item)
             server.put(kit("k1", "Rack", "i1"))
             val shared = mutableListOf<SharedFile>()
-            appTest(server, files = { shared += it }) {
+            appTest(server, onlineOnly = false, files = { shared += it }) {
+                waitUntilAtLeastOneExists(hasText("A1"), TIMEOUT)
+                server.isOnline = false
                 click(hasText("A1"))
                 click(button(Res.string.inspections_check_action))
                 click(button(Res.string.inspections_check_action) and hasAnyAncestor(isDialog()))
@@ -599,6 +602,20 @@ class AppSpec :
                 export.inspections.single().inspectedAt shouldBe export.items.single().lastInspectionDate
                 export.materials.single().id shouldBe item.materialId
                 shared.single().name shouldEndWith ".json"
+                server.pushed.size shouldBe 0
+            }
+        }
+
+        test("nothing can be exported before all gear has arrived") {
+            val server = FakeServer()
+            server.put(gearItem("i1", tagId = "A1"))
+            server.pageSize = 1
+            server.beforeAnswer = { if (server.pulledSince.size == 1) server.isOnline = false }
+            appTest(server) {
+                waitUntilAtLeastOneExists(hasText("A1"), TIMEOUT)
+                click(hasContentDescription(text(Res.string.account_title)))
+                waitUntilAtLeastOneExists(button(Res.string.export_action), TIMEOUT)
+                onNode(button(Res.string.export_action)).assertIsNotEnabled()
             }
         }
 

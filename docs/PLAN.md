@@ -413,7 +413,7 @@ slices in `Application.module()`.
   - `POST /sync/push` `{ mutations: [ { mutationId, entity, op: CREATE|UPDATE|DELETE, recordId, payload /* UPDATE: changed fields only */, baseUpdatedAt? } ] }` → `{ results: [ { mutationId, result: APPLIED|ALREADY_APPLIED|OVERWROTE_NEWER|REJECTED, updatedAt?, reason?, current? /* only for REJECTED: the server's record or tombstone, so the client can undo its change */ } ] }`, at most 500 mutations
   - `GET  /sync/pull?since=<seq>&limit=500` → `{ changes: [ { entity, record | tombstone, serverSeq } ], next: <seq>, hasMore }` (own records + global config)
   - Plain REST for non-sync clients and admin tooling: `GET/POST/PUT/DELETE /items`, `/kits`, `/inspections`, `/sessions`; `GET /config/materials|questions`, admin-only `POST/PUT/DELETE` on those.
-  - `GET /export` → JSON of the user's full data (`GearExport` in `contract.export`, the same format as the export of the apps): items, kits, inspections and the materials in use.
+  - `GET /export` → JSON of all the user's gear (`GearExport` in `contract.export`, the same format as the export of the apps): items with their materials and inspections, and kits. Sessions, questions and `UserSettings` join when they exist.
   - `DELETE /me` → account deletion: hard-deletes the user's records, tombstones and `users` row. The Keycloak account is removed by the admin.
   - `GET /healthz`, `GET /readyz`.
 - Serves the `app/web` distribution from the directory in `WEB_ROOT` as static files under `/app/` (single container), with `/`
@@ -564,7 +564,7 @@ start page, and closes the other page.
 Screens (v1), grouped by owning slice:
 
 1. **Login / account** (`account`) – Keycloak login (password or Google, chosen on Keycloak's page), sync status, logout; the export
-   section comes from the `export` slice. The export is a file with everything the device knows, including changes that are not
+   section comes from the `export` slice. The export is a file with all gear on the device, including changes that are not
    synchronised yet: Android opens the share sheet, a browser downloads it. It is offered after the first synchronisation,
    because before that it could be incomplete.
 2. **Items list** (`inventory`) – search (tag ID, brand, model, name), filter by category /

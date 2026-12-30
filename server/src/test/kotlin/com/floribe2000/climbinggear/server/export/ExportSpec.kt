@@ -2,8 +2,10 @@ package com.floribe2000.climbinggear.server.export
 
 import com.floribe2000.climbinggear.contract.export.ExportApi
 import com.floribe2000.climbinggear.contract.inventory.GearItem
+import com.floribe2000.climbinggear.core.Ids
 import com.floribe2000.climbinggear.core.sync.SyncApi
 import com.floribe2000.climbinggear.server.ALUMINIUM
+import com.floribe2000.climbinggear.server.TestIssuer
 import com.floribe2000.climbinggear.server.create
 import com.floribe2000.climbinggear.server.delete
 import com.floribe2000.climbinggear.server.newUser
@@ -12,7 +14,10 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
+import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.get
+import io.ktor.http.CacheControl
+import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 
 class ExportSpec :
@@ -55,6 +60,16 @@ class ExportSpec :
 
                 export.items.shouldBeEmpty()
                 export.materials.shouldBeEmpty()
+            }
+        }
+
+        test("a browser saves the export as a file and does not keep it in its cache") {
+            withServer {
+                val token = TestIssuer.token(Ids.new())
+                val headers = client.get(ExportApi.EXPORT_PATH) { bearerAuth(token) }.headers
+
+                headers[HttpHeaders.CacheControl] shouldBe "no-store"
+                headers[HttpHeaders.ContentDisposition] shouldBe "attachment; filename=\"climbing-gear.json\""
             }
         }
 

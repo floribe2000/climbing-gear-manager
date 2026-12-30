@@ -190,7 +190,7 @@
     <string name="dashboard_title">Overview</string>
 
     <string name="export_action">Export data</string>
-    <string name="export_explanation">Save all of your gear, kits and checks in a file that other programs can read as well (JSON).</string>
+    <string name="export_explanation">Put all of your gear, kits and checks into a file that other programs can read as well (JSON).</string>
     <string name="export_failed">The file could not be created. Please try again.</string>
     <string name="export_title">Your data</string>
 </resources>

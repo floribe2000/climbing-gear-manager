@@ -12,10 +12,13 @@ object ExportApi {
 }
 
 /**
- * A complete copy of the gear in one file, as JSON written with `GearJson`. App and server write the same format.
+ * All gear in one file, as JSON written with `GearJson`. App and server write the same format.
  *
- * It can be read without the app: every id that a record refers to is in the file too, apart from the people who
- * inspected something and items of a kit that have been deleted.
+ * The file can be read without the app, because it also contains the material of every item. What was deleted is not in
+ * it, including the inspections of deleted items. A kit can still name such an item.
+ *
+ * An older app writes `UNKNOWN` for values that a newer one has added, for example a category. The file of the server
+ * always has the real value.
  *
  * @property formatVersion raised if a program that reads older files would misunderstand the new ones
  * @property materials only those that an item is made of
@@ -32,7 +35,7 @@ data class GearExport(
     companion object {
         const val FORMAT_VERSION = 1
 
-        /** Leaves out whatever does not belong to one of the [items], such as inspections of deleted ones. */
+        /** Leaves out materials and inspections that do not belong to any of the [items]. */
         fun of(
             exportedAt: Instant,
             materials: List<Material>,
