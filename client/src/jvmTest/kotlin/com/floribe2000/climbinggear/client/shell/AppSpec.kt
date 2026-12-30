@@ -319,7 +319,8 @@ class AppSpec :
                 click(button(Res.string.core_save))
 
                 waitUntil(timeoutMillis = TIMEOUT) { server.kits().single().itemIds == listOf("i2") }
-                click(hasText("A2") and hasClickAction())
+                // The editor may still be open. There, a click would remove the item from the kit.
+                click(hasText("A2") and hasClickAction() and !isToggleable())
                 waitUntilAtLeastOneExists(button(Res.string.inspections_check_action), TIMEOUT)
                 onNode(hasText("Rack")).assertExists()
             }
