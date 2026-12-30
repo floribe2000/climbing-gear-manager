@@ -25,9 +25,13 @@ data class ClubMembershipEntity(
 
 @Dao
 interface ClubDao {
-    /** Only clubs the user belongs to and whose name has arrived. */
+    /**
+     * The clubs of the user. One that has just been joined is left out until its first pull has finished, because
+     * incomplete gear could look as if nothing had to be checked.
+     */
     @Query(
-        "SELECT id, name FROM club WHERE id IN (SELECT clubId FROM club_membership) ORDER BY name COLLATE NOCASE, id",
+        "SELECT id, name FROM club WHERE id IN (SELECT clubId FROM club_membership) " +
+            "AND id IN (SELECT clubId FROM club_sync_state WHERE isComplete) ORDER BY name COLLATE NOCASE, id",
     )
     fun clubs(): Flow<List<ClubInventory>>
 

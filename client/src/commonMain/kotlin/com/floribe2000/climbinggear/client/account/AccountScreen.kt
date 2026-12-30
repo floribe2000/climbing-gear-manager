@@ -29,6 +29,7 @@ import com.floribe2000.climbinggear.client.resources.account_dismiss_rejected
 import com.floribe2000.climbinggear.client.resources.account_logout
 import com.floribe2000.climbinggear.client.resources.account_logout_pending
 import com.floribe2000.climbinggear.client.resources.account_logout_pending_web
+import com.floribe2000.climbinggear.client.resources.account_manage_clubs
 import com.floribe2000.climbinggear.client.resources.account_never_synced
 import com.floribe2000.climbinggear.client.resources.account_pending_changes
 import com.floribe2000.climbinggear.client.resources.account_reason_exists
@@ -47,7 +48,6 @@ import com.floribe2000.climbinggear.client.resources.account_sync_title
 import com.floribe2000.climbinggear.client.resources.account_synced_at
 import com.floribe2000.climbinggear.client.resources.account_syncing
 import com.floribe2000.climbinggear.client.resources.account_title
-import com.floribe2000.climbinggear.client.resources.clubs_title
 import com.floribe2000.climbinggear.contract.inspections.Inspection
 import com.floribe2000.climbinggear.contract.inventory.GearItem
 import com.floribe2000.climbinggear.contract.inventory.Kit
@@ -81,7 +81,7 @@ internal fun AccountScreen(
             if (rejected.isNotEmpty()) RejectedChanges(rejected, onDismiss = viewModel::dismissRejectedChanges)
             HorizontalDivider()
             if (isAdmin) {
-                OutlinedButton(onClick = onManageClubs) { Text(stringResource(Res.string.clubs_title)) }
+                OutlinedButton(onClick = onManageClubs) { Text(stringResource(Res.string.account_manage_clubs)) }
             }
             OutlinedButton(onClick = { if (sync.pendingChanges > 0) signingOut = true else viewModel.logout() }) {
                 Text(stringResource(Res.string.account_logout))

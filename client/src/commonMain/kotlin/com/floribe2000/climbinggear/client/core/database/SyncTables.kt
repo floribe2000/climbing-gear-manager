@@ -34,12 +34,15 @@ data class SyncStateEntity(
 /**
  * How far this device has read the changes of a club, see [SyncStateEntity]. The row exists as long as the device may
  * have records of the club.
+ *
+ * @property isComplete whether everything of the club has arrived at least once
  */
 @Entity(tableName = "club_sync_state")
 data class ClubSyncStateEntity(
     @PrimaryKey val clubId: String,
     val cursor: Long,
     val appVersion: String,
+    val isComplete: Boolean,
 )
 
 /**

@@ -165,6 +165,23 @@ class ClubSyncSpec :
             ids() shouldContainExactlyInAnyOrder listOf("own", "shared")
         }
 
+        test("a club is offered when everything of it has arrived, and stays while it is pulled again") {
+            server.put(gearItem("later", owner = club))
+            server.join("club")
+            server.pageSize = 1
+            val offered = mutableListOf<List<String>>()
+            server.beforeAnswer = { if (server.clubsPulledSince.isNotEmpty()) offered += phone.clubNames() }
+
+            phone.sync()
+            offered.distinct() shouldContainExactly listOf(emptyList())
+            phone.clubNames() shouldContainExactly listOf("Alpine club")
+
+            offered.clear()
+            phone.updateApp("2.0.0")
+            phone.sync()
+            offered.distinct() shouldContainExactly listOf(listOf("Alpine club"))
+        }
+
         test("records of an interrupted first pull are removed after leaving") {
             server.put(gearItem("later", owner = club))
             server.join("club")

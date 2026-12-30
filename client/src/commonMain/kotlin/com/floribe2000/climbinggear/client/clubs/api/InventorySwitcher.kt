@@ -7,6 +7,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,11 +41,12 @@ fun InventorySwitcher(title: String) {
     val ownGear = stringResource(Res.string.clubs_own_gear)
     Box {
         Row(
-            Modifier.clickable(
-                onClickLabel = stringResource(Res.string.clubs_switch),
-                role = Role.DropdownList,
-                onClick = { expanded = true },
-            ),
+            Modifier
+                .clickable(
+                    onClickLabel = stringResource(Res.string.clubs_switch),
+                    role = Role.DropdownList,
+                    onClick = { expanded = true },
+                ).minimumInteractiveComponentSize(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(

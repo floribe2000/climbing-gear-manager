@@ -35,6 +35,7 @@
     <string name="account_logout">Abmelden</string>
     <string name="account_logout_pending">Einige Änderungen sind noch nicht beim Server angekommen. Sie bleiben auf diesem Gerät und werden gesendet, sobald du dich wieder mit demselben Konto anmeldest.</string>
     <string name="account_logout_pending_web">Einige Änderungen sind noch nicht beim Server angekommen. Sie gehen verloren, wenn du dich jetzt abmeldest.</string>
+    <string name="account_manage_clubs">Vereine verwalten</string>
     <string name="account_never_synced">Noch nicht synchronisiert</string>
     <string name="account_pending_changes">Noch nicht gesendete Änderungen: %1$d</string>
     <string name="account_problem_expired">Deine Sitzung ist abgelaufen. Bitte melde dich erneut an.</string>

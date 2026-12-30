@@ -40,6 +40,7 @@ import com.floribe2000.climbinggear.client.material
 import com.floribe2000.climbinggear.client.resources.Res
 import com.floribe2000.climbinggear.client.resources.account_login
 import com.floribe2000.climbinggear.client.resources.account_logout
+import com.floribe2000.climbinggear.client.resources.account_manage_clubs
 import com.floribe2000.climbinggear.client.resources.account_sync_now
 import com.floribe2000.climbinggear.client.resources.account_title
 import com.floribe2000.climbinggear.client.resources.app_name
@@ -49,7 +50,6 @@ import com.floribe2000.climbinggear.client.resources.clubs_name
 import com.floribe2000.climbinggear.client.resources.clubs_name_invalid
 import com.floribe2000.climbinggear.client.resources.clubs_own_gear
 import com.floribe2000.climbinggear.client.resources.clubs_owner
-import com.floribe2000.climbinggear.client.resources.clubs_title
 import com.floribe2000.climbinggear.client.resources.core_all
 import com.floribe2000.climbinggear.client.resources.core_back
 import com.floribe2000.climbinggear.client.resources.core_delete
@@ -535,7 +535,7 @@ class AppSpec :
             val server = FakeServer()
             appTest(server, user = testUser.copy(roles = setOf(Roles.ADMIN))) {
                 click(hasContentDescription(text(Res.string.account_title)))
-                click(button(Res.string.clubs_title))
+                click(button(Res.string.account_manage_clubs))
                 click(hasContentDescription(text(Res.string.clubs_add)))
                 click(button(Res.string.core_save))
                 waitUntilAtLeastOneExists(hasText(text(Res.string.clubs_name_invalid)), TIMEOUT)
@@ -556,7 +556,7 @@ class AppSpec :
             appTest {
                 click(hasContentDescription(text(Res.string.account_title)))
                 waitUntilAtLeastOneExists(button(Res.string.account_logout), TIMEOUT)
-                onNode(button(Res.string.clubs_title)).assertDoesNotExist()
+                onNode(button(Res.string.account_manage_clubs)).assertDoesNotExist()
             }
         }
 

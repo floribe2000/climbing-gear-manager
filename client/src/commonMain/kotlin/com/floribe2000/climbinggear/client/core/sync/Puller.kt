@@ -131,7 +131,9 @@ internal class Puller(
         if (clubId == null) {
             dao.saveState(SyncStateEntity(cursor = cursor, appVersion = appVersion, syncedAt = dao.state()?.syncedAt))
         } else {
-            dao.saveClubState(ClubSyncStateEntity(clubId, cursor, appVersion))
+            // Pulling everything again does not make a club incomplete.
+            val isComplete = cursor != SyncApi.INITIAL_CURSOR || dao.clubState(clubId)?.isComplete == true
+            dao.saveClubState(ClubSyncStateEntity(clubId, cursor, appVersion, isComplete))
         }
     }
 
