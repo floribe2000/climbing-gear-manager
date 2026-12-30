@@ -17,6 +17,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.floribe2000.climbinggear.client.core.sync.SyncEngine
 import com.floribe2000.climbinggear.client.core.ui.BackInterceptor
 import com.floribe2000.climbinggear.client.core.ui.ConfirmDialog
 import com.floribe2000.climbinggear.client.core.ui.Screen
@@ -25,6 +26,11 @@ import com.floribe2000.climbinggear.client.resources.core_save
 import com.floribe2000.climbinggear.client.resources.inventory_discard_action
 import com.floribe2000.climbinggear.client.resources.inventory_discard_explanation
 import com.floribe2000.climbinggear.client.resources.inventory_discard_title
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.flow.onEach
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -33,7 +39,8 @@ import org.jetbrains.compose.resources.stringResource
  * @param isChanged whether there is something to lose
  * @param problems why the last attempt to save failed. Always visible, because the marked fields may be outside of the
  * visible part.
- * @param content null while loading
+ * @param isMissing the record to edit does not exist, see [missingText]
+ * @param content null while loading or if the record is missing
  */
 @Composable
 internal fun EditorScreen(
@@ -43,6 +50,8 @@ internal fun EditorScreen(
     problems: List<String>,
     onSave: () -> Unit,
     onClose: () -> Unit,
+    isMissing: Boolean,
+    missingText: String,
     content: (@Composable () -> Unit)?,
 ) {
     var discarding by rememberSaveable { mutableStateOf(false) }
@@ -54,7 +63,9 @@ internal fun EditorScreen(
             TextButton(onClick = onSave, enabled = canSave) { Text(stringResource(Res.string.core_save)) }
         },
     ) {
-        if (content != null) {
+        if (content == null) {
+            if (isMissing) Message(missingText) else Loading()
+        } else {
             Column(Modifier.fillMaxSize().imePadding()) {
                 problems.forEach { EditorProblem(it) }
                 content()
@@ -81,3 +92,13 @@ private fun EditorProblem(text: String) =
         modifier =
             Modifier.padding(horizontal = 16.dp, vertical = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
     )
+
+/** Waits until [record] exists. Until then [onMissing] is told whether it is missing or may still arrive. */
+internal suspend fun <T : Any> SyncEngine.firstOf(
+    record: Flow<T?>,
+    onMissing: (Boolean) -> Unit,
+): T =
+    combine(record, state) { found, sync -> found to (found == null && !sync.isFirstSync) }
+        .onEach { (_, isMissing) -> onMissing(isMissing) }
+        .mapNotNull { (found) -> found }
+        .first()

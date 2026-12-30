@@ -1,9 +1,10 @@
 package com.floribe2000.climbinggear.server.inventory
 
+import com.floribe2000.climbinggear.contract.inventory.Category
 import com.floribe2000.climbinggear.contract.inventory.GearItem
 import com.floribe2000.climbinggear.contract.inventory.Kit
-import com.floribe2000.climbinggear.core.Ids
 import com.floribe2000.climbinggear.core.sync.MutationStatus.APPLIED
+import com.floribe2000.climbinggear.core.sync.MutationStatus.REJECTED
 import com.floribe2000.climbinggear.core.sync.RejectionReason
 import com.floribe2000.climbinggear.server.create
 import com.floribe2000.climbinggear.server.delete
@@ -34,7 +35,24 @@ class KitSyncSpec :
             }
         }
 
-        test("a kit contains only items of its owner") {
+        test("a kit survives if one of its items was refused") {
+            withServer {
+                val user = newUser()
+                val (good, refused) = user.newItem("A1") to user.newItem("A2").copy(category = Category.UNKNOWN)
+
+                user
+                    .push(
+                        create(good),
+                        create(refused),
+                        create(user.newKit(good.id, refused.id)),
+                    ).map { it.result } shouldBe
+                    listOf(APPLIED, REJECTED, APPLIED)
+
+                user.kits().single().itemIds shouldBe listOf(good.id, refused.id)
+            }
+        }
+
+        test("a kit contains no items of others") {
             withServer {
                 val (user, other) = newUser() to newUser()
                 val foreign = other.newItem()
@@ -42,7 +60,6 @@ class KitSyncSpec :
                 val kit = user.newKit()
 
                 user.push(create(user.newKit(foreign.id))).single().reason shouldBe RejectionReason.INVALID_PAYLOAD
-                user.push(create(user.newKit(Ids.new()))).single().reason shouldBe RejectionReason.INVALID_PAYLOAD
                 user.push(create(kit), update(Kit.ENTITY, kit.id, null, ids(foreign.id))).map { it.reason } shouldBe
                     listOf(null, RejectionReason.INVALID_PAYLOAD)
                 user

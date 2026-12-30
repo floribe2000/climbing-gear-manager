@@ -35,7 +35,7 @@ internal fun KitListScreen(
     val viewModel = koinViewModel<KitListViewModel>()
     val state by viewModel.state.collectAsStateWithLifecycle()
     val kits = state.kits
-    val isLoading = kits == null || (kits.isEmpty() && !state.sync.hasSynced && state.sync.problem == null)
+    val isLoading = kits == null || (kits.isEmpty() && state.sync.isFirstSync)
     Screen(
         title = stringResource(Res.string.inventory_kits_title),
         onBack = null,

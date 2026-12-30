@@ -3,6 +3,7 @@ package com.floribe2000.climbinggear.client.inventory
 import com.floribe2000.climbinggear.client.core.database.LocalTransactions
 import com.floribe2000.climbinggear.client.core.sync.Outbox
 import com.floribe2000.climbinggear.client.core.sync.SyncHandler
+import com.floribe2000.climbinggear.client.inventory.api.Kits
 import com.floribe2000.climbinggear.contract.inventory.Kit
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -12,9 +13,8 @@ class KitRepository(
     private val dao: KitDao,
     private val outbox: Outbox,
     private val transactions: LocalTransactions,
-) {
-    /** All kits, sorted for display. */
-    fun kits(): Flow<List<Kit>> = dao.all().map { kits -> kits.map { it.toKit() } }
+) : Kits {
+    override fun kits(): Flow<List<Kit>> = dao.all().map { kits -> kits.map { it.toKit() } }
 
     suspend fun add(kit: Kit) =
         transactions.write {

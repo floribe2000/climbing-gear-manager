@@ -9,8 +9,8 @@ import kotlin.time.Instant
 /**
  * A named list of items, for example "Alpine rack".
  *
- * @property itemIds in the order chosen by the user. May contain items that have been deleted since; they are skipped
- * when the kit is shown.
+ * @property itemIds in the order in which the user added them. May contain items that have been deleted since or were
+ * refused by the server; they are skipped when the kit is shown.
  */
 @Serializable
 data class Kit(

@@ -92,7 +92,7 @@ private fun ItemList(
     val all = state.items
     val selected = remember(all, state.kits, options) { options.select(all.orEmpty(), state.kits) }
     // Until the first synchronisation has finished, an empty list does not mean that there is no gear.
-    val isLoading = all == null || (all.isEmpty() && !state.sync.hasSynced && state.sync.problem == null)
+    val isLoading = all == null || (all.isEmpty() && state.sync.isFirstSync)
     PullToRefreshBox(
         isRefreshing = state.sync.isSyncing && !isLoading,
         onRefresh = onRefresh,

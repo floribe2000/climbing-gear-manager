@@ -45,7 +45,7 @@ The tests start their own PostgreSQL and need Docker.
 |---|---|
 | `material` | read |
 | `item` | read and change |
-| `kit` | read and change; may only contain items of the same owner |
+| `kit` | read and change; contains no items of other owners |
 | `inspection` | read and change; a new one also updates condition and `lastInspectionDate` of its item |
 
 A new kind of record needs a table (`SyncTable` or `OwnedSyncTable`), a handler (`SyncHandler` or `OwnedSyncHandler`) and

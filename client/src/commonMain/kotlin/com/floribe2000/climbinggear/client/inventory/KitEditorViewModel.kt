@@ -15,8 +15,7 @@ import com.floribe2000.climbinggear.core.GearJson
 import com.floribe2000.climbinggear.core.ownership.OwnerRef
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlin.time.Clock
@@ -50,7 +49,7 @@ class KitEditorViewModel(
     inventory: InventoryRepository,
     materials: MaterialQueries,
     private val user: UserInfo,
-    engine: SyncEngine,
+    private val engine: SyncEngine,
     private val savedState: SavedStateHandle,
     today: Today,
     scope: CoroutineScope,
@@ -70,11 +69,16 @@ class KitEditorViewModel(
     private var items by mutableStateOf<List<ItemWithStatus>?>(null)
     private var canEdit by mutableStateOf(false)
 
+    /** Whether the kit to edit does not exist. */
+    var isMissing by mutableStateOf(false)
+        private set
+
     /** Null while the kit is loading. */
     val state: KitEditorState?
         get() =
             editing?.let { editing ->
-                val mine = (editing.initial.itemIds + editing.form.itemIds).toSet()
+                val selected = editing.form.itemIds.toSet()
+                val mine = selected + editing.initial.itemIds
                 KitEditorState(
                     form = editing.form,
                     query = query,
@@ -82,7 +86,7 @@ class KitEditorViewModel(
                         items?.filter { (item) ->
                             item.matches(query) && (item.condition != Condition.RETIRED || item.id in mine)
                         },
-                    selectedCount = items.orEmpty().count { it.item.id in editing.form.itemIds },
+                    selectedCount = items.orEmpty().count { it.item.id in selected },
                     showErrors = editing.showErrors,
                     isChanged = editing.form != editing.initial && !editing.isSaving,
                     canSave = canEdit && !editing.isSaving,
@@ -99,14 +103,8 @@ class KitEditorViewModel(
         }
         if (kitId != null && editing == null) {
             viewModelScope.launch {
-                editing =
-                    Editing(
-                        kits
-                            .kits()
-                            .mapNotNull { all -> all.find { it.id == kitId } }
-                            .first()
-                            .toForm(),
-                    )
+                val kit = kits.kits().map { all -> all.find { it.id == kitId } }
+                editing = Editing(engine.firstOf(kit) { isMissing = it }.toForm())
             }
         }
     }

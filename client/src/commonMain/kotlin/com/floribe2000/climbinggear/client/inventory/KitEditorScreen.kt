@@ -60,6 +60,8 @@ internal fun KitEditorScreen(
         problems = state?.let { problems(it) }.orEmpty(),
         onSave = { viewModel.save(onSaved = onClose) },
         onClose = onClose,
+        isMissing = viewModel.isMissing,
+        missingText = stringResource(Res.string.inventory_kit_not_found),
         content = state?.let { { KitFields(it, viewModel::change, viewModel::search) } },
     )
 }
