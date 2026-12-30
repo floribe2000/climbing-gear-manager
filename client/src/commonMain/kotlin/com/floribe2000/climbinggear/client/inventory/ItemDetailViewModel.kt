@@ -3,8 +3,7 @@ package com.floribe2000.climbinggear.client.inventory
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.floribe2000.climbinggear.client.core.sync.SyncEngine
-import com.floribe2000.climbinggear.client.core.ui.Today
-import com.floribe2000.climbinggear.client.gearconfig.api.MaterialQueries
+import com.floribe2000.climbinggear.client.inventory.api.ItemStatuses
 import com.floribe2000.climbinggear.client.inventory.api.ItemWithStatus
 import com.floribe2000.climbinggear.contract.inventory.Kit
 import kotlinx.coroutines.CoroutineScope
@@ -31,14 +30,13 @@ class ItemDetailViewModel(
     private val itemId: String,
     private val repository: InventoryRepository,
     kits: KitRepository,
-    materials: MaterialQueries,
+    statuses: ItemStatuses,
     engine: SyncEngine,
-    today: Today,
     scope: CoroutineScope,
 ) : ViewModel(scope) {
     val state: StateFlow<ItemDetailState> =
         combine(
-            itemsWithStatus(repository.allItems(), materials, today),
+            statuses.allItemsWithStatus(),
             kits.allKits(),
             engine.canEdit,
             engine.state,

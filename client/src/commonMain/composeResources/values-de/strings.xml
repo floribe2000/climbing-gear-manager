@@ -30,6 +30,9 @@
 
     <string name="account_app_version">App-Version %1$s</string>
     <string name="account_dismiss_rejected">Diese Meldungen entfernen</string>
+    <string name="account_due_soon">Als bald fällig anzeigen</string>
+    <string name="account_due_soon_days">%1$d Tage vorher</string>
+    <string name="account_due_soon_hint">Gilt für Prüfungen und für den Austausch alter Ausrüstung, auf allen deinen Geräten.</string>
     <string name="account_login">Anmelden</string>
     <string name="account_login_intro">Behalte deine Kletterausrüstung im Blick und verpasse keine Prüfung.</string>
     <string name="account_logout">Abmelden</string>
@@ -50,7 +53,9 @@
     <string name="account_rejected_item">Eine Änderung an einem Gegenstand wurde nicht gespeichert.</string>
     <string name="account_rejected_kit">Eine Änderung an einem Set wurde nicht gespeichert.</string>
     <string name="account_rejected_other">Eine Änderung wurde nicht gespeichert.</string>
+    <string name="account_rejected_settings">Eine Änderung an deinen Einstellungen wurde nicht gespeichert.</string>
     <string name="account_rejected_title">Abgelehnte Änderungen</string>
+    <string name="account_settings_title">Einstellungen</string>
     <string name="account_signed_in_as">Angemeldet als</string>
     <string name="account_sync_now">Jetzt synchronisieren</string>
     <string name="account_sync_title">Synchronisierung</string>

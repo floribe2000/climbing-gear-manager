@@ -87,11 +87,13 @@ fun <T : Any> ChoiceField(
     optionLabel: @Composable (T) -> String,
     onValueChange: (T) -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
     error: String? = null,
+    hint: String? = null,
     onClear: (() -> Unit)? = null,
 ) {
     var expanded by remember { mutableStateOf(false) }
-    ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }, modifier = modifier) {
+    ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it && enabled }, modifier = modifier) {
         OutlinedTextField(
             value = value?.let { optionLabel(it) }.orEmpty(),
             onValueChange = {},
@@ -100,8 +102,9 @@ fun <T : Any> ChoiceField(
             label = { Text(label) },
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) },
             isError = error != null,
-            supportingText = error?.let { { Text(it) } },
-            modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
+            supportingText = (error ?: hint)?.let { { Text(it) } },
+            enabled = enabled,
+            modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, enabled),
         )
         ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             // Not a button in the field, because the field opens the menu wherever it is touched.

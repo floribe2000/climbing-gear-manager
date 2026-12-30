@@ -163,7 +163,7 @@ climbing-gear/
     …client.inventory           #   Room entities/DAO, repository, sync handler, view models, screens (list, detail, editor, bulk create, kits)
     …client.inspections         #   entities/DAO, repository, sync handler, session + wizard screens, history
     …client.gearconfig          #   entities/DAO, repository, sync handler, admin screens
-    …client.account             #   AuthSession expect/actual, Ktor client auth, login/account screen, UserSettings screen + sync handler
+    …client.account             #   AuthSession expect/actual, Ktor client auth, login/account screen, UserSettings on the account screen + sync handler
     …client.scanning            #   TagScanner expect/actual (Android actual), scan screen
     …client.export              #   JSON export use case + share/download actual
     …client.clubs               #   entities/DAO, sync handlers, inventory switcher, admin page
@@ -441,7 +441,7 @@ slices in `Application.module()`.
     name is empty, longer than 100 characters or has spaces around it, or if a member does not exist. If two admins save
     the same club, the later one wins as a whole
   - Plain REST for non-sync clients and admin tooling: `GET/POST/PUT/DELETE /items`, `/kits`, `/inspections`, `/sessions`; `GET /config/materials|questions`, admin-only `POST/PUT/DELETE` on those.
-  - `GET /export` → JSON of all the user's own gear, without that of clubs (`GearExport` in `contract.export`, the same format as the export of the apps): items with their materials and inspections, and kits. Sessions, questions and `UserSettings` join when they exist.
+  - `GET /export` → JSON of all the user's own gear, without that of clubs (`GearExport` in `contract.export`, the same format as the export of the apps): items with their materials and inspections, and kits. Sessions and questions join when they exist. `UserSettings` are left out, because the file is about the gear.
   - `DELETE /me` → account deletion: hard-deletes the user's records (with memberships), tombstones and `users` row. Club gear stays. The Keycloak account is removed by the admin.
   - `GET /healthz`, `GET /readyz`.
 - Serves the `app/web` distribution from the directory in `WEB_ROOT` as static files under `/app/` (single container), with `/`
@@ -632,8 +632,10 @@ Screens (v1), grouped by owning slice:
    known tags (from `inventory.api`), tap to open item; falls back to typed search.
 9. **Admin** (`gearconfig`, role-gated) – materials CRUD, questions CRUD per category,
    archive instead of delete.
-10. **Settings** (`account` for the synced `UserSettings`: due-soon window, timezone,
-    locale; `client.core` for device-local options and about).
+10. **Settings** (`account`) – a section of the account page. The due-soon window is one of 7, 14, 30, 60 or 90 days, is
+    saved immediately and applies to all statuses in the app, also to those of clubs. `timezone` and `locale` are synced
+    as well, but not shown: the app follows the device, and only messages of the server will need them (§11, R2). They
+    get their fields together with these messages. Until then every user has `UTC` and `en`.
 11. **Clubs** (`clubs`) – the title of the main pages becomes a menu ("My gear", then the clubs) as soon as the user
     belongs to a club. The choice applies to all screens with gear (dashboard, list, kits, export);
     everything below works the same in either inventory. Search, filters and position start anew after switching.
@@ -1152,8 +1154,8 @@ Can be built in parallel to kits, dashboard and export; needs the item list and 
     `dueSoonWindowDays`, `timezone` and `locale` (server needs them for R2); every screen has a
     stable deep-link route (`/app/items/<id>`, `/app/dashboard?status=OVERDUE`, Android
     `climbinggear://…`); the due computation is a reusable `api` query
-    (`ItemStatuses` in `inventory.api`: every item with its status and dates, for the day and later the window of the
-    user) rather than screen-local code.
+    (`ItemStatuses` in `inventory.api`: every item with its status and dates, for the day and the due-soon window of
+    the user) rather than screen-local code.
   - Cost stays zero: FCM, Web Push and self-hosted ntfy are free; e-mail uses the existing SMTP.
   - Tests: due-transition logic and de-duplication are pure functions in `contract.reminders`
     (property-tested with fake clocks); senders are tested against fake transports; the
@@ -1199,7 +1201,8 @@ Can be built in parallel to kits, dashboard and export; needs the item list and 
   (see §8); the web app is served under `/app/` from the start to keep that a config change.
 - Whether `NEW` condition is kept after a passed inspection (currently: only if `firstUseDate == null`).
 - Due-soon window default (30 days). Decided: per user, stored in the synced `UserSettings`
-  entity (needed by the future reminder scheduler); the server default applies until set.
+  entity (needed by the future reminder scheduler). The server creates the record with this default at the first login;
+  clients may only update it.
 - More attributes per category (rope length/diameter, sling length and carabiner gate type exist; extend by data, not
   code, if it grows).
 - Decided 2026-12-29: no iPhone support. The web app targets desktop browsers and is not tested on

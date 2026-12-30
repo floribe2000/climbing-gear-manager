@@ -6,6 +6,7 @@ import com.floribe2000.climbinggear.contract.account.AccountApi
 import com.floribe2000.climbinggear.contract.account.MeResponse
 import com.floribe2000.climbinggear.contract.account.Roles
 import com.floribe2000.climbinggear.contract.account.UserList
+import com.floribe2000.climbinggear.contract.account.UserSettings
 import com.floribe2000.climbinggear.contract.account.UserSummary
 import com.floribe2000.climbinggear.contract.clubs.Club
 import com.floribe2000.climbinggear.contract.clubs.ClubChange
@@ -48,7 +49,10 @@ import kotlin.time.Instant
 
 /** A small stand-in for the server that follows the documented rules of the sync messages. */
 class FakeServer {
-    private val entities = listOf(GearItem.ENTITY, Inspection.ENTITY, Kit.ENTITY).associateBy { it.name }
+    private val entities =
+        listOf(GearItem.ENTITY, Inspection.ENTITY, Kit.ENTITY, UserSettings.ENTITY).associateBy {
+            it.name
+        }
     private val changes = mutableMapOf<Pair<String, String>, Change>()
 
     /** The clubs that records belong to. All others are the user's own. */
@@ -191,6 +195,8 @@ class FakeServer {
 
     fun item(id: String): GearItem? =
         changes[GearItem.ENTITY.name to id]?.record?.let { GearJson.decodeFromJsonElement(GearItem.serializer(), it) }
+
+    fun put(settings: UserSettings) = put(UserSettings.ENTITY, UserSettings.serializer(), settings)
 
     fun put(kit: Kit) = put(Kit.ENTITY, Kit.serializer(), kit)
 

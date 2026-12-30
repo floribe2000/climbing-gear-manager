@@ -9,8 +9,7 @@ import androidx.lifecycle.viewModelScope
 import com.floribe2000.climbinggear.client.clubs.api.Inventories
 import com.floribe2000.climbinggear.client.core.sync.SyncEngine
 import com.floribe2000.climbinggear.client.core.sync.SyncState
-import com.floribe2000.climbinggear.client.core.ui.Today
-import com.floribe2000.climbinggear.client.gearconfig.api.MaterialQueries
+import com.floribe2000.climbinggear.client.inventory.api.ItemStatuses
 import com.floribe2000.climbinggear.client.inventory.api.ItemWithStatus
 import com.floribe2000.climbinggear.contract.inventory.Kit
 import com.floribe2000.climbinggear.core.GearJson
@@ -31,13 +30,11 @@ data class ItemListState(
 )
 
 class ItemListViewModel(
-    repository: InventoryRepository,
     kits: KitRepository,
     inventories: Inventories,
-    materials: MaterialQueries,
+    statuses: ItemStatuses,
     private val engine: SyncEngine,
     private val savedState: SavedStateHandle,
-    today: Today,
     scope: CoroutineScope,
 ) : ViewModel(scope) {
     // Compose state instead of a flow, because text fields lose the cursor if their text comes back late.
@@ -46,7 +43,7 @@ class ItemListViewModel(
 
     val state: StateFlow<ItemListState> =
         combine(
-            itemsWithStatus(repository.items(), materials, today),
+            statuses.itemsWithStatus(),
             kits.kits(),
             engine.canEdit,
             engine.state,

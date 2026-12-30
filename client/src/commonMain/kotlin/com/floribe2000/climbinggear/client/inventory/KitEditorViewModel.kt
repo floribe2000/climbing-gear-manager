@@ -9,8 +9,7 @@ import androidx.lifecycle.viewModelScope
 import com.floribe2000.climbinggear.client.clubs.api.Inventories
 import com.floribe2000.climbinggear.client.core.sync.SyncEngine
 import com.floribe2000.climbinggear.client.core.sync.firstOf
-import com.floribe2000.climbinggear.client.core.ui.Today
-import com.floribe2000.climbinggear.client.gearconfig.api.MaterialQueries
+import com.floribe2000.climbinggear.client.inventory.api.ItemStatuses
 import com.floribe2000.climbinggear.client.inventory.api.ItemWithStatus
 import com.floribe2000.climbinggear.client.inventory.api.KitEditorRoute
 import com.floribe2000.climbinggear.contract.account.UserInfo
@@ -49,13 +48,11 @@ data class KitEditorState(
 class KitEditorViewModel(
     route: KitEditorRoute,
     private val kits: KitRepository,
-    inventory: InventoryRepository,
-    materials: MaterialQueries,
+    statuses: ItemStatuses,
     private val inventories: Inventories,
     user: UserInfo,
     private val engine: SyncEngine,
     private val savedState: SavedStateHandle,
-    today: Today,
     scope: CoroutineScope,
     private val clock: Clock = Clock.System,
 ) : ViewModel(scope) {
@@ -109,8 +106,7 @@ class KitEditorViewModel(
 
     init {
         viewModelScope.launch {
-            val allItems = itemsWithStatus(inventory.allItems(), materials, today)
-            combine(allItems, engine.canEdit, ::Pair).collect { (all, allowed) ->
+            combine(statuses.allItemsWithStatus(), engine.canEdit, ::Pair).collect { (all, allowed) ->
                 items = ItemListOptions().select(all)
                 canEdit = allowed
             }

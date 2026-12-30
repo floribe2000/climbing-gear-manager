@@ -7,6 +7,8 @@ import androidx.room3.Database
 import androidx.room3.RoomDatabase
 import androidx.room3.RoomDatabaseConstructor
 import androidx.room3.withWriteTransaction
+import com.floribe2000.climbinggear.client.account.UserSettingsDao
+import com.floribe2000.climbinggear.client.account.UserSettingsEntity
 import com.floribe2000.climbinggear.client.clubs.ClubDao
 import com.floribe2000.climbinggear.client.clubs.ClubEntity
 import com.floribe2000.climbinggear.client.clubs.ClubMembershipEntity
@@ -46,13 +48,16 @@ import com.floribe2000.climbinggear.client.inventory.KitEntity
         ClubSyncStateEntity::class,
         ClubEntity::class,
         ClubMembershipEntity::class,
+        UserSettingsEntity::class,
     ],
-    version = 3,
+    version = 4,
     autoMigrations = [
         // inventory: kits
         AutoMigration(from = 1, to = 2),
         // clubs
         AutoMigration(from = 2, to = 3),
+        // account: settings
+        AutoMigration(from = 3, to = 4),
     ],
 )
 @ColumnTypeConverters(Converters::class, InspectionConverters::class)
@@ -71,6 +76,8 @@ abstract class AppDatabase :
     abstract fun kitDao(): KitDao
 
     abstract fun clubDao(): ClubDao
+
+    abstract fun userSettingsDao(): UserSettingsDao
 
     override suspend fun <T> write(block: suspend () -> T): T = withWriteTransaction { block() }
 }

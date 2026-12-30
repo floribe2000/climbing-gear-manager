@@ -29,9 +29,12 @@ data class ItemWithStatus(
 interface ItemStatuses {
     /**
      * The items of the chosen inventory, see `Inventories.chosen`. Emits again when the day changes, because a check
-     * can become overdue.
+     * can become overdue, and when the user changes how early something counts as due soon.
      */
     fun itemsWithStatus(): Flow<List<ItemWithStatus>>
+
+    /** Like [itemsWithStatus], but of the user and of all clubs together. */
+    fun allItemsWithStatus(): Flow<List<ItemWithStatus>>
 }
 
 /** The most urgent status comes first. */

@@ -1,5 +1,7 @@
 package com.floribe2000.climbinggear.client.shell
 
+import com.floribe2000.climbinggear.client.account.toEntity
+import com.floribe2000.climbinggear.client.account.toSettings
 import com.floribe2000.climbinggear.client.core.database.OutboxEntity
 import com.floribe2000.climbinggear.client.core.database.SyncStateEntity
 import com.floribe2000.climbinggear.client.gearItem
@@ -11,6 +13,7 @@ import com.floribe2000.climbinggear.client.inventory.toKit
 import com.floribe2000.climbinggear.client.testDay
 import com.floribe2000.climbinggear.client.testTime
 import com.floribe2000.climbinggear.client.testUser
+import com.floribe2000.climbinggear.client.userSettings
 import com.floribe2000.climbinggear.contract.inspections.Inspection
 import com.floribe2000.climbinggear.contract.inspections.InspectionAnswer
 import com.floribe2000.climbinggear.contract.inspections.InspectionOutcome
@@ -142,6 +145,14 @@ class AppDatabaseSpec :
                 dao.find("n1")?.toInspection() shouldBe inspection
                 dao.lastInspectionDate("i1") shouldBe testDay
                 dao.lastInspectionDate("i2") shouldBe null
+            }
+        }
+
+        test("the settings keep all values") {
+            withDatabase { database ->
+                database.userSettingsDao().save(userSettings(dueSoonWindowDays = 14).toEntity(testTime))
+
+                database.userSettingsDao().find()?.toSettings() shouldBe userSettings(dueSoonWindowDays = 14)
             }
         }
 

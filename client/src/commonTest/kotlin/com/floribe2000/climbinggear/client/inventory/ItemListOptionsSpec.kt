@@ -22,7 +22,7 @@ class ItemListOptionsSpec :
             tag: String,
             item: GearItem = gearItem(tag, tagId = tag),
             firstUse: LocalDate = LocalDate(2026, 6, 1),
-        ) = item.copy(firstUseDate = firstUse).withStatus(listOf(material()), testDay)
+        ) = item.copy(firstUseDate = firstUse).withStatus(listOf(material()), testDay, dueSoonWindowDays = 30)
 
         val overdue = row("A10", firstUse = LocalDate(2024, 1, 1))
         val fine = row("A2")
@@ -59,7 +59,7 @@ class ItemListOptionsSpec :
 
         test("a missing date is found even if something else is more urgent") {
             val damaged = gearItem("B1", tagId = "B1", condition = Condition.DAMAGED)
-            val row = damaged.withStatus(listOf(material()), testDay)
+            val row = damaged.withStatus(listOf(material()), testDay, dueSoonWindowDays = 30)
 
             tags(ItemListOptions(status = DerivedStatus.MISSING_DATA), row, fine) shouldBe listOf("B1")
             tags(ItemListOptions(status = DerivedStatus.DO_NOT_USE), row, fine) shouldBe listOf("B1")
@@ -97,7 +97,7 @@ class ItemListOptionsSpec :
                     "B1",
                     tagId = "B1",
                     condition = Condition.DAMAGED,
-                ).withStatus(listOf(material()), testDay)
+                ).withStatus(listOf(material()), testDay, dueSoonWindowDays = 30)
 
             listOf(damaged, fine).groupedByModel().single().shownStatuses shouldBe
                 setOf(DerivedStatus.DO_NOT_USE, DerivedStatus.MISSING_DATA)
