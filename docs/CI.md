@@ -170,8 +170,8 @@ jobs:
   `versioning.gradle.kts` convention plugin; the same commit always yields the same numbers,
   and a release tagged on `main` naturally gets a higher code than every earlier internal build.
 - **Alpha test:** `android-alpha.yml` builds a signed APK and a signed AAB in the `play-internal` environment, after
-  the full build including the emulator tests. Both have the same `versionCode`. Android and Play refuse a lower one:
-  merge with a merge commit, because a squash merge makes the commit count of `main` smaller than that of the branch.
+  the full build including the emulator tests. Both have the same `versionCode`. Android and Play refuse a lower one, so
+  the history of `main` must never become shorter, and only the newest run may be repeated.
 - **Two signatures:** Google holds the app signing key and signs what Play delivers. The key in the `play-internal`
   environment is only the upload key, and it also signs the APK. So the app from Play and the directly installed APK
   cannot update each other; testers use the one from Play, and have to uninstall the APK first.
@@ -183,8 +183,7 @@ jobs:
   in the release workflow, once that is wanted).
 - **Failure isolation:** a Play upload failure (API outage, duplicate versionCode after a
   history rewrite) does not fail the CI run's required checks and does not block
-  `roll-staging`; it surfaces as a failed job on `main` and the tracking issue from
-  `nightly.yml` picks it up if it persists.
+  `roll-staging`; it surfaces as a failed job on `main`.
 - **One-time setup (manual):** [`docs/play-upload.md`](play-upload.md). The very first AAB was uploaded by hand on
   2026-12-29, because the Publisher API cannot create the first release of a new app. Until the two variables are set,
   the job ends with a warning and uploads nothing.
@@ -284,7 +283,7 @@ Renovate PRs run the normal PR profile.
 | Secret | Used by | Notes |
 |---|---|---|
 | `GITHUB_TOKEN` (automatic) | all | GHCR push, release creation, artifacts, check annotations |
-| `ANDROID_KEYSTORE_B64`, `ANDROID_KEYSTORE_PASSWORD` | `android-alpha`, `play-internal`, `android-release` | PKCS12 keystore with one key, alias `upload`, same password for both; the upload key for Play, and the signature of the APK; generated once, backed up outside GitHub; stored in the `play-internal` environment |
+| `ANDROID_KEYSTORE_B64`, `ANDROID_KEYSTORE_PASSWORD` | `android-alpha` (`apk`), `android-release` | PKCS12 keystore with one key, alias `upload`, same password for both; the upload key for Play, and the signature of the APK; generated once, backed up outside GitHub; stored in the `play-internal` environment |
 | `GCP_WIF_PROVIDER`, `PLAY_PUBLISHER_SA` (repository **variables**, not secrets) | `android-alpha` (`play-internal`), `android-release` | Workload identity provider resource name and the service account to impersonate; the job's OIDC token (`id-token: write`) is exchanged at runtime, no key material |
 | `RELEASE_BOT_TOKEN` | `promote-prod` | Fine-grained PAT (contents + pull-requests on this repo) so the promotion PR triggers CI |
 | `CACHE_ENCRYPTION_KEY` | all build jobs | Encrypts Gradle's configuration cache; without it only that part is not cached. Passed to `_build.yml` by name, so later secrets do not reach the build jobs |

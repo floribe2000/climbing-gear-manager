@@ -304,7 +304,7 @@ they are back, and check that the item and the login still work.
 - **oauth2-proxy** also allows redirects to `AUTH_HOST`, which logging out needs, and has neither
   `cookie_domains` (a cookie for exactly `APP_HOST` is stricter) nor a `/healthz` exception (probes
   reach the server directly).
-- **Left out:** Google login, Android App Links (`assetlinks.json`), OpenTelemetry, Play Store setup, a
+- **Left out:** Google login, Android App Links (`assetlinks.json`), OpenTelemetry, a
   staging copy, and automatic promotion. Google login must later be added to the running realm with
   `kcadm.sh`, because the import runs only once.
 

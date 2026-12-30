@@ -5,7 +5,7 @@ What has to be set up once so that every build of the app on `main` reaches the 
 (workload identity federation), and only for this repository, its `main` branch and the `play-internal` environment.
 
 The Play app has to exist already, with a first release that was uploaded by hand to the internal testing track and
-rolled out.
+rolled out, and with a list of testers for that track.
 
 ## 1. Google Cloud
 
@@ -46,15 +46,17 @@ echo "PLAY_PUBLISHER_SA=$SERVICE_ACCOUNT"
 
 The condition uses the repository's number, because a name can be taken over by someone else after a rename.
 
-**If a pool and provider exist already,** compare their condition and mapping with the ones above. Use their name in
-`GCP_WIF_PROVIDER`, and leave the provider's *allowed audiences* at the default:
+**If a pool and provider exist already,** compare their condition and mapping with the ones above. The binding trusts
+every provider of the pool, so all of them need such a condition; if other things use the pool, create one of its own.
+Put the name of the provider in `GCP_WIF_PROVIDER`, and leave its *allowed audiences* at the default:
 
 ```bash
 gcloud iam workload-identity-pools list --location=global
 gcloud iam workload-identity-pools providers list --location=global --workload-identity-pool=POOL
 ```
 
-When releases from tags are added (`docs/CI.md` §4), the condition also has to allow `refs/tags/v…`.
+When releases from tags are added (`docs/CI.md` §4), the condition and the `play-internal` environment
+also have to allow the tags `v…`.
 
 ## 2. Play Console
 
@@ -83,4 +85,4 @@ change to the app. The new version then appears under *Internal testing* in the 
 | `Permission 'iam.serviceAccounts.getAccessToken' denied` | The binding of the service account is missing or names another repository. New bindings need a few minutes |
 | "The caller does not have permission" | The service account has no access to the app in the Play Console, or got it only recently |
 | "Only releases with status draft may be created on draft app" | Play still treats the app as a draft: roll out the first internal release, and finish what the app's dashboard asks for |
-| "Version code … has already been used" | This build was uploaded already |
+| "Version code … has already been used" | This build was uploaded already. Only repeat the newest run |
