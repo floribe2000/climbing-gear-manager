@@ -1,6 +1,5 @@
-# Builds the signed Android app for the alpha test, until the Play Store takes over (docs/CI.md §3):
-# an APK to install directly, and a bundle (AAB) to upload to the Play Console by hand.
-# Every build is signed with the same key, so it updates the installed app and keeps its data.
+# Builds the signed Android app and gives it to the testers through the internal track of the Play Store (docs/CI.md §3).
+# The APK is for installing directly. It has another signature than the app from Play, so neither can update the other.
 name: Android alpha
 
 on:
@@ -30,6 +29,8 @@ jobs:
     timeout-minutes: 30
     # Holds the key, and only main and feature/alpha-app may use it.
     environment: play-internal
+    outputs:
+      signed: ${{ steps.key.outputs.found }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { fetch-depth: 0, persist-credentials: false }
@@ -66,3 +67,43 @@ jobs:
           retention-days: 90
       - if: always()
         run: rm -f "$RUNNER_TEMP/upload.jks"
+
+  # Uploads exactly the bundle built above. A job of its own, so that a failed upload can be repeated without a new build.
+  play-internal:
+    needs: apk
+    if: needs.apk.outputs.signed && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # id-token: Google accepts this job's identity token, so no Google key is stored anywhere.
+    permissions: { contents: read, id-token: write }
+    environment: play-internal
+    env:
+      GCP_WIF_PROVIDER: ${{ vars.GCP_WIF_PROVIDER }}
+      PLAY_PUBLISHER_SA: ${{ vars.PLAY_PUBLISHER_SA }}
+    steps:
+      - id: access
+        run: |
+          if [ -z "$GCP_WIF_PROVIDER" ] || [ -z "$PLAY_PUBLISHER_SA" ]; then
+            echo "::warning::GCP_WIF_PROVIDER or PLAY_PUBLISHER_SA is not set, so the app was not uploaded to Play (docs/CI.md §3)."
+            exit 0
+          fi
+          echo "found=true" >> "$GITHUB_OUTPUT"
+      - if: steps.access.outputs.found
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0, persist-credentials: false }
+      - if: steps.access.outputs.found
+        uses: ./.github/actions/setup
+      - if: steps.access.outputs.found
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: android-alpha-aab
+          path: play-bundle
+      - if: steps.access.outputs.found
+        run: scripts/ci/google-credentials.sh "$RUNNER_TEMP/google-credentials.json"
+      # With the stack trace, because only that names the reason when Google refuses access.
+      - if: steps.access.outputs.found
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/google-credentials.json
+        run: ./gradlew :app:android:publishReleaseBundle --artifact-dir "$GITHUB_WORKSPACE/play-bundle" --no-configuration-cache --stacktrace
+      - if: always()
+        run: rm -f "$RUNNER_TEMP/google-credentials.json"
