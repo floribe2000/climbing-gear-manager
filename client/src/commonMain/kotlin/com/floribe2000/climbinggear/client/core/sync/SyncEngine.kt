@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration
@@ -70,9 +71,11 @@ class SyncEngine(
     private val networkAvailable: Flow<Boolean>,
     scope: CoroutineScope,
 ) {
+    /** @property networkLosses how often the network was lost so far */
     private data class Progress(
         val isSyncing: Boolean = false,
         val problem: SyncProblem? = null,
+        val networkLosses: Int = 0,
     )
 
     private val requests = Channel<Unit>(Channel.CONFLATED)
@@ -133,7 +136,11 @@ class SyncEngine(
     private fun onNetworkChanged(isAvailable: Boolean) {
         // Losing the network is a problem right away and not only at the next attempt. Otherwise the browser app would
         // accept a change that it can neither send nor store.
-        if (isAvailable) requestSync() else progress.update { it.copy(problem = SyncProblem.OFFLINE) }
+        if (isAvailable) {
+            requestSync()
+        } else {
+            progress.update { it.copy(problem = SyncProblem.OFFLINE, networkLosses = it.networkLosses + 1) }
+        }
     }
 
     private suspend fun syncAfterChanges() {
@@ -153,8 +160,8 @@ class SyncEngine(
      */
     @Suppress("TooGenericExceptionCaught")
     private suspend fun syncOnce(): Boolean {
-        progress.update { it.copy(isSyncing = true) }
-        val problem =
+        val lossesBefore = progress.updateAndGet { it.copy(isSyncing = true) }.networkLosses
+        val ownProblem =
             try {
                 gate.check() ?: run {
                     synchronizer.sync(notify = noticeEvents::emit)
@@ -169,7 +176,13 @@ class SyncEngine(
                 log.e { "Synchronisation failed unexpectedly: ${failure::class.simpleName}" }
                 SyncProblem.FAILED
             }
-        progress.value = Progress(isSyncing = false, problem = problem)
+        val problem =
+            progress
+                .updateAndGet {
+                    // Success says nothing about the connection if the network was lost in the meantime.
+                    val lostMeanwhile = SyncProblem.OFFLINE.takeIf { _ -> it.networkLosses != lossesBefore }
+                    it.copy(isSyncing = false, problem = ownProblem ?: lostMeanwhile)
+                }.problem
         return problem == null || problem == SyncProblem.UPDATE_REQUIRED
     }
 

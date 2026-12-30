@@ -40,7 +40,10 @@ jobs:
         with: { fetch-depth: 0, persist-credentials: false }
       - uses: ./.github/actions/setup
         with: { cache-encryption-key: "${{ secrets.CACHE_ENCRYPTION_KEY }}" }
+      - run: scripts/ci/pull-image.sh postgres:18.7-alpine # for the server tests
       - run: ./gradlew :core:jvmTest :contract:jvmTest :client:jvmTest :server:test koverXmlReport koverLog --continue
+        env:
+          TESTCONTAINERS_RYUK_DISABLED: "true" # its cleanup container comes only from Docker Hub
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
@@ -137,7 +140,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
       - uses: ./.github/actions/server-image-files
-      - run: docker build --file server/Dockerfile --tag gear-server:test .
+      - run: scripts/ci/build-image.sh gear-server:test
+      - run: scripts/ci/pull-image.sh postgres:18.7
       - run: scripts/ci/smoke-test-image.sh gear-server:test
 
   android-changes:
