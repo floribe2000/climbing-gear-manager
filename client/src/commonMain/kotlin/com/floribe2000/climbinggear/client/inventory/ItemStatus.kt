@@ -2,6 +2,9 @@ package com.floribe2000.climbinggear.client.inventory
 
 import com.floribe2000.climbinggear.client.core.ui.Today
 import com.floribe2000.climbinggear.client.gearconfig.api.MaterialQueries
+import com.floribe2000.climbinggear.client.inventory.api.ItemStatuses
+import com.floribe2000.climbinggear.client.inventory.api.ItemWithStatus
+import com.floribe2000.climbinggear.client.inventory.api.statusesByUrgency
 import com.floribe2000.climbinggear.contract.gearconfig.Material
 import com.floribe2000.climbinggear.contract.inventory.CheckRules
 import com.floribe2000.climbinggear.contract.inventory.Condition
@@ -11,31 +14,20 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.datetime.LocalDate
 
-/**
- * An item together with everything that follows from its dates.
- *
- * @property material null if this device does not know the material, for example before the first synchronisation
- * @property isMissingData a date is missing, so the app may not notice that something is due
- */
-data class ItemWithStatus(
-    val item: GearItem,
-    val material: Material?,
-    val status: DerivedStatus,
-    val nextCheck: LocalDate?,
-    val retireBy: LocalDate?,
-    val isMissingData: Boolean,
-) {
-    /** An overdue check, for example, must not hide that the age is unknown as well. */
-    val shownStatuses: Set<DerivedStatus>
-        get() = if (isMissingData) setOf(status, DerivedStatus.MISSING_DATA) else setOf(status)
-}
-
 /** The most urgent status of all items, and whether data is missing for one of them. Empty if there are no items. */
 internal fun List<ItemWithStatus>.combinedStatuses(): Set<DerivedStatus> =
     setOfNotNull(
-        map { it.status }.minByOrNull(urgency::indexOf),
+        map { it.status }.minByOrNull(statusesByUrgency::indexOf),
         DerivedStatus.MISSING_DATA.takeIf { any { it.isMissingData } },
     )
+
+internal class LocalItemStatuses(
+    private val inventory: InventoryRepository,
+    private val materials: MaterialQueries,
+    private val today: Today,
+) : ItemStatuses {
+    override fun itemsWithStatus() = itemsWithStatus(inventory.items(), materials, today)
+}
 
 /** The [items] with everything that follows from their material and from the day. */
 internal fun itemsWithStatus(
@@ -46,19 +38,6 @@ internal fun itemsWithStatus(
     combine(items, materials.materials(), today.updates()) { all, allMaterials, date ->
         all.map { it.withStatus(allMaterials, date) }
     }
-
-/** The most urgent status comes first. */
-internal val urgency =
-    listOf(
-        DerivedStatus.DO_NOT_USE,
-        DerivedStatus.RETIRE_DUE,
-        DerivedStatus.CHECK_OVERDUE,
-        DerivedStatus.RETIRE_DUE_SOON,
-        DerivedStatus.CHECK_DUE_SOON,
-        DerivedStatus.MISSING_DATA,
-        DerivedStatus.OK,
-        DerivedStatus.RETIRED,
-    )
 
 internal fun GearItem.withStatus(
     materials: List<Material>,

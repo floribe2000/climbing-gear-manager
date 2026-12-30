@@ -9,9 +9,12 @@ import androidx.compose.runtime.Composable
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
 import androidx.navigation.NavDestination.Companion.hasRoute
+import com.floribe2000.climbinggear.client.dashboard.api.DashboardRoute
 import com.floribe2000.climbinggear.client.inventory.api.ItemsRoute
 import com.floribe2000.climbinggear.client.inventory.api.KitsRoute
 import com.floribe2000.climbinggear.client.resources.Res
+import com.floribe2000.climbinggear.client.resources.dashboard_title
+import com.floribe2000.climbinggear.client.resources.ic_dashboard
 import com.floribe2000.climbinggear.client.resources.ic_items
 import com.floribe2000.climbinggear.client.resources.ic_kit
 import com.floribe2000.climbinggear.client.resources.inventory_items_title
@@ -29,16 +32,28 @@ internal class MainPage(
 ) {
     fun isShown(entry: NavBackStackEntry?): Boolean = entry?.destination?.hasRoute(route::class) == true
 
-    /** Always directly above the start page, so that going back never leads through all pages visited before. */
-    fun open(navigation: NavController) =
-        navigation.navigate(route) {
-            popUpTo<ItemsRoute>()
-            launchSingleTop = true
+    /**
+     * Always directly above the start page, so that going back never leads through all pages visited before. The page
+     * looks the way the user left it, for example with the same filter. Only
+     * going back closes it.
+     */
+    fun open(navigation: NavController) {
+        if (route == DashboardRoute) {
+            // Not navigate, because that would restore the page that was above the start page.
+            navigation.popBackStack(route, inclusive = false, saveState = true)
+        } else {
+            navigation.navigate(route) {
+                popUpTo<DashboardRoute> { saveState = true }
+                launchSingleTop = true
+                restoreState = true
+            }
         }
+    }
 }
 
 internal val mainPages =
     listOf(
+        MainPage(DashboardRoute, Res.string.dashboard_title, Res.drawable.ic_dashboard),
         MainPage(ItemsRoute, Res.string.inventory_items_title, Res.drawable.ic_items),
         MainPage(KitsRoute, Res.string.inventory_kits_title, Res.drawable.ic_kit),
     )

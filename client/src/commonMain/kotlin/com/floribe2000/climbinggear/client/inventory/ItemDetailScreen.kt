@@ -29,6 +29,8 @@ import com.floribe2000.climbinggear.client.core.ui.Loading
 import com.floribe2000.climbinggear.client.core.ui.Screen
 import com.floribe2000.climbinggear.client.core.ui.formatDate
 import com.floribe2000.climbinggear.client.inspections.api.ItemInspections
+import com.floribe2000.climbinggear.client.inventory.api.ItemWithStatus
+import com.floribe2000.climbinggear.client.inventory.api.StatusChip
 import com.floribe2000.climbinggear.client.resources.Res
 import com.floribe2000.climbinggear.client.resources.core_delete
 import com.floribe2000.climbinggear.client.resources.ic_copy

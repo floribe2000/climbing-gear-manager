@@ -14,6 +14,7 @@ import com.floribe2000.climbinggear.client.core.sync.SyncEngine
 import com.floribe2000.climbinggear.client.core.sync.SyncGate
 import com.floribe2000.climbinggear.client.core.sync.Synchronizer
 import com.floribe2000.climbinggear.client.core.ui.Today
+import com.floribe2000.climbinggear.client.dashboard.dashboardModule
 import com.floribe2000.climbinggear.client.gearconfig.gearConfigModule
 import com.floribe2000.climbinggear.client.inspections.inspectionsModule
 import com.floribe2000.climbinggear.client.inventory.inventoryModule
@@ -58,6 +59,7 @@ class UserSession(
                 gearConfigModule(),
                 inspectionsModule(),
                 inventoryModule(),
+                dashboardModule(),
             )
         }
 

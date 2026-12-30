@@ -173,6 +173,7 @@
     <string name="inventory_notes">Notes</string>
     <string name="inventory_purchase_date">Bought on</string>
     <string name="inventory_retire_by">Retire by</string>
+    <string name="inventory_retire_by_row">Retire by %1$s</string>
     <string name="inventory_retired_at">Retired on</string>
     <string name="inventory_retired_reason">Reason for retiring</string>
     <string name="inventory_rule_of_material">Leave it empty to use the value of the material: %1$d</string>
@@ -194,4 +195,13 @@
     <string name="inventory_tag_hint">The ID on the tag, for example A12</string>
     <string name="inventory_tag_id">Tag ID</string>
     <string name="inventory_unknown_material">Unknown material</string>
+
+    <string name="dashboard_add">Add the first item</string>
+    <string name="dashboard_all_fine">All of your gear is fine.</string>
+    <string name="dashboard_empty">There is no gear here yet.</string>
+    <string name="dashboard_incomplete">The gear could not be loaded completely, so something may be missing here.</string>
+    <string name="dashboard_next_check">The next check is due on %1$s: %2$s</string>
+    <string name="dashboard_none_in_use">None of your gear is in use any more.</string>
+    <string name="dashboard_show_all">Show all (%1$d)</string>
+    <string name="dashboard_title">Overview</string>
 </resources>

@@ -23,6 +23,8 @@ import com.floribe2000.climbinggear.client.core.ui.EditorScreen
 import com.floribe2000.climbinggear.client.core.ui.FormTextField
 import com.floribe2000.climbinggear.client.core.ui.Loading
 import com.floribe2000.climbinggear.client.core.ui.Message
+import com.floribe2000.climbinggear.client.inventory.api.ItemRow
+import com.floribe2000.climbinggear.client.inventory.api.ItemWithStatus
 import com.floribe2000.climbinggear.client.inventory.api.KitEditorRoute
 import com.floribe2000.climbinggear.client.resources.Res
 import com.floribe2000.climbinggear.client.resources.inventory_empty

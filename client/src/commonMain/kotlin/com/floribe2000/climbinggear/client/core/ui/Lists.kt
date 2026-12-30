@@ -3,12 +3,18 @@ package com.floribe2000.climbinggear.client.core.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.Icon
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -16,22 +22,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.floribe2000.climbinggear.client.resources.Res
 import com.floribe2000.climbinggear.client.resources.core_loading
-import com.floribe2000.climbinggear.client.resources.ic_add
-import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
-/** The main action of a list. */
-@Composable
-fun AddButton(
-    label: String,
-    onClick: () -> Unit,
-) = ExtendedFloatingActionButton(
-    onClick = onClick,
-    icon = { Icon(painterResource(Res.drawable.ic_add), contentDescription = label) },
-    text = { Text(label) },
-)
-
-/** Shown instead of content that has not arrived yet. */
 @Composable
 fun Loading() {
     Column(
@@ -49,5 +41,30 @@ fun Loading() {
 fun Message(text: String) {
     Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) {
         Text(text, textAlign = TextAlign.Center)
+    }
+}
+
+/**
+ * A list that can be pulled down to synchronise.
+ *
+ * @param isLoading nothing can be shown yet, so the [content] should be [Loading]
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun RefreshableList(
+    isLoading: Boolean,
+    isSyncing: Boolean,
+    onRefresh: () -> Unit,
+    state: LazyListState = rememberLazyListState(),
+    content: LazyListScope.() -> Unit,
+) {
+    PullToRefreshBox(
+        isRefreshing = isSyncing && !isLoading,
+        onRefresh = onRefresh,
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        // Everything is in the list, because only something scrollable can be pulled. The space at the end keeps the
+        // last row visible above the floating button.
+        LazyColumn(Modifier.fillMaxSize(), state, contentPadding = PaddingValues(bottom = 96.dp), content = content)
     }
 }

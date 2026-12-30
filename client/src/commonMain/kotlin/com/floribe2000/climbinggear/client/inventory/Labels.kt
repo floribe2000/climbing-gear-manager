@@ -1,14 +1,6 @@
 package com.floribe2000.climbinggear.client.inventory
 
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
-import com.floribe2000.climbinggear.client.core.ui.SignalColor
-import com.floribe2000.climbinggear.client.core.ui.signalColors
 import com.floribe2000.climbinggear.client.resources.Res
 import com.floribe2000.climbinggear.client.resources.core_decimal_separator
 import com.floribe2000.climbinggear.client.resources.inventory_attribute_gate_type
@@ -40,17 +32,8 @@ import com.floribe2000.climbinggear.client.resources.inventory_gate_solid
 import com.floribe2000.climbinggear.client.resources.inventory_gate_triple_lock
 import com.floribe2000.climbinggear.client.resources.inventory_gate_twist_lock
 import com.floribe2000.climbinggear.client.resources.inventory_gate_wire
-import com.floribe2000.climbinggear.client.resources.inventory_status_check_due_soon
-import com.floribe2000.climbinggear.client.resources.inventory_status_check_overdue
-import com.floribe2000.climbinggear.client.resources.inventory_status_do_not_use
-import com.floribe2000.climbinggear.client.resources.inventory_status_missing_data
-import com.floribe2000.climbinggear.client.resources.inventory_status_ok
-import com.floribe2000.climbinggear.client.resources.inventory_status_retire_due
-import com.floribe2000.climbinggear.client.resources.inventory_status_retire_due_soon
-import com.floribe2000.climbinggear.client.resources.inventory_status_retired
 import com.floribe2000.climbinggear.contract.inventory.Category
 import com.floribe2000.climbinggear.contract.inventory.Condition
-import com.floribe2000.climbinggear.contract.inventory.DerivedStatus
 import com.floribe2000.climbinggear.contract.inventory.GearItem
 import org.jetbrains.compose.resources.stringResource
 
@@ -115,44 +98,6 @@ internal fun attributeValueLabel(value: String): String =
 @Composable
 private fun decimalLabel(value: String): String =
     if (value.toDoubleOrNull() == null) value else value.replace(".", stringResource(Res.string.core_decimal_separator))
-
-@Composable
-internal fun statusLabel(status: DerivedStatus): String =
-    stringResource(
-        when (status) {
-            DerivedStatus.OK -> Res.string.inventory_status_ok
-            DerivedStatus.CHECK_DUE_SOON -> Res.string.inventory_status_check_due_soon
-            DerivedStatus.CHECK_OVERDUE -> Res.string.inventory_status_check_overdue
-            DerivedStatus.RETIRE_DUE_SOON -> Res.string.inventory_status_retire_due_soon
-            DerivedStatus.RETIRE_DUE -> Res.string.inventory_status_retire_due
-            DerivedStatus.DO_NOT_USE -> Res.string.inventory_status_do_not_use
-            DerivedStatus.RETIRED -> Res.string.inventory_status_retired
-            DerivedStatus.MISSING_DATA -> Res.string.inventory_status_missing_data
-        },
-    )
-
-@Composable
-private fun statusColor(status: DerivedStatus): SignalColor =
-    with(MaterialTheme.signalColors) {
-        when (status) {
-            DerivedStatus.OK -> fine
-            DerivedStatus.CHECK_DUE_SOON, DerivedStatus.RETIRE_DUE_SOON, DerivedStatus.MISSING_DATA -> soon
-            DerivedStatus.CHECK_OVERDUE, DerivedStatus.RETIRE_DUE, DerivedStatus.DO_NOT_USE -> urgent
-            DerivedStatus.RETIRED -> neutral
-        }
-    }
-
-@Composable
-internal fun StatusChip(status: DerivedStatus) {
-    val color = statusColor(status)
-    Surface(color = color.container, contentColor = color.content, shape = MaterialTheme.shapes.small) {
-        Text(
-            statusLabel(status),
-            style = MaterialTheme.typography.labelMedium,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-        )
-    }
-}
 
 /** What the user calls the item: its own name, else brand and model, else the category. */
 @Composable

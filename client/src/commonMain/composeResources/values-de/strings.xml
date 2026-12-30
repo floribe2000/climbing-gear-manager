@@ -173,6 +173,7 @@
     <string name="inventory_notes">Notizen</string>
     <string name="inventory_purchase_date">Gekauft am</string>
     <string name="inventory_retire_by">Ausmustern bis</string>
+    <string name="inventory_retire_by_row">Ausmustern bis %1$s</string>
     <string name="inventory_retired_at">Ausgemustert am</string>
     <string name="inventory_retired_reason">Grund für das Ausmustern</string>
     <string name="inventory_rule_of_material">Leer lassen, um den Wert des Materials zu verwenden: %1$d</string>
@@ -194,4 +195,13 @@
     <string name="inventory_tag_hint">Die ID auf dem Anhänger, zum Beispiel A12</string>
     <string name="inventory_tag_id">ID</string>
     <string name="inventory_unknown_material">Unbekanntes Material</string>
+
+    <string name="dashboard_add">Ersten Gegenstand eintragen</string>
+    <string name="dashboard_all_fine">Deine Ausrüstung ist in Ordnung.</string>
+    <string name="dashboard_empty">Hier ist noch keine Ausrüstung eingetragen.</string>
+    <string name="dashboard_incomplete">Die Ausrüstung konnte nicht vollständig geladen werden. Hier kann also etwas fehlen.</string>
+    <string name="dashboard_next_check">Die nächste Prüfung steht am %1$s an: %2$s</string>
+    <string name="dashboard_none_in_use">Du hast keine Ausrüstung mehr in Gebrauch.</string>
+    <string name="dashboard_show_all">Alle anzeigen (%1$d)</string>
+    <string name="dashboard_title">Übersicht</string>
 </resources>
