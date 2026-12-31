@@ -13,8 +13,8 @@ event and how a release is cut and promoted. All workflows live in `.github/work
 |---|---|---|---|
 | Push to `feature/**`, `fix/**` (no PR yet) | `ci.yml` (`quick` profile) | Fast feedback: lint + all unit tests, no Docker, no emulator | ~6–8 min |
 | Pull request → `main` | `ci.yml` (`full` profile) | Everything that must be green before merge (required checks) | ~15–20 min |
-| Push to `main` (merge) | `ci.yml` (`full`) + `roll-staging` + `play-internal` jobs | Full validation, then publish `edge` image, roll staging, and upload the signed AAB to the Play **internal testing** track | ~22 min |
-| Push to `main` or `feature/alpha-app` | `android-alpha.yml` | Signed APK and Play bundle (AAB) for the alpha test as artifacts, until the automatic Play upload exists | ~20 min |
+| Push to `main` (merge) | `ci.yml` (`full`) + `roll-staging` | Full validation, then publish `edge` image and roll staging | ~22 min |
+| Push to `main` that touches the app | `android-alpha.yml` | Full validation with emulator tests, then the signed APK and Play bundle (AAB) as artifacts, and upload of the AAB to the Play **internal testing** track | ~20 min |
 | Tag `v*.*.*` | `release.yml` | Versioned image + APK, GitHub Release, staging rollout, prod promotion PR | ~25 min |
 | Nightly 03:00 UTC | `nightly.yml` | Slow/flaky-prone jobs: Android emulator suite, full compose integration, dependency audit | ~30 min |
 | Manual | `workflow_dispatch` on any of the above | Re-run with chosen profile | |
@@ -25,12 +25,11 @@ Principles:
   `release.yml` and `nightly.yml` only decide *which* jobs run and what happens afterwards.
 - Least-privilege `permissions:` per job; `GITHUB_TOKEN` only, except the Android signing
   keystore and a bot token for opening the prod promotion PR.
-- The repository only allows actions from GitHub and `gradle/actions/*`. A workflow that uses any
-  other action does not start at all (`startup_failure`), so test reports, the emulator and the
-  check for Android changes are scripts in `scripts/ci/`, and so is publishing the image. The
-  `play-internal` and release jobs below need the actions of Google and others: allow them in the repository settings
-  when those jobs are added, or replace them with scripts.
-- Actions are pinned to a commit SHA (Renovate updates the pins); the snippets below
+- The repository only allows actions from GitHub, `gradle/actions/*` and `google-github-actions/auth`. A workflow that
+  uses any other action does not start at all (`startup_failure`), so test reports, the emulator, the
+  check for Android changes and publishing the image are scripts in `scripts/ci/`. The release jobs below need the
+  actions of others: allow them in the repository settings before those jobs are added, or replace them with scripts.
+- Actions are pinned to a full commit SHA, which the repository settings require (Renovate updates the pins); the snippets below
   show version tags for readability. Write permissions go to the single job that needs them, not
   to the whole reusable workflow.
 - `concurrency: { group: ci-${{ github.ref }}, cancel-in-progress: true }` for branches and
@@ -131,72 +130,58 @@ jobs:
           git commit -am "Roll staging to main-${{ github.sha }}"
           git push --force origin HEAD:deploy/staging   # always main + one commit; main itself is never pushed to
 
-  play-internal:
-    needs: build
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+  play-internal:                                         # in android-alpha.yml, after the job that signs the app
+    needs: apk
+    if: needs.apk.outputs.signed && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions: { contents: read, id-token: write }     # id-token for GCP workload identity
-    environment: play-internal                            # holds the keystore secrets + WIF variables
+    environment: play-internal                            # Google only accepts jobs of this environment
     steps:
       - uses: actions/checkout@v7
-        with: { fetch-depth: 0 }                          # versionCode/versionName need git history
-      - uses: actions/setup-java@v6
-        with: { distribution: temurin, java-version: 21 }
-      - uses: gradle/actions/setup-gradle@v6
-      - id: auth
-        uses: google-github-actions/auth@v3
+        with: { fetch-depth: 0 }                          # the build needs the git history for its version
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@v8
+        with: { name: android-alpha-aab, path: play-bundle }
+      - uses: google-github-actions/auth@v3
         with:
           workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}   # projects/…/locations/global/workloadIdentityPools/…/providers/…
-          service_account: ${{ vars.PLAY_PUBLISHER_SA }}            # SA with "Release manager" on the Play app
-      - run: echo "$ANDROID_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/upload.jks"
-        env: { ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }} }
-      - run: ./gradlew :app:android:publishBundle --track internal
-        env:
-          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/upload.jks
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          # GOOGLE_APPLICATION_CREDENTIALS is exported by the auth step; GPP picks it up as ADC
+          service_account: ${{ vars.PLAY_PUBLISHER_SA }}            # may release to testing tracks
+      - run: ./gradlew :app:android:publishReleaseBundle --artifact-dir "$GITHUB_WORKSPACE/play-bundle"
 ```
 
 `play-internal` details:
 
 - **Tooling:** Gradle Play Publisher (`com.github.triplet.play`) configured in `app/android`
   with `useApplicationDefaultCredentials = true`, `defaultToAppBundles = true`,
-  `track = "internal"`, `releaseStatus = COMPLETED`, `releaseName` = the build's
+  `track = "internal"`, `releaseStatus = COMPLETED`. Play names the release after the build's
   `versionName`. No service-account key exists anywhere: `google-github-actions/auth`
-  exchanges the workflow's OIDC token through workload identity federation and writes an
-  external-account credential file that Google's Java auth library reads as Application
-  Default Credentials. Impersonation is done by the auth step, so GPP needs no
-  `impersonateServiceAccount`.
+  writes an external-account credential file, and Google's Java auth library uses it as
+  Application Default Credentials. It fetches the job's OIDC token, exchanges it through workload
+  identity federation and impersonates the service account, so GPP needs no `impersonateServiceAccount`.
 - **Versioning (shared with releases):** `versionCode = 2 × git rev-list --count HEAD` on
   `main`, plus 1 for a build from a release tag (strictly increasing, which Play requires; the tag
   build of a commit must not reuse the code that its `main` build already uploaded, Play rejects that), `versionName = git describe --tags --always`
   (e.g. `v0.3.0-14-gabc123` on main, exactly `1.2.0` on a release tag). Both come from the
   `versioning.gradle.kts` convention plugin; the same commit always yields the same numbers,
   and a release tagged on `main` naturally gets a higher code than every earlier internal build.
-- **Alpha test:** until this job exists, `android-alpha.yml` builds a signed APK and a signed AAB in the same
-  `play-internal` environment, after the full build including the emulator tests. Both have the same key and the same
-  numbers, so each build updates the one before and keeps its data. Android refuses a lower `versionCode`: merge the
-  alpha branch with a merge commit, because a squash merge makes the commit count of `main` smaller than that of the
-  branch. The AAB is for uploading to the Play Console by hand. Enrol this key as the app signing key before the first
-  upload; otherwise Play builds cannot update the alpha app.
-- **Runs after** the `full` build succeeded, in parallel with `roll-staging`. It builds
-  `bundleRelease` again with release signing rather than reusing the debug APK from CI.
+- **Alpha test:** `android-alpha.yml` builds a signed APK and a signed AAB in the `play-internal` environment, after
+  the full build including the emulator tests. Both have the same `versionCode`. Android and Play refuse a lower one, so
+  the history of `main` must never become shorter, and only the newest run may be repeated.
+- **Two signatures:** Google holds the app signing key and signs what Play delivers. The key in the `play-internal`
+  environment is only the upload key, and it also signs the APK. So the app from Play and the directly installed APK
+  cannot update each other; testers use the one from Play, and have to uninstall the APK first.
+- **Runs after** the `apk` job and uploads exactly the bundle that job built. It is a job of its own, so a
+  failed upload can be repeated with *Re-run failed jobs*, without a new build.
 - **Internal track only.** Testers on the internal list get the build within minutes with no
   Play review. Promotion to closed/open testing or production is a manual Play Console action
   (or, later, `./gradlew promoteArtifact --from-track internal --promote-track production`
   in the release workflow, once that is wanted).
 - **Failure isolation:** a Play upload failure (API outage, duplicate versionCode after a
   history rewrite) does not fail the CI run's required checks and does not block
-  `roll-staging`; it surfaces as a failed job on `main` and the tracking issue from
-  `nightly.yml` picks it up if it persists.
-- **One-time bootstrap (manual, documented in `docs/deploy.md`):** create the app in the Play
-  Console with the existing verified developer account, enrol the existing key in Play App Signing, upload the
-  very first AAB by hand (the Publisher API cannot create the first release of a new app),
-  create the internal tester list, grant the workload-identity service account access to the
-  app in *Users and permissions* (Release to testing tracks), and set the `GCP_WIF_PROVIDER`
-  and `PLAY_PUBLISHER_SA` repository variables. The GCP side (pool, provider, attribute
-  conditions on repository and ref) is already set up by the owner and is not described here.
+  `roll-staging`; it surfaces as a failed job on `main`.
+- **One-time setup (manual):** [`docs/play-upload.md`](play-upload.md). The very first AAB was uploaded by hand on
+  2026-12-29, because the Publisher API cannot create the first release of a new app.
 
 Behaviour per event:
 
@@ -293,8 +278,8 @@ Renovate PRs run the normal PR profile.
 | Secret | Used by | Notes |
 |---|---|---|
 | `GITHUB_TOKEN` (automatic) | all | GHCR push, release creation, artifacts, check annotations |
-| `ANDROID_KEYSTORE_B64`, `ANDROID_KEYSTORE_PASSWORD` | `android-alpha`, `play-internal`, `android-release` | PKCS12 keystore with one key, alias `upload`, same password for both; also the app signing key of the alpha builds; generated once, backed up outside GitHub; stored in the `play-internal` environment |
-| `GCP_WIF_PROVIDER`, `PLAY_PUBLISHER_SA` (repository **variables**, not secrets) | `play-internal`, `android-release` | Workload identity provider resource name and the service account to impersonate; the job's OIDC token (`id-token: write`) is exchanged at runtime, no key material |
+| `ANDROID_KEYSTORE_B64`, `ANDROID_KEYSTORE_PASSWORD` | `android-alpha` (`apk`), `android-release` | PKCS12 keystore with one key, alias `upload`, same password for both; the upload key for Play, and the signature of the APK; generated once, backed up outside GitHub; stored in the `play-internal` environment |
+| `GCP_WIF_PROVIDER`, `PLAY_PUBLISHER_SA` (repository **variables**, not secrets) | `android-alpha` (`play-internal`), `android-release` | Workload identity provider resource name and the service account to impersonate; the job's OIDC token (`id-token: write`) is exchanged at runtime, no key material |
 | `RELEASE_BOT_TOKEN` | `promote-prod` | Fine-grained PAT (contents + pull-requests on this repo) so the promotion PR triggers CI |
 | `CACHE_ENCRYPTION_KEY` | all build jobs | Encrypts Gradle's configuration cache; without it only that part is not cached. Passed to `_build.yml` by name, so later secrets do not reach the build jobs |
 | none | `roll-staging` | Pushes to the unprotected `deploy/staging` branch with `GITHUB_TOKEN`, never to `main` |

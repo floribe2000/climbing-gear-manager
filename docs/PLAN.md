@@ -149,7 +149,7 @@ Base package: `com.floribe2000.climbinggear`.
 climbing-gear/
   settings.gradle.kts, build.gradle.kts, gradle/libs.versions.toml
   build-logic/                  # convention plugins: KMP library, linters + coverage, app version from git
-  docs/PLAN.md, docs/CI.md, docs/adr/, docs/deploy.md, docs/testing.md
+  docs/PLAN.md, docs/CI.md, docs/adr/, docs/deploy.md, docs/play-upload.md, docs/testing.md
   scripts/ci/                   # integration-compose.sh, validate-manifests.sh (same commands CI runs)
   core/                         # KMP (android, jvm, wasmJs). Cross-cutting, Compose-free, tiny:
                                 #   ids/dates, OwnerRef + AccessPolicy, sync envelope + mutation types, Result/error types

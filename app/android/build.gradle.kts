@@ -1,8 +1,10 @@
 import com.android.build.api.dsl.ApplicationExtension
+import com.github.triplet.gradle.androidpublisher.ReleaseStatus
 
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.compose.compiler)
+    alias(libs.plugins.play.publisher)
     id("gear.quality")
     id("gear.versioning")
 }
@@ -94,6 +96,14 @@ configure<ApplicationExtension> {
     testOptions {
         unitTests.all { it.useJUnitPlatform() }
     }
+}
+
+// Only android-alpha.yml uploads (docs/CI.md §3). It gets access from Google's login action.
+play {
+    useApplicationDefaultCredentials = true
+    defaultToAppBundles = true
+    track = "internal"
+    releaseStatus = ReleaseStatus.COMPLETED
 }
 
 dependencies {

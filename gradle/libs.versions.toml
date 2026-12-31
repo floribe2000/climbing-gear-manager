@@ -17,6 +17,7 @@ ktlint = "1.8.0"
 ktlint-gradle = "15.0.1"
 detekt = "2.0.0-alpha.8"
 kover = "0.9.9"
+play-publisher = "4.1.2"
 
 androidx-activity = "1.13.0"
 androidx-room = "3.0.3"
@@ -148,6 +149,9 @@ kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization" }
 ksp = { id = "com.google.devtools.ksp" }
 room = { id = "androidx.room3" }
+
+# Only used by app/android.
+play-publisher = { id = "com.github.triplet.play", version.ref = "play-publisher" }
 
 # Used by build-logic itself, so it needs the version.
 ktlint = { id = "org.jlleitschuh.gradle.ktlint", version.ref = "ktlint-gradle" }
