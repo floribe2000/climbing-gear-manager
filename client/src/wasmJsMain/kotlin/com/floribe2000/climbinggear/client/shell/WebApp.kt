@@ -11,6 +11,7 @@ import com.floribe2000.climbinggear.client.account.WindowLocation
 import com.floribe2000.climbinggear.client.core.net.ApiClient
 import com.floribe2000.climbinggear.client.core.net.networkAvailable
 import com.floribe2000.climbinggear.client.core.sync.SyncPolicy
+import com.floribe2000.climbinggear.client.export.BrowserDownload
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.js.Js
 import kotlinx.browser.document
@@ -46,6 +47,7 @@ class WebApp(
                     networkAvailable = networkAvailable(),
                     versionName = versionName,
                     versionCode = null,
+                    files = BrowserDownload,
                     openDatabase = { openDatabase() },
                 ),
             scope = scope,
@@ -73,6 +75,8 @@ class WebApp(
         } catch (unknown: IllegalArgumentException) {
             log.i { "The address leads nowhere: ${unknown::class.simpleName}" }
         }
+        // Otherwise bindToBrowserNavigation opens the page a second time. It writes the address again right away.
+        window.history.replaceState(null, "", window.location.pathname)
     }
 
     init {

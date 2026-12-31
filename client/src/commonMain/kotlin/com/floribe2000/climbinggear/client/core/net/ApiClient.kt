@@ -74,9 +74,24 @@ class ApiClient(
         body: B,
         content: SerializationStrategy<B>,
         answer: DeserializationStrategy<T>,
+    ): T = sendBody(HttpMethod.Post, path, body, content, answer)
+
+    suspend fun <B, T> put(
+        path: String,
+        body: B,
+        content: SerializationStrategy<B>,
+        answer: DeserializationStrategy<T>,
+    ): T = sendBody(HttpMethod.Put, path, body, content, answer)
+
+    private suspend fun <B, T> sendBody(
+        method: HttpMethod,
+        path: String,
+        body: B,
+        content: SerializationStrategy<B>,
+        answer: DeserializationStrategy<T>,
     ): T =
         send(path, answer) {
-            method = HttpMethod.Post
+            this.method = method
             contentType(ContentType.Application.Json)
             setBody(GearJson.encodeToString(content, body))
         }

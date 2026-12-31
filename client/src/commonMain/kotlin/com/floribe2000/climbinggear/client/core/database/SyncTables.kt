@@ -13,11 +13,11 @@ import kotlinx.coroutines.flow.Flow
 import kotlin.time.Instant
 
 /**
- * How far this device has read the server's changes. There is only one row.
+ * How far this device has read the user's own changes from the server. There is only one row.
  *
  * @property cursor the highest `serverSeq` this device has pulled
  * @property appVersion the app version that pulled. Another version pulls everything again.
- * @property syncedAt when the last pull was completed
+ * @property syncedAt when the last pull was completed, including those of the clubs
  */
 @Entity(tableName = "sync_state")
 data class SyncStateEntity(
@@ -30,6 +30,20 @@ data class SyncStateEntity(
         const val SINGLE_ROW = 0
     }
 }
+
+/**
+ * How far this device has read the changes of a club, see [SyncStateEntity]. The row exists as long as the device may
+ * have records of the club.
+ *
+ * @property isComplete whether everything of the club has arrived at least once
+ */
+@Entity(tableName = "club_sync_state")
+data class ClubSyncStateEntity(
+    @PrimaryKey val clubId: String,
+    val cursor: Long,
+    val appVersion: String,
+    val isComplete: Boolean,
+)
 
 /**
  * A mutation that the server has not confirmed yet, see `core.sync.Mutation`.
@@ -71,6 +85,21 @@ interface SyncDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun saveState(state: SyncStateEntity)
 
+    @Query("UPDATE sync_state SET syncedAt = :syncedAt")
+    suspend fun markSynced(syncedAt: Instant)
+
+    @Query("SELECT * FROM club_sync_state WHERE clubId = :clubId")
+    suspend fun clubState(clubId: String): ClubSyncStateEntity?
+
+    @Query("SELECT clubId FROM club_sync_state")
+    suspend fun syncedClubIds(): List<String>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun saveClubState(state: ClubSyncStateEntity)
+
+    @Query("DELETE FROM club_sync_state WHERE clubId = :clubId")
+    suspend fun removeClubState(clubId: String)
+
     @Insert
     suspend fun enqueue(mutation: OutboxEntity)
 
@@ -104,6 +133,9 @@ interface SyncDao {
 
     @Query("UPDATE sync_state SET cursor = :cursor")
     suspend fun resetCursor(cursor: Long)
+
+    @Query("UPDATE club_sync_state SET cursor = :cursor")
+    suspend fun resetClubCursors(cursor: Long)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun addDeadLetter(mutation: DeadLetterEntity)

@@ -15,6 +15,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.floribe2000.climbinggear.client.resources.Res
 import com.floribe2000.climbinggear.client.resources.core_back
@@ -27,13 +28,15 @@ private val widestContent = 720.dp
 /**
  * The frame of every screen. On wide windows the content stays in a column that is comfortable to read.
  *
- * @param onBack null for the start screen, which has no way back
+ * @param titleContent replaces the plain [title]
+ * @param onBack null for main pages and for details next to a list, which have no way back
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun Screen(
     title: String,
     onBack: (() -> Unit)?,
+    titleContent: @Composable () -> Unit = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
     actions: @Composable RowScope.() -> Unit = {},
     floatingActionButton: @Composable () -> Unit = {},
     content: @Composable BoxScope.() -> Unit,
@@ -41,7 +44,7 @@ fun Screen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(title) },
+                title = titleContent,
                 navigationIcon = {
                     if (onBack != null) {
                         IconButton(onClick = onBack) {

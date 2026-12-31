@@ -1,10 +1,12 @@
 package com.floribe2000.climbinggear.client
 
 import com.floribe2000.climbinggear.contract.account.UserInfo
+import com.floribe2000.climbinggear.contract.account.UserSettings
 import com.floribe2000.climbinggear.contract.gearconfig.Material
 import com.floribe2000.climbinggear.contract.inventory.Category
 import com.floribe2000.climbinggear.contract.inventory.Condition
 import com.floribe2000.climbinggear.contract.inventory.GearItem
+import com.floribe2000.climbinggear.contract.inventory.Kit
 import com.floribe2000.climbinggear.core.ownership.OwnerRef
 import kotlinx.datetime.LocalDate
 import kotlin.time.Clock
@@ -28,13 +30,38 @@ fun gearItem(
     id: String,
     tagId: String = "A12",
     condition: Condition = Condition.GOOD,
+    owner: OwnerRef = OwnerRef.user(testUser.id),
 ) = GearItem(
     id = id,
-    owner = OwnerRef.user(testUser.id),
+    owner = owner,
     tagId = tagId,
     category = Category.CARABINER,
     materialId = material().id,
     condition = condition,
+    createdAt = testTime,
+    updatedAt = testTime,
+)
+
+fun userSettings(dueSoonWindowDays: Int = 30) =
+    UserSettings(
+        id = testUser.id,
+        owner = OwnerRef.user(testUser.id),
+        dueSoonWindowDays = dueSoonWindowDays,
+        timezone = "Europe/Berlin",
+        locale = "de",
+        createdAt = testTime,
+        updatedAt = testTime,
+    )
+
+fun kit(
+    id: String,
+    name: String = "Rack",
+    vararg itemIds: String,
+) = Kit(
+    id = id,
+    owner = OwnerRef.user(testUser.id),
+    name = name,
+    itemIds = itemIds.toList(),
     createdAt = testTime,
     updatedAt = testTime,
 )

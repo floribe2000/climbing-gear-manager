@@ -4,6 +4,7 @@ import com.floribe2000.climbinggear.client.core.database.LocalTransactions
 import com.floribe2000.climbinggear.client.core.sync.Outbox
 import com.floribe2000.climbinggear.client.core.sync.SyncHandler
 import com.floribe2000.climbinggear.client.inspections.api.InspectionDates
+import com.floribe2000.climbinggear.client.inspections.api.Inspections
 import com.floribe2000.climbinggear.client.inventory.api.Inventory
 import com.floribe2000.climbinggear.contract.account.UserInfo
 import com.floribe2000.climbinggear.contract.inspections.Inspection
@@ -11,6 +12,7 @@ import com.floribe2000.climbinggear.contract.inspections.InspectionOutcome
 import com.floribe2000.climbinggear.contract.inspections.InspectionRules
 import com.floribe2000.climbinggear.contract.inventory.GearItem
 import com.floribe2000.climbinggear.core.Ids
+import com.floribe2000.climbinggear.core.ownership.OwnerRef
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.datetime.LocalDate
@@ -34,7 +36,9 @@ class InspectionRepository(
     private val transactions: LocalTransactions,
     private val user: UserInfo,
     private val clock: Clock = Clock.System,
-) {
+) : Inspections {
+    override fun inspections(): Flow<List<Inspection>> = dao.all().map { all -> all.map { it.toInspection() } }
+
     /** The newest one comes first. */
     fun inspectionsOf(itemId: String): Flow<List<Inspection>> =
         dao.ofItem(itemId).map { all -> all.map { it.toInspection() } }
@@ -89,7 +93,7 @@ class InspectionSyncHandler(
 ) : SyncHandler<Inspection>(Inspection.ENTITY, Inspection.serializer()) {
     override suspend fun save(record: Inspection) = dao.save(record.toEntity(serverUpdatedAt = record.updatedAt))
 
-    override suspend fun localIds(): List<String> = dao.ids()
+    override suspend fun localIds(owner: OwnerRef): List<String> = dao.ids(owner.type, owner.id)
 
     override suspend fun remove(id: String) = dao.remove(id)
 

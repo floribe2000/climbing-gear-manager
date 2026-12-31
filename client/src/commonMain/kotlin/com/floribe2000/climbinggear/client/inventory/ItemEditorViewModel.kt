@@ -6,18 +6,18 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.floribe2000.climbinggear.client.clubs.api.Inventories
 import com.floribe2000.climbinggear.client.core.sync.SyncEngine
+import com.floribe2000.climbinggear.client.core.sync.firstOf
 import com.floribe2000.climbinggear.client.core.ui.Today
 import com.floribe2000.climbinggear.client.gearconfig.api.MaterialQueries
 import com.floribe2000.climbinggear.client.inventory.api.ItemEditorRoute
 import com.floribe2000.climbinggear.contract.account.UserInfo
 import com.floribe2000.climbinggear.contract.gearconfig.Material
-import com.floribe2000.climbinggear.contract.inventory.TagIds
 import com.floribe2000.climbinggear.core.GearJson
 import com.floribe2000.climbinggear.core.ownership.OwnerRef
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -26,29 +26,39 @@ import kotlinx.serialization.Serializable
 import kotlin.time.Clock
 
 /**
+ * @property owner who the item belongs to
  * @property errors empty until the user has tried to save
- * @property hasDuplicateTag another item has the same tag id. Allowed, but usually a mistake.
+ * @property invalidAttributes keys of the attributes that are part of [errors]
+ * @property tagIds of the item, or of all items that will be created
+ * @property duplicateTags those of [tagIds] that another item of the same owner already has. Allowed, but usually a
+ * mistake.
  * @property isDeleted the item cannot be saved, because it was deleted on another device
  * @property materials those that can be chosen, null while loading
  */
 data class ItemEditorState(
+    val owner: OwnerRef,
     val form: ItemForm,
     val errors: Set<ItemFormError>,
-    val hasDuplicateTag: Boolean,
+    val invalidAttributes: Set<String>,
+    val tagIds: List<String>,
+    val duplicateTags: List<String>,
     val isChanged: Boolean,
     val materials: List<Material>?,
     val canSave: Boolean,
     val latestDate: LocalDate,
     val isDeleted: Boolean,
-)
+) {
+    val material: Material? get() = materials?.find { it.id == form.materialId }
+}
 
-/** Creates an item, possibly as a copy of another one, or edits an existing one. */
+/** Creates one or several items, possibly as copies of another one, or edits an existing one. */
 class ItemEditorViewModel(
     route: ItemEditorRoute,
     private val repository: InventoryRepository,
     private val materials: MaterialQueries,
-    private val user: UserInfo,
-    engine: SyncEngine,
+    private val inventories: Inventories,
+    user: UserInfo,
+    private val engine: SyncEngine,
     private val savedState: SavedStateHandle,
     private val today: Today,
     scope: CoroutineScope,
@@ -56,8 +66,11 @@ class ItemEditorViewModel(
 ) : ViewModel(scope) {
     private val itemId = route.id
     private val sourceId = route.id ?: route.copyOf
+    private val user = OwnerRef.user(user.id)
+    private val newOwner = route.clubId?.let(OwnerRef::club) ?: this.user
 
     private data class Editing(
+        val owner: OwnerRef,
         val initial: ItemForm,
         val form: ItemForm = initial,
         val isDeleted: Boolean = false,
@@ -65,24 +78,38 @@ class ItemEditorViewModel(
         val isSaving: Boolean = false,
     )
 
+    /** Values that may stay although this app does not accept them. The server checks new items completely. */
+    private val Editing.accepted get() = if (itemId == null) ItemForm() else initial
+
     private data class Surroundings(
-        val otherTags: Set<String> = emptySet(),
+        val otherTags: Map<OwnerRef, Set<String>> = emptyMap(),
         val materials: List<Material>? = null,
         val canEdit: Boolean = false,
     )
 
     // Compose state instead of a flow, because text fields lose the cursor if their text comes back late.
-    private var editing by mutableStateOf(restoreDraft() ?: if (sourceId == null) Editing(ItemForm()) else null)
+    private var editing by mutableStateOf(
+        restoreDraft() ?: if (sourceId == null) Editing(newOwner, ItemForm()) else null,
+    )
     private var surroundings by mutableStateOf(Surroundings())
+
+    /** Whether the item to edit or to copy does not exist. */
+    var isMissing by mutableStateOf(false)
+        private set
 
     /** Null while the item to edit or to copy is loading. */
     val state: ItemEditorState?
         get() =
             editing?.let { editing ->
+                val tagIds = editing.form.tagIds().orEmpty()
                 ItemEditorState(
+                    owner = editing.owner,
                     form = editing.form,
-                    errors = if (editing.showErrors) editing.form.errors() else emptySet(),
-                    hasDuplicateTag = TagIds.normalise(editing.form.tagId) in surroundings.otherTags,
+                    errors = if (editing.showErrors) editing.form.errors(editing.accepted) else emptySet(),
+                    invalidAttributes =
+                        if (editing.showErrors) editing.form.invalidAttributes(editing.accepted) else emptySet(),
+                    tagIds = tagIds,
+                    duplicateTags = tagIds.filter { it in surroundings.otherTags[editing.owner].orEmpty() },
                     isChanged = editing.form != editing.initial && !editing.isSaving,
                     materials = surroundings.materials?.filter { !it.archived || it.id == editing.initial.materialId },
                     canSave = surroundings.canEdit && !editing.isSaving,
@@ -93,15 +120,17 @@ class ItemEditorViewModel(
 
     init {
         val otherTags =
-            repository.items().map { items -> items.filter { it.id != itemId }.mapTo(mutableSetOf()) { it.tagId } }
+            repository.allItems().map { items ->
+                items.filter { it.id != itemId }.groupBy({ it.owner }, { it.tagId }).mapValues { it.value.toSet() }
+            }
         viewModelScope.launch {
             combine(otherTags, materials.materials(), engine.canEdit, ::Surroundings).collect { surroundings = it }
         }
         if (sourceId != null && editing == null) {
             viewModelScope.launch {
-                val source = repository.item(sourceId).filterNotNull().first()
-                editing =
-                    Editing(if (itemId == null) source.toFormOfCopy().withoutOldMaterial() else source.toForm())
+                val source = engine.firstOf(repository.item(sourceId)) { isMissing = it }
+                val form = if (itemId == null) source.toFormOfCopy().withoutOldMaterial() else source.toForm()
+                editing = Editing(source.owner, form)
             }
         }
     }
@@ -115,7 +144,7 @@ class ItemEditorViewModel(
     fun change(update: (ItemForm) -> ItemForm) {
         val changed = editing?.let { it.copy(form = update(it.form)) } ?: return
         editing = changed
-        savedState[DRAFT] = GearJson.encodeToString(Draft(changed.initial, changed.form))
+        savedState[DRAFT] = GearJson.encodeToString(Draft(changed.initial, changed.form, changed.owner))
     }
 
     /** What the user had entered before Android ended the app in the background. */
@@ -124,38 +153,42 @@ class ItemEditorViewModel(
             .get<String>(
                 DRAFT,
             )?.let { GearJson.decodeFromString<Draft>(it) }
-            ?.let { Editing(it.initial, it.form) }
+            ?.let { Editing(it.owner ?: user, it.initial, it.form) }
 
     /** Saves the item if everything is valid, otherwise shows what is wrong. */
-    fun save(onSaved: (id: String) -> Unit) {
+    fun save(onSaved: (ids: List<String>) -> Unit) {
         val current = editing ?: return
         if (current.isSaving) return
-        if (current.form.errors().isNotEmpty()) {
+        if (current.form.errors(current.accepted).isNotEmpty()) {
             editing = current.copy(showErrors = true)
             return
         }
         editing = current.copy(isSaving = true)
         viewModelScope.launch {
-            val savedId = store(current)
-            if (savedId != null) onSaved(savedId) else editing = current.copy(isDeleted = true)
+            val savedIds = store(current)
+            if (savedIds != null) onSaved(savedIds) else editing = current.copy(isDeleted = true)
         }
     }
 
-    /** Returns the id of the item, or null if it has been deleted on another device in the meantime. */
-    private suspend fun store(editing: Editing): String? {
+    /** Returns the ids of the items, or null if the edited one has been deleted on another device in the meantime. */
+    private suspend fun store(editing: Editing): List<String>? {
         if (itemId != null) {
             val exists = repository.update(itemId) { editing.form.applyTo(it, editing.initial, today.value) }
-            return itemId.takeIf { exists }
+            return if (exists) listOf(itemId) else null
         }
-        val item = editing.form.toNewItem(OwnerRef.user(user.id), clock.now(), today.value)
-        repository.add(item)
-        return item.id
+        val items = editing.form.toNewItems(editing.owner, clock.now(), today.value)
+        repository.add(items)
+        // The list has to show what was added, also if this page was opened without the list.
+        inventories.choose(editing.owner.clubId)
+        return items.map { it.id }
     }
 
+    /** @property owner null if an app version without clubs has stored the draft */
     @Serializable
     private class Draft(
         val initial: ItemForm,
         val form: ItemForm,
+        val owner: OwnerRef? = null,
     )
 
     private companion object {

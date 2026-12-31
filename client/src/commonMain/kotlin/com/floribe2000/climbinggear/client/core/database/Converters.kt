@@ -24,4 +24,10 @@ object Converters {
 
     @ColumnTypeConverter
     fun jsonToMap(json: String): Map<String, String> = GearJson.decodeFromString(json)
+
+    @ColumnTypeConverter
+    fun listToJson(list: List<String>): String = GearJson.encodeToString(list)
+
+    @ColumnTypeConverter
+    fun jsonToList(json: String): List<String> = GearJson.decodeFromString(json)
 }

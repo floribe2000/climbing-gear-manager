@@ -1,5 +1,7 @@
 package com.floribe2000.climbinggear.client.shell
 
+import com.floribe2000.climbinggear.client.account.toEntity
+import com.floribe2000.climbinggear.client.account.toSettings
 import com.floribe2000.climbinggear.client.core.database.OutboxEntity
 import com.floribe2000.climbinggear.client.core.database.SyncStateEntity
 import com.floribe2000.climbinggear.client.gearItem
@@ -7,13 +9,16 @@ import com.floribe2000.climbinggear.client.inspections.toEntity
 import com.floribe2000.climbinggear.client.inspections.toInspection
 import com.floribe2000.climbinggear.client.inventory.toEntity
 import com.floribe2000.climbinggear.client.inventory.toItem
+import com.floribe2000.climbinggear.client.inventory.toKit
 import com.floribe2000.climbinggear.client.testDay
 import com.floribe2000.climbinggear.client.testTime
 import com.floribe2000.climbinggear.client.testUser
+import com.floribe2000.climbinggear.client.userSettings
 import com.floribe2000.climbinggear.contract.inspections.Inspection
 import com.floribe2000.climbinggear.contract.inspections.InspectionAnswer
 import com.floribe2000.climbinggear.contract.inspections.InspectionOutcome
 import com.floribe2000.climbinggear.contract.inventory.Condition
+import com.floribe2000.climbinggear.contract.inventory.Kit
 import com.floribe2000.climbinggear.core.ownership.OwnerRef
 import com.floribe2000.climbinggear.core.sync.MutationOp
 import io.kotest.assertions.throwables.shouldThrow
@@ -21,6 +26,7 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
+import kotlinx.coroutines.flow.first
 import kotlinx.datetime.LocalDate
 
 /** Runs on the JVM and in the browser, where it proves that Room works on the in-memory worker database. */
@@ -91,6 +97,28 @@ class AppDatabaseSpec :
             }
         }
 
+        test("a kit keeps all values, and kits are sorted by name") {
+            withDatabase { database ->
+                val kit =
+                    Kit(
+                        id = "k1",
+                        owner = OwnerRef.user(testUser.id),
+                        name = "sport",
+                        description = "Größe L",
+                        itemIds = listOf("b", "a"),
+                        createdAt = testTime,
+                        updatedAt = testTime,
+                    )
+                val dao = database.kitDao()
+
+                dao.save(kit.toEntity(serverUpdatedAt = testTime))
+                dao.save(kit.copy(id = "k2", name = "Alpine").toEntity(serverUpdatedAt = null))
+
+                dao.find("k1")?.toKit() shouldBe kit
+                dao.all().first().map { it.name } shouldContainExactly listOf("Alpine", "sport")
+            }
+        }
+
         test("an inspection keeps all values, and the newest one counts") {
             withDatabase { database ->
                 val inspection =
@@ -117,6 +145,14 @@ class AppDatabaseSpec :
                 dao.find("n1")?.toInspection() shouldBe inspection
                 dao.lastInspectionDate("i1") shouldBe testDay
                 dao.lastInspectionDate("i2") shouldBe null
+            }
+        }
+
+        test("the settings keep all values") {
+            withDatabase { database ->
+                database.userSettingsDao().save(userSettings(dueSoonWindowDays = 14).toEntity(testTime))
+
+                database.userSettingsDao().find()?.toSettings() shouldBe userSettings(dueSoonWindowDays = 14)
             }
         }
 

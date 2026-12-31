@@ -161,7 +161,7 @@ class CheckRulesSpec :
                     "checked today" to StatusCase(DerivedStatus.OK, checked),
                 ),
             ) { (expected, item, material) ->
-                CheckRules.status(item, material, today) shouldBe expected
+                CheckRules.status(item, material, today, dueSoonWindowDays = 30) shouldBe expected
             }
         }
 
@@ -171,7 +171,7 @@ class CheckRulesSpec :
             test("is reported although the status shows something more urgent") {
                 val overdue = carabiner.copy(lastInspectionDate = date("2020-01-01"))
 
-                CheckRules.status(overdue, textile, today) shouldBe DerivedStatus.CHECK_OVERDUE
+                CheckRules.status(overdue, textile, today, dueSoonWindowDays = 30) shouldBe DerivedStatus.CHECK_OVERDUE
                 CheckRules.missingData(overdue, textile) shouldBe true
             }
 

@@ -2,16 +2,20 @@ package com.floribe2000.climbinggear.client.shell
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.NavigationBarDefaults
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -24,20 +28,27 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.floribe2000.climbinggear.client.account.api.AccountRoute
 import com.floribe2000.climbinggear.client.account.api.AuthState
 import com.floribe2000.climbinggear.client.account.api.LoginScreen
 import com.floribe2000.climbinggear.client.account.api.accountGraph
+import com.floribe2000.climbinggear.client.clubs.api.KeepChosenInventory
+import com.floribe2000.climbinggear.client.clubs.api.clubGraph
 import com.floribe2000.climbinggear.client.core.sync.SyncEngine
 import com.floribe2000.climbinggear.client.core.sync.SyncNotice
 import com.floribe2000.climbinggear.client.core.ui.GearTheme
-import com.floribe2000.climbinggear.client.inventory.api.ItemsRoute
+import com.floribe2000.climbinggear.client.core.ui.systemInsets
+import com.floribe2000.climbinggear.client.dashboard.api.DashboardRoute
+import com.floribe2000.climbinggear.client.dashboard.api.dashboardGraph
 import com.floribe2000.climbinggear.client.inventory.api.inventoryGraph
 import com.floribe2000.climbinggear.client.resources.Res
 import com.floribe2000.climbinggear.client.resources.account_title
@@ -86,6 +97,8 @@ fun App(
     }
 }
 
+private val minWidthForRail = 600.dp
+
 @Composable
 private fun SignedInApp(
     session: UserSession,
@@ -104,20 +117,43 @@ private fun SignedInApp(
     }
     SyncNotices(engine, snackbars)
     WithSession(session) {
+        KeepChosenInventory()
         val navigation = rememberNavController()
         Column(Modifier.fillMaxSize()) {
-            // The banner already keeps its distance from the navigation bar of the system.
+            // The banner and the main navigation already keep their distance from the navigation bar of the system.
             val hasBanner = sessionExpired || sync.problem != null
-            val insets = if (hasBanner) WindowInsets.navigationBars else WindowInsets(0)
-            Box(Modifier.weight(1f).consumeWindowInsets(insets)) {
-                NavHost(navigation, startDestination = ItemsRoute) {
-                    inventoryGraph(
-                        navigation,
-                        listActions = { AccountButton(sync.rejectedChanges) { navigation.navigate(AccountRoute) } },
-                    )
-                    accountGraph(navigation, container.platform.versionName)
+            val currentPage by navigation.currentBackStackEntryAsState()
+            val hasMainNavigation = mainPages.any { it.isShown(currentPage) }
+            val isWide = LocalWindowInfo.current.containerDpSize.width >= minWidthForRail
+            val hasBar = hasMainNavigation && !isWide
+            val hasRail = hasMainNavigation && isWide
+            val insets = if (hasBanner || hasBar) systemBarBelow() else WindowInsets(0)
+            Row(Modifier.weight(1f).consumeWindowInsets(insets)) {
+                if (hasRail) MainNavigationRail(navigation, currentPage)
+                val sideInsets = if (hasRail) systemInsets(WindowInsetsSides.Start) else WindowInsets(0)
+                Box(Modifier.weight(1f).consumeWindowInsets(sideInsets)) {
+                    NavHost(navigation, startDestination = DashboardRoute) {
+                        val accountButton =
+                            @Composable { AccountButton(sync.rejectedChanges) { navigation.navigate(AccountRoute) } }
+                        dashboardGraph(navigation, actions = accountButton)
+                        inventoryGraph(navigation, listActions = accountButton)
+                        accountGraph(navigation, container.platform.versionName)
+                        clubGraph(navigation)
+                    }
+                    SnackbarHost(snackbars, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
                 }
-                SnackbarHost(snackbars, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
+            }
+            if (hasBar) {
+                MainNavigation(
+                    navigation,
+                    currentPage,
+                    insets =
+                        if (hasBanner) {
+                            NavigationBarDefaults.windowInsets.only(WindowInsetsSides.Horizontal)
+                        } else {
+                            NavigationBarDefaults.windowInsets
+                        },
+                )
             }
             SyncBanner(
                 sync = sync,
@@ -130,6 +166,10 @@ private fun SignedInApp(
         LaunchedEffect(navigation) { onNavigationReady(navigation) }
     }
 }
+
+/** Not the sides, because in landscape the buttons of the system can be there. */
+@Composable
+private fun systemBarBelow() = WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)
 
 @Composable
 private fun WithSession(

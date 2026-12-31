@@ -2,11 +2,18 @@ package com.floribe2000.climbinggear.server
 
 import com.floribe2000.climbinggear.contract.account.AccountApi
 import com.floribe2000.climbinggear.contract.account.MeResponse
+import com.floribe2000.climbinggear.contract.account.Roles
+import com.floribe2000.climbinggear.contract.account.UserSettings
+import com.floribe2000.climbinggear.contract.clubs.ClubChange
+import com.floribe2000.climbinggear.contract.clubs.ClubsApi
+import com.floribe2000.climbinggear.contract.export.ExportApi
+import com.floribe2000.climbinggear.contract.export.GearExport
 import com.floribe2000.climbinggear.contract.inspections.Inspection
 import com.floribe2000.climbinggear.contract.inspections.InspectionOutcome
 import com.floribe2000.climbinggear.contract.inventory.Category
 import com.floribe2000.climbinggear.contract.inventory.Condition
 import com.floribe2000.climbinggear.contract.inventory.GearItem
+import com.floribe2000.climbinggear.contract.inventory.Kit
 import com.floribe2000.climbinggear.core.GearJson
 import com.floribe2000.climbinggear.core.Ids
 import com.floribe2000.climbinggear.core.ownership.OwnerRef
@@ -29,11 +36,14 @@ import io.ktor.client.HttpClient
 import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.get
 import io.ktor.client.request.post
+import io.ktor.client.request.put
 import io.ktor.client.request.setBody
+import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
+import io.ktor.server.application.Application
 import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
 import kotlinx.datetime.LocalDate
@@ -83,15 +93,56 @@ class TestUser(
     suspend fun pull(
         since: Long = 0,
         limit: Int = SyncApi.PULL_LIMIT,
+        club: String? = null,
     ): PullResponse {
-        val response = client.get("${SyncApi.PULL_PATH}?since=$since&limit=$limit") { bearerAuth(token) }
+        val path = club?.let(SyncApi::clubPullPath) ?: SyncApi.PULL_PATH
+        val response = get("$path?since=$since&limit=$limit")
         response.status shouldBe HttpStatusCode.OK
         return GearJson.decodeFromString(response.bodyAsText())
     }
 
-    suspend fun items(): List<GearItem> = pull().changes.records(GearItem.ENTITY, GearItem.serializer())
+    suspend fun get(path: String): HttpResponse = client.get(path) { bearerAuth(token) }
+
+    suspend fun saveClub(
+        id: String,
+        name: String,
+        vararg members: TestUser,
+    ): HttpResponse = saveClub(id, ClubChange(name, members.mapTo(mutableSetOf()) { it.userId }))
+
+    suspend fun saveClub(
+        id: String,
+        change: ClubChange,
+    ): HttpResponse =
+        client.put("${ClubsApi.ADMIN_CLUBS_PATH}/$id") {
+            bearerAuth(token)
+            contentType(ContentType.Application.Json)
+            setBody(GearJson.encodeToString(change))
+        }
+
+    suspend fun items(club: String? = null): List<GearItem> =
+        pull(club = club).changes.records(GearItem.ENTITY, GearItem.serializer())
 
     suspend fun inspections(): List<Inspection> = pull().changes.records(Inspection.ENTITY, Inspection.serializer())
+
+    suspend fun settings(): List<UserSettings> = pull().changes.records(UserSettings.ENTITY, UserSettings.serializer())
+
+    suspend fun kits(): List<Kit> = pull().changes.records(Kit.ENTITY, Kit.serializer())
+
+    suspend fun export(): GearExport {
+        val response = client.get(ExportApi.EXPORT_PATH) { bearerAuth(token) }
+        response.status shouldBe HttpStatusCode.OK
+        return GearJson.decodeFromString(response.bodyAsText())
+    }
+
+    fun newKit(vararg itemIds: String) =
+        Kit(
+            id = Ids.new(),
+            owner = owner,
+            name = "Alpine rack",
+            itemIds = itemIds.toList(),
+            createdAt = Instant.parse("2026-12-01T10:00:00Z"),
+            updatedAt = Instant.parse("2026-12-01T10:00:00Z"),
+        )
 
     fun newItem(
         tagId: String = "A1",
@@ -123,6 +174,8 @@ class TestUser(
     )
 }
 
+suspend fun ApplicationTestBuilder.newAdmin(): TestUser = newUser(roles = listOf(Roles.ADMIN))
+
 /** Signs in somebody who has never been here before. */
 suspend fun ApplicationTestBuilder.newUser(roles: List<String>? = null): TestUser {
     val token = TestIssuer.token(subject = Ids.new(), roles = roles)
@@ -140,6 +193,8 @@ fun <T> List<Change>.records(
     }
 
 fun create(item: GearItem) = create(GearItem.ENTITY, GearItem.serializer(), item)
+
+fun create(kit: Kit) = create(Kit.ENTITY, Kit.serializer(), kit)
 
 fun create(inspection: Inspection) = create(Inspection.ENTITY, Inspection.serializer(), inspection)
 

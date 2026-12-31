@@ -23,12 +23,14 @@ import com.floribe2000.climbinggear.client.core.sync.SyncState
 import com.floribe2000.climbinggear.client.core.ui.ConfirmDialog
 import com.floribe2000.climbinggear.client.core.ui.Screen
 import com.floribe2000.climbinggear.client.core.ui.formatInstant
+import com.floribe2000.climbinggear.client.export.api.ExportSection
 import com.floribe2000.climbinggear.client.resources.Res
 import com.floribe2000.climbinggear.client.resources.account_app_version
 import com.floribe2000.climbinggear.client.resources.account_dismiss_rejected
 import com.floribe2000.climbinggear.client.resources.account_logout
 import com.floribe2000.climbinggear.client.resources.account_logout_pending
 import com.floribe2000.climbinggear.client.resources.account_logout_pending_web
+import com.floribe2000.climbinggear.client.resources.account_manage_clubs
 import com.floribe2000.climbinggear.client.resources.account_never_synced
 import com.floribe2000.climbinggear.client.resources.account_pending_changes
 import com.floribe2000.climbinggear.client.resources.account_reason_exists
@@ -38,7 +40,9 @@ import com.floribe2000.climbinggear.client.resources.account_reason_not_found
 import com.floribe2000.climbinggear.client.resources.account_reason_unknown
 import com.floribe2000.climbinggear.client.resources.account_rejected_inspection
 import com.floribe2000.climbinggear.client.resources.account_rejected_item
+import com.floribe2000.climbinggear.client.resources.account_rejected_kit
 import com.floribe2000.climbinggear.client.resources.account_rejected_other
+import com.floribe2000.climbinggear.client.resources.account_rejected_settings
 import com.floribe2000.climbinggear.client.resources.account_rejected_title
 import com.floribe2000.climbinggear.client.resources.account_signed_in_as
 import com.floribe2000.climbinggear.client.resources.account_sync_now
@@ -46,8 +50,10 @@ import com.floribe2000.climbinggear.client.resources.account_sync_title
 import com.floribe2000.climbinggear.client.resources.account_synced_at
 import com.floribe2000.climbinggear.client.resources.account_syncing
 import com.floribe2000.climbinggear.client.resources.account_title
+import com.floribe2000.climbinggear.contract.account.UserSettings
 import com.floribe2000.climbinggear.contract.inspections.Inspection
 import com.floribe2000.climbinggear.contract.inventory.GearItem
+import com.floribe2000.climbinggear.contract.inventory.Kit
 import com.floribe2000.climbinggear.core.sync.RejectionReason
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
@@ -57,8 +63,10 @@ import org.koin.compose.viewmodel.koinViewModel
 internal fun AccountScreen(
     appVersion: String,
     onBack: () -> Unit,
+    onManageClubs: () -> Unit,
 ) {
     val viewModel = koinViewModel<AccountViewModel>()
+    val isAdmin by viewModel.isAdmin.collectAsStateWithLifecycle()
     val sync by viewModel.sync.collectAsStateWithLifecycle()
     val rejected by viewModel.rejectedChanges.collectAsStateWithLifecycle()
     var signingOut by rememberSaveable { mutableStateOf(false) }
@@ -75,6 +83,13 @@ internal fun AccountScreen(
             SyncSection(sync, onSyncNow = viewModel::syncNow)
             if (rejected.isNotEmpty()) RejectedChanges(rejected, onDismiss = viewModel::dismissRejectedChanges)
             HorizontalDivider()
+            SettingsSection()
+            HorizontalDivider()
+            ExportSection()
+            HorizontalDivider()
+            if (isAdmin) {
+                OutlinedButton(onClick = onManageClubs) { Text(stringResource(Res.string.account_manage_clubs)) }
+            }
             OutlinedButton(onClick = { if (sync.pendingChanges > 0) signingOut = true else viewModel.logout() }) {
                 Text(stringResource(Res.string.account_logout))
             }
@@ -128,15 +143,17 @@ private fun RejectedChanges(
 ) {
     HorizontalDivider()
     Text(stringResource(Res.string.account_rejected_title), style = MaterialTheme.typography.titleMedium)
-    rejected.forEach { (change, tagId) ->
+    rejected.forEach { (change, title) ->
         val what =
             when (change.entity) {
                 GearItem.ENTITY.name -> Res.string.account_rejected_item
+                Kit.ENTITY.name -> Res.string.account_rejected_kit
                 Inspection.ENTITY.name -> Res.string.account_rejected_inspection
+                UserSettings.ENTITY.name -> Res.string.account_rejected_settings
                 else -> Res.string.account_rejected_other
             }
         Column {
-            tagId?.let { Text(it, style = MaterialTheme.typography.titleSmall) }
+            title?.let { Text(it, style = MaterialTheme.typography.titleSmall) }
             Text(stringResource(what) + " " + reasonLabel(change.reason))
             Text(formatInstant(change.rejectedAt), style = MaterialTheme.typography.bodySmall)
         }

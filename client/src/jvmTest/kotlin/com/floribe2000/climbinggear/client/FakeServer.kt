@@ -4,10 +4,22 @@ import com.floribe2000.climbinggear.client.core.net.ApiClient
 import com.floribe2000.climbinggear.client.core.net.ApiSession
 import com.floribe2000.climbinggear.contract.account.AccountApi
 import com.floribe2000.climbinggear.contract.account.MeResponse
+import com.floribe2000.climbinggear.contract.account.Roles
+import com.floribe2000.climbinggear.contract.account.UserList
+import com.floribe2000.climbinggear.contract.account.UserSettings
+import com.floribe2000.climbinggear.contract.account.UserSummary
+import com.floribe2000.climbinggear.contract.clubs.Club
+import com.floribe2000.climbinggear.contract.clubs.ClubChange
+import com.floribe2000.climbinggear.contract.clubs.ClubDetails
+import com.floribe2000.climbinggear.contract.clubs.ClubList
+import com.floribe2000.climbinggear.contract.clubs.ClubMembership
+import com.floribe2000.climbinggear.contract.clubs.ClubsApi
 import com.floribe2000.climbinggear.contract.inspections.Inspection
 import com.floribe2000.climbinggear.contract.inspections.InspectionRules
 import com.floribe2000.climbinggear.contract.inventory.GearItem
+import com.floribe2000.climbinggear.contract.inventory.Kit
 import com.floribe2000.climbinggear.core.GearJson
+import com.floribe2000.climbinggear.core.ownership.OwnerRef
 import com.floribe2000.climbinggear.core.sync.Change
 import com.floribe2000.climbinggear.core.sync.Mutation
 import com.floribe2000.climbinggear.core.sync.MutationOp
@@ -26,6 +38,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.engine.mock.toByteArray
+import io.ktor.http.HttpStatusCode
 import kotlinx.io.IOException
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.JsonObject
@@ -36,12 +49,25 @@ import kotlin.time.Instant
 
 /** A small stand-in for the server that follows the documented rules of the sync messages. */
 class FakeServer {
-    private val entities = listOf(GearItem.ENTITY, Inspection.ENTITY).associateBy { it.name }
+    private val entities =
+        listOf(GearItem.ENTITY, Inspection.ENTITY, Kit.ENTITY, UserSettings.ENTITY).associateBy {
+            it.name
+        }
     private val changes = mutableMapOf<Pair<String, String>, Change>()
+
+    /** The clubs that records belong to. All others are the user's own. */
+    private val clubIds = mutableMapOf<Pair<String, String>, String>()
+    private val clubs = mutableMapOf<String, ClubDetails>()
     private var sequence = 0L
 
     val pushed = mutableListOf<List<Mutation>>()
     val pulledSince = mutableListOf<Long>()
+    val clubsPulledSince = mutableListOf<Pair<String, Long>>()
+
+    /** What the server answers instead of a page of this club. */
+    val clubProblems = mutableMapOf<String, HttpStatusCode>()
+    val user = testUser.copy(roles = setOf(Roles.ADMIN))
+    private val otherUser = UserSummary("u2", "ben")
     var pageSize = SyncApi.PULL_LIMIT
     var isOnline = true
     var resyncOnce = false
@@ -59,23 +85,43 @@ class FakeServer {
                     if (!isOnline) throw IOException("offline")
                     val path = request.url.encodedPath
                     val since = request.url.parameters[SyncApi.SINCE_PARAMETER]
+                    val body = request.body.toByteArray().decodeToString()
+                    val clubId =
+                        path.removePrefix(CLUB_PULL_PREFIX).substringBefore('/').takeIf {
+                            CLUB_PULL_PREFIX in
+                                path
+                        }
+                    val problem = clubId?.let { problemOf(it) }
                     val answer =
-                        when (path) {
-                            AccountApi.ME_PATH -> {
-                                GearJson.encodeToString(MeResponse(testUser, minClientVersion = 0))
+                        when {
+                            problem != null -> {
+                                ""
                             }
 
-                            SyncApi.PULL_PATH -> {
-                                GearJson.encodeToString(pull(since!!.toLong()))
+                            path == AccountApi.ME_PATH -> {
+                                GearJson.encodeToString(
+                                    MeResponse(user, minClientVersion = 0),
+                                )
+                            }
+
+                            path == SyncApi.PULL_PATH -> {
+                                GearJson.encodeToString(pull(since!!.toLong(), clubId = null))
+                            }
+
+                            clubId != null -> {
+                                GearJson.encodeToString(pull(since!!.toLong(), clubId))
+                            }
+
+                            path == SyncApi.PUSH_PATH -> {
+                                GearJson.encodeToString(push(GearJson.decodeFromString(body)))
                             }
 
                             else -> {
-                                val body = request.body.toByteArray().decodeToString()
-                                GearJson.encodeToString(push(GearJson.decodeFromString<PushRequest>(body)))
+                                administrate(path, body)
                             }
                         }
                     beforeAnswer(path)
-                    respond(answer)
+                    respond(answer, problem ?: HttpStatusCode.OK)
                 },
             ),
             baseUrl = "https://gear.example.org",
@@ -90,6 +136,57 @@ class FakeServer {
 
     fun put(item: GearItem) = put(GearItem.ENTITY, GearItem.serializer(), item)
 
+    fun addClub(
+        id: String,
+        name: String = id,
+    ) {
+        clubs[id] = ClubDetails(id, name, memberIds = emptySet())
+        put(Club.ENTITY, Club.serializer(), Club(id, OwnerRef.club(id), name, now(), now()))
+    }
+
+    /** What another admin does in the meantime. Does not add the memberships to the sync, see [join]. */
+    fun changeClub(
+        id: String,
+        name: String,
+        vararg memberIds: String,
+    ) {
+        clubs[id] = ClubDetails(id, name, memberIds.toSet())
+    }
+
+    fun club(id: String): ClubDetails? = clubs[id]
+
+    fun join(clubId: String) {
+        val membership = ClubMembership("in-$clubId", OwnerRef.user(testUser.id), clubId, now(), now())
+        put(ClubMembership.ENTITY, ClubMembership.serializer(), membership)
+    }
+
+    fun leave(clubId: String) = delete(ClubMembership.ENTITY.name, "in-$clubId")
+
+    private fun isMember(clubId: String) = changes[ClubMembership.ENTITY.name to "in-$clubId"]?.record != null
+
+    private fun problemOf(clubId: String) =
+        clubProblems[clubId] ?: HttpStatusCode.Forbidden.takeIf { !isMember(clubId) }
+
+    private fun administrate(
+        path: String,
+        body: String,
+    ): String {
+        if (path == AccountApi.ADMIN_USERS_PATH) {
+            return GearJson.encodeToString(UserList(listOf(UserSummary(testUser.id, testUser.username), otherUser)))
+        }
+        if (path == ClubsApi.ADMIN_CLUBS_PATH) return GearJson.encodeToString(ClubList(clubs.values.toList()))
+        val id = path.substringAfterLast('/')
+        val change = GearJson.decodeFromString<ClubChange>(body)
+        addClub(id, change.name)
+        clubs[id] = ClubDetails(id, change.name, change.memberIds)
+        if (testUser.id in change.memberIds) {
+            join(id)
+        } else if (isMember(id)) {
+            leave(id)
+        }
+        return GearJson.encodeToString(clubs.getValue(id))
+    }
+
     /** A record without any of the fields that the app expects. */
     fun putRaw(
         entity: SyncEntity,
@@ -98,6 +195,16 @@ class FakeServer {
 
     fun item(id: String): GearItem? =
         changes[GearItem.ENTITY.name to id]?.record?.let { GearJson.decodeFromJsonElement(GearItem.serializer(), it) }
+
+    fun put(settings: UserSettings) = put(UserSettings.ENTITY, UserSettings.serializer(), settings)
+
+    fun put(kit: Kit) = put(Kit.ENTITY, Kit.serializer(), kit)
+
+    fun kits(): List<Kit> =
+        changes
+            .filterKeys { (entity) -> entity == Kit.ENTITY.name }
+            .values
+            .mapNotNull { change -> change.record?.let { GearJson.decodeFromJsonElement(Kit.serializer(), it) } }
 
     /** As if the record had never existed, for example after losing access to it. */
     fun forget(
@@ -120,15 +227,24 @@ class FakeServer {
         record: JsonObject,
     ) {
         changes[entity to id] = Change(entity, ++sequence, record = record)
+        record.clubId?.let { clubIds[entity to id] = it }
     }
 
-    private fun pull(since: Long): PullResponse {
-        pulledSince += since
+    private fun pull(
+        since: Long,
+        clubId: String?,
+    ): PullResponse {
+        if (clubId == null) pulledSince += since else clubsPulledSince += clubId to since
         if (resyncOnce && since != SyncApi.INITIAL_CURSOR) {
             resyncOnce = false
             return PullResponse(emptyList(), next = since, hasMore = false, resync = true)
         }
-        val news = changes.values.filter { it.serverSeq > since }.sortedBy { it.serverSeq }
+        val news =
+            changes
+                .filterKeys { clubIds[it] == clubId }
+                .values
+                .filter { it.serverSeq > since }
+                .sortedBy { it.serverSeq }
         val page = news.take(pageSize)
         return PullResponse(page, next = page.lastOrNull()?.serverSeq ?: since, hasMore = page.size < news.size)
     }
@@ -141,6 +257,10 @@ class FakeServer {
     private fun answer(mutation: Mutation): MutationResult {
         val entity = entities.getValue(mutation.entity)
         val current = changes[mutation.entity to mutation.recordId]
+        val clubId = clubIds[mutation.entity to mutation.recordId] ?: mutation.payload.clubId
+        if (clubId != null && !isMember(clubId)) {
+            return MutationResult(mutation.mutationId, MutationStatus.REJECTED, reason = RejectionReason.FORBIDDEN)
+        }
         val refusal =
             refusals[mutation.recordId]
                 ?: RejectionReason.NOT_FOUND.takeIf { mutation.op == MutationOp.UPDATE && current?.record == null }
@@ -178,6 +298,13 @@ class FakeServer {
         val record = RecordPatch.create(Inspection.ENTITY, payload, Instant.parse(updatedAt))
         val inspection = GearJson.decodeFromJsonElement(Inspection.serializer(), record)
         item(inspection.itemId)?.let { put(InspectionRules.apply(it, inspection, others = emptyList())) }
+    }
+
+    private val JsonObject.clubId: String?
+        get() = get("owner")?.let { GearJson.decodeFromJsonElement(OwnerRef.serializer(), it) }?.clubId
+
+    private companion object {
+        val CLUB_PULL_PREFIX = SyncApi.clubPullPath("").removeSuffix("/pull")
     }
 
     private object NoTokens : ApiSession {

@@ -23,7 +23,8 @@ internal fun JsonElement.hasStorableTexts(): Boolean =
         is JsonPrimitive -> !isString || content.isStorable()
     }
 
-private fun String.isStorable(): Boolean {
+/** Whether Postgres can store this text. */
+fun String.isStorable(): Boolean {
     var expectsLowSurrogate = false
     for (char in this) {
         if (char == '\u0000' || char.isLowSurrogate() != expectsLowSurrogate) return false

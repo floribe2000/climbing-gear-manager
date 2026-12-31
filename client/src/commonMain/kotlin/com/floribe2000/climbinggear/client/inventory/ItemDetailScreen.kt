@@ -14,7 +14,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -22,10 +24,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.floribe2000.climbinggear.client.clubs.api.OwnerNote
 import com.floribe2000.climbinggear.client.core.ui.ConfirmDialog
+import com.floribe2000.climbinggear.client.core.ui.Loading
+import com.floribe2000.climbinggear.client.core.ui.Message
 import com.floribe2000.climbinggear.client.core.ui.Screen
 import com.floribe2000.climbinggear.client.core.ui.formatDate
 import com.floribe2000.climbinggear.client.inspections.api.ItemInspections
+import com.floribe2000.climbinggear.client.inventory.api.ItemWithStatus
+import com.floribe2000.climbinggear.client.inventory.api.StatusChip
 import com.floribe2000.climbinggear.client.resources.Res
 import com.floribe2000.climbinggear.client.resources.core_delete
 import com.floribe2000.climbinggear.client.resources.ic_copy
@@ -33,13 +40,15 @@ import com.floribe2000.climbinggear.client.resources.ic_delete
 import com.floribe2000.climbinggear.client.resources.ic_edit
 import com.floribe2000.climbinggear.client.resources.inventory_brand
 import com.floribe2000.climbinggear.client.resources.inventory_category
+import com.floribe2000.climbinggear.client.resources.inventory_check_interval
 import com.floribe2000.climbinggear.client.resources.inventory_condition
 import com.floribe2000.climbinggear.client.resources.inventory_copy
 import com.floribe2000.climbinggear.client.resources.inventory_delete_explanation
 import com.floribe2000.climbinggear.client.resources.inventory_delete_title
 import com.floribe2000.climbinggear.client.resources.inventory_edit
 import com.floribe2000.climbinggear.client.resources.inventory_first_use_date
-import com.floribe2000.climbinggear.client.resources.inventory_loading
+import com.floribe2000.climbinggear.client.resources.inventory_kits_title
+import com.floribe2000.climbinggear.client.resources.inventory_lifetime
 import com.floribe2000.climbinggear.client.resources.inventory_manufacture_date
 import com.floribe2000.climbinggear.client.resources.inventory_material
 import com.floribe2000.climbinggear.client.resources.inventory_missing_data
@@ -50,18 +59,26 @@ import com.floribe2000.climbinggear.client.resources.inventory_notes
 import com.floribe2000.climbinggear.client.resources.inventory_purchase_date
 import com.floribe2000.climbinggear.client.resources.inventory_retire_by
 import com.floribe2000.climbinggear.client.resources.inventory_retired_at
+import com.floribe2000.climbinggear.client.resources.inventory_retired_reason
 import com.floribe2000.climbinggear.client.resources.inventory_tag_duplicate
 import com.floribe2000.climbinggear.client.resources.inventory_unknown_material
+import com.floribe2000.climbinggear.contract.inventory.AttributeSchema
+import com.floribe2000.climbinggear.contract.inventory.Kit
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
-/** Everything about one item, and the place where it is marked as checked. */
+/**
+ * Everything about one item, and the place where it is marked as checked.
+ *
+ * @param onBack null if the details are shown next to a list
+ */
 @Composable
 internal fun ItemDetailScreen(
     itemId: String,
-    onBack: () -> Unit,
+    onBack: (() -> Unit)?,
+    onDeleted: () -> Unit,
     onEdit: () -> Unit,
     onCopy: () -> Unit,
 ) {
@@ -86,14 +103,25 @@ internal fun ItemDetailScreen(
             }
         },
     ) {
-        Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            when {
-                row != null -> ItemDetails(row, state.hasDuplicateTag)
-                state.isLoading -> Text(stringResource(Res.string.inventory_loading))
-                else -> Text(stringResource(Res.string.inventory_not_found))
+        when {
+            // Only this can be scrolled. With something shorter in between, the position would be lost.
+            row != null -> {
+                Column(
+                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    ItemDetails(row, state.kits, state.hasDuplicateTag)
+                }
+            }
+
+            state.isLoading -> {
+                Loading()
+            }
+
+            else -> {
+                Message(stringResource(Res.string.inventory_not_found))
+                // Next to a list there is no way back.
+                if (onBack == null) LaunchedEffect(Unit) { onDeleted() }
             }
         }
     }
@@ -102,7 +130,7 @@ internal fun ItemDetailScreen(
             title = stringResource(Res.string.inventory_delete_title),
             text = stringResource(Res.string.inventory_delete_explanation, row.item.tagId),
             confirmLabel = stringResource(Res.string.core_delete),
-            onConfirm = { viewModel.delete(onDeleted = onBack) },
+            onConfirm = { viewModel.delete(onDeleted) },
             onDismiss = { deleting = false },
             canConfirm = state.canEdit,
         )
@@ -112,6 +140,7 @@ internal fun ItemDetailScreen(
 @Composable
 private fun ItemDetails(
     row: ItemWithStatus,
+    kits: List<Kit>,
     hasDuplicateTag: Boolean,
 ) {
     val item = row.item
@@ -119,6 +148,7 @@ private fun ItemDetails(
         Text(itemTitle(item), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
         StatusChip(row.status)
     }
+    OwnerNote(item.owner)
     if (hasDuplicateTag) Warning(stringResource(Res.string.inventory_tag_duplicate))
     if (row.isMissingData) Warning(stringResource(Res.string.inventory_missing_data))
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -126,6 +156,7 @@ private fun ItemDetails(
         Fact(stringResource(Res.string.inventory_retire_by), row.retireBy?.let(::formatDate))
         Fact(stringResource(Res.string.inventory_condition), conditionLabel(item.condition))
         Fact(stringResource(Res.string.inventory_retired_at), item.retiredAt?.let(::formatDate))
+        Fact(stringResource(Res.string.inventory_retired_reason), item.retiredReason)
     }
     HorizontalDivider()
     ItemInspections(item)
@@ -138,9 +169,15 @@ private fun ItemDetails(
         )
         Fact(stringResource(Res.string.inventory_brand), item.brand)
         Fact(stringResource(Res.string.inventory_model), item.model)
+        AttributeSchema.forCategory(item.category).forEach { (key) ->
+            Fact(attributeLabel(key), item.attributes[key]?.let { attributeValueLabel(it) })
+        }
+        Fact(stringResource(Res.string.inventory_kits_title), kits.joinToString { it.name }.ifEmpty { null })
         Fact(stringResource(Res.string.inventory_manufacture_date), item.manufactureDate?.let(::formatDate))
         Fact(stringResource(Res.string.inventory_purchase_date), item.purchaseDate?.let(::formatDate))
         Fact(stringResource(Res.string.inventory_first_use_date), item.firstUseDate?.let(::formatDate))
+        Fact(stringResource(Res.string.inventory_check_interval), item.checkIntervalDaysOverride?.toString())
+        Fact(stringResource(Res.string.inventory_lifetime), item.maxLifetimeFromManufactureDaysOverride?.toString())
         Fact(stringResource(Res.string.inventory_notes), item.notes)
     }
 }

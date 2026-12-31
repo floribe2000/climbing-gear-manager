@@ -3,6 +3,7 @@ package com.floribe2000.climbinggear.client.gearconfig
 import com.floribe2000.climbinggear.client.core.sync.SyncHandler
 import com.floribe2000.climbinggear.client.gearconfig.api.MaterialQueries
 import com.floribe2000.climbinggear.contract.gearconfig.Material
+import com.floribe2000.climbinggear.core.ownership.OwnerRef
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -17,7 +18,7 @@ class MaterialSyncHandler(
 ) : SyncHandler<Material>(Material.ENTITY, Material.serializer()) {
     override suspend fun save(record: Material) = dao.save(record.toEntity())
 
-    override suspend fun localIds(): List<String> = dao.ids()
+    override suspend fun localIds(owner: OwnerRef): List<String> = if (owner.clubId == null) dao.ids() else emptyList()
 
     override suspend fun remove(id: String) = dao.remove(id)
 }

@@ -2,7 +2,12 @@ package com.floribe2000.climbinggear.server.shell
 
 import com.floribe2000.climbinggear.core.GearJson
 import com.floribe2000.climbinggear.server.account.Accounts
+import com.floribe2000.climbinggear.server.account.UserSettingsSync
 import com.floribe2000.climbinggear.server.account.accountRoutes
+import com.floribe2000.climbinggear.server.clubs.ClubAdministration
+import com.floribe2000.climbinggear.server.clubs.ClubSync
+import com.floribe2000.climbinggear.server.clubs.MembershipSync
+import com.floribe2000.climbinggear.server.clubs.clubRoutes
 import com.floribe2000.climbinggear.server.core.JsonOnlyWrites
 import com.floribe2000.climbinggear.server.core.ServerConfig
 import com.floribe2000.climbinggear.server.core.auth.installLogin
@@ -14,9 +19,11 @@ import com.floribe2000.climbinggear.server.core.logging.installRequestLogging
 import com.floribe2000.climbinggear.server.core.sync.SyncService
 import com.floribe2000.climbinggear.server.core.sync.syncRoutes
 import com.floribe2000.climbinggear.server.core.webApp
+import com.floribe2000.climbinggear.server.export.exportRoutes
 import com.floribe2000.climbinggear.server.gearconfig.MaterialSync
 import com.floribe2000.climbinggear.server.inspections.InspectionSync
 import com.floribe2000.climbinggear.server.inventory.GearItemSync
+import com.floribe2000.climbinggear.server.inventory.KitSync
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.Application
 import io.ktor.server.application.install
@@ -45,7 +52,11 @@ fun Application.gearServer(
     val materials = MaterialSync()
     val items = GearItemSync(materials)
     val inspections = InspectionSync(items)
-    val sync = SyncService(database, listOf(materials, items, inspections))
+    val clubs = ClubSync()
+    val memberships = MembershipSync()
+    val handlers = listOf(materials, items, KitSync(), inspections, clubs, memberships, UserSettingsSync())
+    val sync = SyncService(database, handlers, memberships::clubsOf)
+    val accounts = Accounts(database, memberships, sync)
 
     installRequestLogging()
     installErrorResponses()
@@ -53,14 +64,16 @@ fun Application.gearServer(
     install(RequestBodyLimit) { bodyLimit { MAX_BODY_BYTES } }
     install(ContentNegotiation) { json(GearJson) }
     install(ConditionalHeaders)
-    installLogin(config.oidcIssuer, config.oidcAudience, Accounts(database))
+    installLogin(config.oidcIssuer, config.oidcAudience, accounts)
 
     routing {
         healthRoutes(database::isReachable)
         config.webRoot?.let { webApp(it) }
         signedIn {
-            accountRoutes()
+            accountRoutes(accounts)
+            clubRoutes(ClubAdministration(database, sync, accounts))
             syncRoutes(sync)
+            exportRoutes(sync)
         }
     }
 }
