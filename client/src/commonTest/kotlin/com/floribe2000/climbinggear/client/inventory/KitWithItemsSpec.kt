@@ -21,7 +21,7 @@ class KitWithItemsSpec :
             firstUse: LocalDate? = LocalDate(2026, 6, 1),
         ) = gearItem(id, tagId = id, condition = condition)
             .copy(firstUseDate = firstUse)
-            .withStatus(listOf(material()), testDay)
+            .withStatus(listOf(material()), testDay, dueSoonWindowDays = 30)
 
         val fine = row("fine")
         val overdue = row("overdue", firstUse = LocalDate(2024, 1, 1))

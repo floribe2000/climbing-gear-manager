@@ -106,7 +106,7 @@ private object EveryMaterialExists : Materials {
 }
 
 private suspend fun newPrincipal(): Principal =
-    Accounts(TestDatabase.shared, MembershipSync())
+    Accounts(TestDatabase.shared, MembershipSync(), SyncService(TestDatabase.shared, emptyList(), noClubs))
         .signIn(TokenIdentity("issuer", Ids.new(), "climber", email = null, roles = emptySet()))
 
 private fun newItem(

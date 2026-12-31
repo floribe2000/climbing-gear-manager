@@ -1,5 +1,7 @@
 package com.floribe2000.climbinggear.client
 
+import com.floribe2000.climbinggear.client.account.UserSettingsRepository
+import com.floribe2000.climbinggear.client.account.UserSettingsSyncHandler
 import com.floribe2000.climbinggear.client.clubs.ClubMembershipSyncHandler
 import com.floribe2000.climbinggear.client.clubs.ClubSyncHandler
 import com.floribe2000.climbinggear.client.clubs.LocalInventories
@@ -39,6 +41,7 @@ class TestDevice(
 
     val inventory = InventoryRepository(database.gearItemDao(), dates, inventories, outbox, database)
     val kits = KitRepository(database.kitDao(), inventories, outbox, database)
+    val settings = UserSettingsRepository(database.userSettingsDao(), outbox, database)
     val inspections =
         InspectionRepository(database.inspectionDao(), inventory, outbox, database, testUser, TestClock)
 
@@ -64,6 +67,7 @@ class TestDevice(
                     KitSyncHandler(database.kitDao()),
                     ClubSyncHandler(database.clubDao()),
                     memberships,
+                    UserSettingsSyncHandler(database.userSettingsDao()),
                 ),
             user = OwnerRef.user(testUser.id),
             joinedClubs = memberships,

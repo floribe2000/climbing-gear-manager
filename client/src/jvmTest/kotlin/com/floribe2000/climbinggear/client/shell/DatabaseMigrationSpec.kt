@@ -18,7 +18,7 @@ import kotlin.io.path.Path
 /** Installed apps keep their data. Above all, changes that were not sent yet must survive every update. */
 class DatabaseMigrationSpec :
     FunSpec({
-        val newestVersion = 3
+        val newestVersion = 4
 
         fun helper(file: Path) =
             MigrationTestHelper(
@@ -99,6 +99,7 @@ class DatabaseMigrationSpec :
                     .all()
                     .first()
                     .map { it.name } shouldContainExactly listOf("Rack")
+                database.userSettingsDao().find() shouldBe null
             } finally {
                 database.close()
             }

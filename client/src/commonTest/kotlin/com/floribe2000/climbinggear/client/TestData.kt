@@ -1,6 +1,7 @@
 package com.floribe2000.climbinggear.client
 
 import com.floribe2000.climbinggear.contract.account.UserInfo
+import com.floribe2000.climbinggear.contract.account.UserSettings
 import com.floribe2000.climbinggear.contract.gearconfig.Material
 import com.floribe2000.climbinggear.contract.inventory.Category
 import com.floribe2000.climbinggear.contract.inventory.Condition
@@ -40,6 +41,17 @@ fun gearItem(
     createdAt = testTime,
     updatedAt = testTime,
 )
+
+fun userSettings(dueSoonWindowDays: Int = 30) =
+    UserSettings(
+        id = testUser.id,
+        owner = OwnerRef.user(testUser.id),
+        dueSoonWindowDays = dueSoonWindowDays,
+        timezone = "Europe/Berlin",
+        locale = "de",
+        createdAt = testTime,
+        updatedAt = testTime,
+    )
 
 fun kit(
     id: String,

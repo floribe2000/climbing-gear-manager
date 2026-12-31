@@ -30,6 +30,9 @@
 
     <string name="account_app_version">App version %1$s</string>
     <string name="account_dismiss_rejected">Remove these messages</string>
+    <string name="account_due_soon">Show as due soon</string>
+    <string name="account_due_soon_days">%1$d days before</string>
+    <string name="account_due_soon_hint">Applies to checks and to the replacement of old gear, on all your devices.</string>
     <string name="account_login">Sign in</string>
     <string name="account_login_intro">Keep track of your climbing gear and never miss a check.</string>
     <string name="account_logout">Sign out</string>
@@ -50,7 +53,9 @@
     <string name="account_rejected_item">A change to an item was not saved.</string>
     <string name="account_rejected_kit">A change to a kit was not saved.</string>
     <string name="account_rejected_other">A change was not saved.</string>
+    <string name="account_rejected_settings">A change to your settings was not saved.</string>
     <string name="account_rejected_title">Refused changes</string>
+    <string name="account_settings_title">Settings</string>
     <string name="account_signed_in_as">Signed in as</string>
     <string name="account_sync_now">Synchronise now</string>
     <string name="account_sync_title">Synchronisation</string>

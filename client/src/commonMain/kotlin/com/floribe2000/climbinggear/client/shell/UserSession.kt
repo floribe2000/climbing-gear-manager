@@ -86,6 +86,7 @@ class UserSession(
             single { database.inspectionDao() }
             single { database.kitDao() }
             single { database.clubDao() }
+            single { database.userSettingsDao() }
             single { Outbox(get()) }
             single<SyncGate> {
                 AccountGate(user, platform.session, platform.userUpdates, platform.versionCode) { platform.api.me() }

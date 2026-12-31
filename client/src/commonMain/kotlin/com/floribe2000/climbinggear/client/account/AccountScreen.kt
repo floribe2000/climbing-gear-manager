@@ -42,6 +42,7 @@ import com.floribe2000.climbinggear.client.resources.account_rejected_inspection
 import com.floribe2000.climbinggear.client.resources.account_rejected_item
 import com.floribe2000.climbinggear.client.resources.account_rejected_kit
 import com.floribe2000.climbinggear.client.resources.account_rejected_other
+import com.floribe2000.climbinggear.client.resources.account_rejected_settings
 import com.floribe2000.climbinggear.client.resources.account_rejected_title
 import com.floribe2000.climbinggear.client.resources.account_signed_in_as
 import com.floribe2000.climbinggear.client.resources.account_sync_now
@@ -49,6 +50,7 @@ import com.floribe2000.climbinggear.client.resources.account_sync_title
 import com.floribe2000.climbinggear.client.resources.account_synced_at
 import com.floribe2000.climbinggear.client.resources.account_syncing
 import com.floribe2000.climbinggear.client.resources.account_title
+import com.floribe2000.climbinggear.contract.account.UserSettings
 import com.floribe2000.climbinggear.contract.inspections.Inspection
 import com.floribe2000.climbinggear.contract.inventory.GearItem
 import com.floribe2000.climbinggear.contract.inventory.Kit
@@ -80,6 +82,8 @@ internal fun AccountScreen(
             HorizontalDivider()
             SyncSection(sync, onSyncNow = viewModel::syncNow)
             if (rejected.isNotEmpty()) RejectedChanges(rejected, onDismiss = viewModel::dismissRejectedChanges)
+            HorizontalDivider()
+            SettingsSection()
             HorizontalDivider()
             ExportSection()
             HorizontalDivider()
@@ -145,6 +149,7 @@ private fun RejectedChanges(
                 GearItem.ENTITY.name -> Res.string.account_rejected_item
                 Kit.ENTITY.name -> Res.string.account_rejected_kit
                 Inspection.ENTITY.name -> Res.string.account_rejected_inspection
+                UserSettings.ENTITY.name -> Res.string.account_rejected_settings
                 else -> Res.string.account_rejected_other
             }
         Column {

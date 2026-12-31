@@ -21,8 +21,6 @@ enum class DerivedStatus {
 
 /** Computes when an item has to be checked and when it has to be taken out of service. */
 object CheckRules {
-    const val DEFAULT_DUE_SOON_WINDOW_DAYS = 30
-
     /** The day by which the item has to be checked, or null if it is retired or no date to count from is known. */
     fun nextCheckDate(
         item: GearItem,
@@ -43,12 +41,16 @@ object CheckRules {
             material.maxLifetimeFromFirstUseDays?.let { item.firstUseDate?.plusDays(it) },
         ).minOrNull()
 
-    /** The most urgent thing to say about the item. The order of the cases is their precedence. */
+    /**
+     * The most urgent thing to say about the item. The order of the cases is their precedence.
+     *
+     * @param dueSoonWindowDays chosen by the user, see `UserSettings`
+     */
     fun status(
         item: GearItem,
         material: Material,
         today: LocalDate,
-        dueSoonWindowDays: Int = DEFAULT_DUE_SOON_WINDOW_DAYS,
+        dueSoonWindowDays: Int,
     ): DerivedStatus {
         val nextCheck = nextCheckDate(item, material)
         val retireBy = retireByDate(item, material)
