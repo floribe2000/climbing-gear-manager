@@ -15,7 +15,9 @@ object AttributeSchema {
                 listOf(
                     AttributeSpec(
                         "carabiner.gateType",
-                        AttributeType.Choice(listOf("SOLID", "WIRE", "SCREW", "TWIST_LOCK", "TRIPLE_LOCK")),
+                        AttributeType.Choice(
+                            listOf("SOLID", "WIRE", "SCREW", "TWIST_LOCK", "TRIPLE_LOCK", "BALL_LOCK"),
+                        ),
                     ),
                 ),
         )

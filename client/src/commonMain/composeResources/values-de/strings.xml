@@ -141,6 +141,7 @@
     <string name="inventory_error_tag_number">Zum Hochzählen braucht die ID eine Zahl, zum Beispiel A12.</string>
     <string name="inventory_errors">Noch nicht gespeichert: Bitte prüfe die markierten Felder.</string>
     <string name="inventory_first_use_date">Erste Verwendung am</string>
+    <string name="inventory_gate_ball_lock">Ball-Lock</string>
     <string name="inventory_gate_screw">Schraubverschluss</string>
     <string name="inventory_gate_solid">Massiver Schnapper</string>
     <string name="inventory_gate_triple_lock">Triplelock</string>
