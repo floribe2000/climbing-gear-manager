@@ -35,6 +35,8 @@ import com.floribe2000.climbinggear.client.resources.inventory_retired_reason
 import com.floribe2000.climbinggear.client.resources.inventory_rule_of_material
 import com.floribe2000.climbinggear.client.resources.inventory_rule_unlimited
 import com.floribe2000.climbinggear.client.resources.inventory_rules_title
+import com.floribe2000.climbinggear.client.resources.inventory_serial
+import com.floribe2000.climbinggear.client.resources.inventory_serial_hint
 import com.floribe2000.climbinggear.client.resources.inventory_tag_duplicate
 import com.floribe2000.climbinggear.client.resources.inventory_tag_duplicates
 import com.floribe2000.climbinggear.client.resources.inventory_tag_hint
@@ -83,6 +85,16 @@ internal fun IdentityFields(
                     stringResource(Res.string.inventory_count_hint)
                 },
             keyboardType = KeyboardType.Number,
+        )
+    }
+    // Every piece has its own number, so there is no place for it while several items are created.
+    if (!form.isForSeveralItems) {
+        FormTextField(
+            label = stringResource(Res.string.inventory_serial),
+            value = form.manufacturerSerial,
+            onValueChange = { text -> onChange { it.copy(manufacturerSerial = text) } },
+            maxLength = GearItemRules.MAX_SHORT_TEXT_LENGTH,
+            hint = stringResource(Res.string.inventory_serial_hint),
         )
     }
 }

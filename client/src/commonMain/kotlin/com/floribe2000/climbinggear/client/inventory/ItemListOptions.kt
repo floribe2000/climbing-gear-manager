@@ -78,11 +78,17 @@ private val ItemSort.order: Comparator<ItemWithStatus>
             ItemSort.NEXT_CHECK -> compareBy<ItemWithStatus, LocalDate?>(nullsLast()) { it.nextCheck }.then(byTag)
         }
 
+/** Long enough that a short tag like 12 does not find every item with these digits in its serial number. */
+private const val MIN_SERIAL_QUERY_LENGTH = 4
+
 /** Every word has to occur somewhere, so "petzl a1" finds the Petzl item with the tag A12. */
 internal fun GearItem.matches(query: String): Boolean {
     val texts = listOfNotNull(tagId, brand, model, name)
     return query
         .split(' ')
         .filter { it.isNotBlank() }
-        .all { word -> texts.any { it.contains(word, ignoreCase = true) } }
+        .all { word ->
+            val searched = if (word.length < MIN_SERIAL_QUERY_LENGTH) texts else texts + manufacturerSerial.orEmpty()
+            searched.any { it.contains(word, ignoreCase = true) }
+        }
 }

@@ -29,18 +29,19 @@ class ItemFormSpec :
         test("a new item follows the rules of the contract") {
             val item =
                 valid
-                    .copy(brand = " Petzl ", notes = " ")
+                    .copy(brand = " Petzl ", manufacturerSerial = " 21k 0034567 ", notes = " ")
                     .toNewItems(OwnerRef.user(testUser.id), testTime, testDay)
                     .single()
 
             GearItemRules.problems(item, testDay).shouldBeEmpty()
             item.tagId shouldBe "A 12"
             item.brand shouldBe "Petzl"
+            item.manufacturerSerial shouldBe "21k 0034567"
             item.notes shouldBe null
         }
 
         test("several items get consecutive tags and ids of their own") {
-            val form = valid.copy(tagId = "q09", count = " 3 ", model = "Spirit")
+            val form = valid.copy(tagId = "q09", count = " 3 ", model = "Spirit", manufacturerSerial = "21K 1")
 
             form.errors().shouldBeEmpty()
             val items = form.toNewItems(OwnerRef.user(testUser.id), testTime, testDay)
@@ -48,6 +49,8 @@ class ItemFormSpec :
             items.map { it.tagId } shouldBe listOf("Q09", "Q10", "Q11")
             items.map { it.model }.distinct() shouldBe listOf("Spirit")
             items.map { it.id }.distinct() shouldHaveSize 3
+            // It belongs to one piece, so none of them gets it.
+            items.map { it.manufacturerSerial }.distinct() shouldBe listOf(null)
         }
 
         test("several items need a number to count up and a sensible count") {
@@ -130,6 +133,7 @@ class ItemFormSpec :
                     brand = "Petzl",
                     model = "Spirit",
                     name = "Short",
+                    manufacturerSerial = "21K 0034567",
                     attributes = mapOf("carabiner.gateType" to "SCREW"),
                     checkIntervalDaysOverride = 180,
                     maxLifetimeFromManufactureDaysOverride = 3000,

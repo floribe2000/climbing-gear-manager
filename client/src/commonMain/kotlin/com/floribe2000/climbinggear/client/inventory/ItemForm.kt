@@ -18,6 +18,7 @@ import kotlin.time.Instant
  * What the user has entered in the editor, valid or not.
  *
  * @property count how many items to create, with consecutive tag ids. Only used for new items.
+ * @property manufacturerSerial belongs to a single piece, so it is not used if several items are created
  * @property attributes by [AttributeSpec.key]. Also has those that belong to another category.
  */
 @Serializable
@@ -29,6 +30,7 @@ data class ItemForm(
     val brand: String = "",
     val model: String = "",
     val name: String = "",
+    val manufacturerSerial: String = "",
     val attributes: Map<String, String> = emptyMap(),
     val manufactureDate: LocalDate? = null,
     val purchaseDate: LocalDate? = null,
@@ -82,6 +84,9 @@ data class ItemForm(
         return if (count == 1) listOf(TagIds.normalise(tagId)) else TagIds.sequence(tagId, count)
     }
 
+    /** Whether a valid count above one is entered, even if the tag is still missing. */
+    val isForSeveralItems: Boolean get() = (parsedCount ?: 1) > 1
+
     private val parsedCount: Int? get() = count.trim().toIntOrNull()?.takeIf { it in 1..MAX_COUNT }
 
     private fun isValidDays(text: String) =
@@ -120,7 +125,10 @@ data class ItemForm(
                 updatedAt = now,
             )
         val prototype = applyTo(item, initial = ItemForm(), today)
-        return requireNotNull(tagIds()).map { prototype.copy(id = Ids.new(), tagId = it) }
+        val serial = prototype.manufacturerSerial.takeUnless { isForSeveralItems }
+        return requireNotNull(tagIds()).map {
+            prototype.copy(id = Ids.new(), tagId = it, manufacturerSerial = serial)
+        }
     }
 
     /**
@@ -158,6 +166,7 @@ data class ItemForm(
             brand = text(ItemForm::brand, item.brand),
             model = text(ItemForm::model, item.model),
             name = text(ItemForm::name, item.name),
+            manufacturerSerial = text(ItemForm::manufacturerSerial, item.manufacturerSerial),
             attributes = applyAttributes(item.attributes, initial),
             manufactureDate = edited(ItemForm::manufactureDate, item.manufactureDate),
             purchaseDate = edited(ItemForm::purchaseDate, item.purchaseDate),
@@ -192,7 +201,8 @@ data class ItemForm(
 }
 
 /**
- * For another item of the same kind. What differs from piece to piece is left out: tag, dates, condition and notes.
+ * For another item of the same kind. What differs from piece to piece is left out: tag, serial number, dates,
+ * condition and notes.
  *
  * Attributes that this app version does not know, or that belong to another category, are not saved with the copy.
  */
@@ -230,6 +240,7 @@ internal fun GearItem.toForm() =
         brand = brand.orEmpty(),
         model = model.orEmpty(),
         name = name.orEmpty(),
+        manufacturerSerial = manufacturerSerial.orEmpty(),
         attributes = attributes,
         manufactureDate = manufactureDate,
         purchaseDate = purchaseDate,

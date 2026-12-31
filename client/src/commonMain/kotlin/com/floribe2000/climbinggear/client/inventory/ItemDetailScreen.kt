@@ -60,6 +60,7 @@ import com.floribe2000.climbinggear.client.resources.inventory_purchase_date
 import com.floribe2000.climbinggear.client.resources.inventory_retire_by
 import com.floribe2000.climbinggear.client.resources.inventory_retired_at
 import com.floribe2000.climbinggear.client.resources.inventory_retired_reason
+import com.floribe2000.climbinggear.client.resources.inventory_serial
 import com.floribe2000.climbinggear.client.resources.inventory_tag_duplicate
 import com.floribe2000.climbinggear.client.resources.inventory_unknown_material
 import com.floribe2000.climbinggear.contract.inventory.AttributeSchema
@@ -169,6 +170,7 @@ private fun ItemDetails(
         )
         Fact(stringResource(Res.string.inventory_brand), item.brand)
         Fact(stringResource(Res.string.inventory_model), item.model)
+        Fact(stringResource(Res.string.inventory_serial), item.manufacturerSerial)
         AttributeSchema.forCategory(item.category).forEach { (key) ->
             Fact(attributeLabel(key), item.attributes[key]?.let { attributeValueLabel(it) })
         }

@@ -66,10 +66,13 @@ class ItemListOptionsSpec :
         }
 
         test("the search finds every word anywhere") {
-            val item = gearItem("i1").copy(brand = "Petzl", model = "Spirit")
+            val item = gearItem("i1").copy(brand = "Petzl", model = "Spirit", manufacturerSerial = "21K 0034567")
 
             item.matches("") shouldBe true
             item.matches("spi a1") shouldBe true
+            item.matches("petzl 4567") shouldBe true
+            // Otherwise a search for the tag 567 would find it as well.
+            item.matches("567") shouldBe false
             item.matches("petzl rope") shouldBe false
         }
 

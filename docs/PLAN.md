@@ -36,7 +36,7 @@ implemented so far.
 | Auth | Multi-user from v1 against a dedicated Keycloak instance; each user has a private inventory. Accounts are **invite-only**: self-registration is off and the admin creates each account. Users sign in with their password or with Google, which is an optional identity provider inside Keycloak and only works for accounts that already exist (§8.2). The apps, oauth2-proxy and the server only ever trust Keycloak's tokens. Android: OIDC Auth Code + PKCE in the app (bearer tokens). Web: login enforced by oauth2-proxy as a Traefik ForwardAuth middleware (session cookie, whole site behind login), tokens never reach browser JavaScript |
 | Ownership | Every record has a polymorphic owner (`ownerType` USER or GROUP), so club-owned gear needs no data migration of item tables |
 | Clubs | Requested 2026-12-30: soon, a small version in which selected users switch between their own gear and a club's (§4.5, M4b). The final app also restricts who may create a club and what each member may do in it (§11, Later) |
-| Scanning | Android only: camera + on-device OCR (ML Kit Text Recognition), tags are plain printed text, not QR/barcode. Desktop: typed ID / search. Later: manufacturer codes such as Petzl's Data Matrix (see §11, Later) |
+| Scanning | Android only: camera + on-device OCR (ML Kit Text Recognition), tags are plain printed text, not QR/barcode. Desktop: typed ID / search. Also reads the manufacturer's Data Matrix and QR codes for the serial number (§11, M6) |
 | Config | Categories fixed in code. Materials (intervals, lifetimes) and checklist questions are global, admin-editable data with seeded defaults |
 | Lifetime | Track manufacture date + per-material max lifetime from v1 |
 | Gear made of several parts | Requested 2026-12-30: an item can list parts with their own material and dates, for example the sling of a belay device. The earliest retire-by date counts. Tag, condition and checks belong to the whole item (§4.3, M5b) |
@@ -647,7 +647,7 @@ Screens (v1), grouped by owning slice:
    section comes from the `export` slice. The export is a file with all gear of the chosen inventory (item 11) on the device, including changes that are not
    synchronised yet: Android opens the share sheet, a browser downloads it. It is offered after the first synchronisation,
    because before that it could be incomplete.
-2. **Items list** (`inventory`) – search (tag ID, brand, model, name), filter by category /
+2. **Items list** (`inventory`) – search (tag ID, brand, model, name, and the serial number for words of 4 or more characters), filter by category /
    kit / status, sort by natural tag order or next-check date; group toggle "by model".
    Status chip per row.
 3. **Item detail** (`inventory`) – all fields, computed next check / retire-by, kits;
@@ -655,9 +655,11 @@ Screens (v1), grouped by owning slice:
 4. **Item editor** (`inventory`) – create/edit; **bulk create**: same model, N items, start
    tag ID + number of items, counted up by one (`A12`…`A23`), up to 100 at once, with a warning (not an error) for IDs that exist
    already.
+   **Serial number**: an optional text next to the tag ID. It belongs to one piece, so the field is hidden while several
+   items are created. From M6 on, a button next to it reads the number from the manufacturer's code (Android).
    **Copy** (from the item detail): a new item with the general properties of an existing one (category, material,
    brand, model, name, attributes and the item's own check interval and lifetime). An archived material has to be
-   replaced. Everything that belongs to the single piece starts as for any new item: tag ID, dates, condition,
+   replaced. Everything that belongs to the single piece starts as for any new item: tag ID, serial number, dates, condition,
    retirement and notes. Inspections are not copied. A copy belongs to the same inventory as the original (§4.5).
    **Parts** (M5b): an optional section to add, edit, reorder and remove parts. A new part starts with the item's dates
    filled in, visibly, so the user can correct them. If the item has a limited lifetime (from its material or its own),
@@ -683,7 +685,8 @@ Screens (v1), grouped by owning slice:
    says that everything is fine before all gear has arrived.
    Pure consumer of `inventory.api`, whose items already contain the date of their last inspection.
 8. **Scan** (`scanning`, Android only) – camera preview, OCR, candidate IDs matched against
-   known tags (from `inventory.api`), tap to open item; falls back to typed search.
+   known tags (from `inventory.api`), tap to open item; falls back to typed search. Data Matrix and QR codes of the
+   manufacturer are matched against the serial numbers in the same way (§11, M6).
 9. **Admin** (`gearconfig`, role-gated) – materials CRUD, questions CRUD per category,
    archive instead of delete.
 10. **Settings** (`account`) – a section of the account page. The due-soon window is one of 7, 14, 30, 60 or 90 days, is
@@ -720,7 +723,7 @@ resources; dates via `kotlinx-datetime` + platform formatter.
 
 - `app/android`: `MainActivity` hosting `App()`, OIDC redirect activity, min SDK 26, target
   SDK 37, compile SDK 37.1. The `TagScanner` Android actual (CameraX `ImageAnalysis` + ML Kit `TextRecognition`,
-  Latin, on-device, CAMERA permission flow) lives in `client.scanning`'s `androidMain`, not in
+  Latin, and `BarcodeScanning` for the manufacturer's codes, both on-device, CAMERA permission flow) lives in `client.scanning`'s `androidMain`, not in
   the app module.
 - `app/web`: wasmJs `main()` → `ComposeViewport`, `index.html` with loading indicator. No
   service worker in v1, because the web app is online only (§6.1). Web Push reminders later add
@@ -1146,8 +1149,16 @@ Needs only the item editor of M4, so it can be moved forward.
 ### M6 – Scanning slice (M)
 - `client.scanning`: CameraX + ML Kit text recognition, `TagScanner` expect/actual,
   candidate list, open item via `inventory.api`.
+- **Manufacturer codes** (requested 2026-12-31): Petzl and some others mark their gear with a Data Matrix code (looks
+  similar to a QR code) that contains the individual serial number, other manufacturers use QR codes. ML Kit Barcode
+  Scanning (on-device, supports both) runs next to the OCR in the `TagScanner` Android actual. Scanning a known serial
+  opens the item (if several items have it, the user picks one), an unknown one offers to create an item with the serial prefilled. In the item editor, a button next to
+  the serial number reads the code into the field. The field itself (`GearItem.manufacturerSerial`, §4.3) exists already.
+  Check during implementation what the manufacturers encode: some codes may contain a link or more than the serial
+  number, and only the serial number should be stored. *(Proposed by Claude: this was under "Later" before and can move
+  back there or into a milestone of its own if M6 gets too large. It does not depend on the OCR part.)*
 - Tests: `candidatesFromOcr` (contract) already covered; instrumented test with a synthetic
-  bitmap containing a tag ID through the ML Kit pipeline; manual test protocol in docs.
+  bitmap containing a tag ID through the ML Kit pipeline, and one each with a Data Matrix and a QR code; manual test protocol in docs.
 
 ### M7 – Hardening and release v1.0 (M)
 - Sync status UX (incl. "last sync id" for trace
@@ -1183,13 +1194,6 @@ Needs only the item editor of M4, so it can be moved forward.
   on the server that also moves the inspections. Until then, enter the item again in the other inventory and retire the old one.
 - **Attachments/photos**: `Attachment` entity, server disk/S3 storage, upload in outbox.
 - **CSV import** with column mapping and preview.
-- **Manufacturer code scanning**: Petzl marks its PPE with a Data Matrix code (looks similar to
-  a QR code) that contains the individual serial number. Add ML Kit Barcode Scanning
-  (on-device, supports Data Matrix and QR) next to the OCR in the `TagScanner` Android actual,
-  and a nullable `manufacturerSerial` on `GearItem`. Scanning a known serial opens the item, an
-  unknown one offers to create an item with the serial prefilled. The serial is stored in
-  addition to the user's own `tagId` and does not replace it. Check during implementation what
-  other manufacturers encode. Purely additive, so nothing needs to be prepared in v1.
 - **Trip planning (multi-user)**: `Trip`, `TripMember`, `Team`, `GearRequirement(scope:
   INDIVIDUAL|TEAM|GROUP, category, constraints: attribute predicates e.g. rope.lengthM ≥ 60,
   quantity)`, `ItemAvailability(itemId, tripId)`. Matching in a new `contract.trips` slice: satisfy INDIVIDUAL per
@@ -1263,7 +1267,7 @@ Needs only the item editor of M4, so it can be moved forward.
    clients; set condition WORN → next check moves closer.
 5. Admin user edits a checklist question → non-admin client receives it on next sync; older
    inspections still show the original wording.
-6. Scan a printed tag ID with the phone camera → item opens.
+6. Scan a printed tag ID with the phone camera → item opens. The same with a manufacturer's code whose serial number is saved.
 7. Export JSON on both platforms; file validates against the `contract.export` schema in a test.
 8. `./gradlew check` and `:server:test` are green locally and in CI.
 9. In Grafana (staging): open the "Gear server" dashboard, find the trace of step 3's sync by

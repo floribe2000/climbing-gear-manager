@@ -85,6 +85,7 @@ class AppDatabaseSpec :
                 val item =
                     gearItem("i1", condition = Condition.RETIRED).copy(
                         brand = "Petzl",
+                        manufacturerSerial = "21K 0034567",
                         attributes = mapOf("ropeLengthMeters" to "60"),
                         manufactureDate = testDay,
                         retiredAt = testDay,
