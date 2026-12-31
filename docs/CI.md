@@ -104,7 +104,7 @@ jobs:
   build:
     needs: gate
     if: needs.gate.outputs.run == 'true'
-    uses: ./.github/workflows/_build.yml
+    uses: $/.github/workflows/_build.yml
     with:
       profile: ${{ inputs.profile || ((github.event_name == 'pull_request' || github.ref == 'refs/heads/main') && 'full') || 'quick' }}
     permissions: { contents: read }
@@ -140,7 +140,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with: { fetch-depth: 0 }                          # the build needs the git history for its version
-      - uses: ./.github/actions/setup
+      - uses: $/.github/actions/setup
       - uses: actions/download-artifact@v8
         with: { name: android-alpha-aab, path: play-bundle }
       - uses: google-github-actions/auth@v3
