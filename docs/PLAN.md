@@ -39,6 +39,7 @@ implemented so far.
 | Scanning | Android only: camera + on-device OCR (ML Kit Text Recognition), tags are plain printed text, not QR/barcode. Desktop: typed ID / search. Later: manufacturer codes such as Petzl's Data Matrix (see §11, Later) |
 | Config | Categories fixed in code. Materials (intervals, lifetimes) and checklist questions are global, admin-editable data with seeded defaults |
 | Lifetime | Track manufacture date + per-material max lifetime from v1 |
+| Gear made of several parts | Requested 2026-12-30: an item can list parts with their own material and dates, for example the sling of a belay device. The earliest retire-by date counts. Tag, condition and checks belong to the whole item (§4.3, M5b) |
 | Photos | Not in v1; schema keeps room for attachments |
 | Languages | English (default) + German via Compose resources |
 | Repo / CI | GitHub + GitHub Actions, images to GHCR; every `main` build goes to the Play Store internal testing track (workload identity auth), releases are tagged |
@@ -312,7 +313,13 @@ data class GearItem(
   condition: Condition,
   lastInspectionDate: LocalDate?,   // derived: newest non-deleted Inspection; set by the server (§5), read-only for clients
   notes: String?, retiredAt: LocalDate?, retiredReason: String?,
+  parts: List<GearPart> = emptyList(),            // ordered; added in M5b
   createdAt, updatedAt, deletedAt?)
+
+data class GearPart(                              // embedded in the item, no record of its own
+  id, name: String /* "Sling" */, category: Category /* which checklist questions apply */, materialId,
+  manufactureDate: LocalDate?, firstUseDate: LocalDate?,   // null = unknown; the item's dates are never used instead
+  maxLifetimeFromManufactureDaysOverride: Int?, notes: String?)
 
 data class Kit(id, owner: OwnerRef, name, description?, sortOrder, itemIds: List<String> /* ordered */,
   createdAt, updatedAt, deletedAt?)                       // no separate KitItem entity: it would need its own sync envelope
@@ -324,7 +331,8 @@ data class Inspection(                                     // one item checked o
   id, owner: OwnerRef /* same as the item's owner */, itemId, sessionId?, inspectedAt: LocalDate, inspectorId,
   outcome: InspectionOutcome, resultingCondition: Condition, notes?,
   answers: List<InspectionAnswer>)
-data class InspectionAnswer(questionId, questionTextSnapshot, valueBool?, valueNumber?, valueText?, valueChoice?)
+data class InspectionAnswer(questionId, questionTextSnapshot, valueBool?, valueNumber?, valueText?, valueChoice?,
+  partId?, partNameSnapshot?)                              // null = the item itself; added in M5, before the first answer is stored
 
 data class UserSettings(                                   // contract.account; one per user, synced
   id /* = userId */, owner: OwnerRef, dueSoonWindowDays: Int = 30, timezone: String /* IANA */,
@@ -335,14 +343,51 @@ Answers snapshot the question text so old inspections stay readable after admins
 `Attachment` (itemId/inspectionId, url, mime) is reserved for a later milestone; do not build
 storage now, just don't design against it.
 
+**Gear made of several parts.** Some gear is one piece in use but ages at different speeds, for example an
+assisted-braking device with a metal body, a textile sling and a carabiner that is only used with it.
+
+- The item's own material, dates and lifetime describe the main body and **always count**. Parts are what else belongs
+  to it. An item without parts works as before.
+- A part has no tag, condition, checks or owner of its own. A piece that is also used elsewhere, or that has to be
+  tagged and checked separately, is an item and belongs into a kit. Which part carries the tag can be written in the
+  notes.
+- Simple mixed gear, such as a quickdraw, does not need parts: the item's own lifetime is enough.
+- Replacing a part means entering the new part's dates. The item keeps its tag and its history. The condition does not
+  change by itself: after a repair a new check decides, as for any other item.
+- `parts` is one field of the item (server: `JSONB`, client: JSON column), so the last change of the list wins as a
+  whole (§6.2).
+- Parts follow the same validation as the item: valid ids that are unique within the item, no dates in the future,
+  lifetime within `MAX_DAYS`, limited text lengths, and a limited number of parts. The server also refuses a part whose
+  material does not exist, because the database cannot check a reference inside JSON. It checks the form of the id
+  before looking it up, so that a malformed id is `REJECTED` and does not fail the whole push.
+- *(Proposed by Claude on 2026-12-30, not confirmed yet)* A check of the item also asks about its parts: first the
+  questions for the item's category, then those for the category of each part, under the part's name. So checking a
+  belay device also asks about its sling and its carabiner. It stays one check with one outcome: a failing answer for
+  any part suggests FAIL for the whole item. The answer stores the part's id and name, so old checks stay readable after
+  a part was renamed or removed. "Mark as checked" stays available and asks nothing.
+- Fields of `GearPart` cannot be extended freely later: an older app that edits the list would delete a field it does
+  not know. A new field there needs a higher `minClientVersion`.
+
 ### 4.4 Rules (pure functions in the slice contracts, fully unit-tested)
 
 `CheckRules` and `TagIds` belong to `contract.inventory`; `InspectionRules` to
 `contract.inspections` (it takes `Material` from `contract.gearconfig` as a parameter, no
 slice-internal import).
 
+For an item with parts, `CheckRules` treats the item itself and each part as one *component* (material, manufacture date,
+first use date, own lifetime):
+
+- **Retire-by:** the earliest date of all components. The result also names the component, so that the app can say
+  "Sling: replace by …". The status is computed from this date as before; there is no new `DerivedStatus`.
+- **Next check:** counted from the item's last check as before. The item's own interval wins if it is set, otherwise the
+  shortest interval of all component materials counts. For worn gear the rule below is applied per material, and the
+  shortest result counts.
+- **Missing data:** if a rule of any component cannot be evaluated, or this device does not know its material. The dates
+  that follow from the other components are then shown as "at the latest", never as certain.
+
 ```kotlin
 object CheckRules {
+  // With parts (M5b) the functions get all materials instead of one, see above
   fun nextCheckDate(item: GearItem, material: Material): LocalDate? {
     if (item.condition == RETIRED) return null
     val base = item.lastInspectionDate ?: item.firstUseDate ?: item.purchaseDate ?: return null
@@ -613,6 +658,13 @@ Screens (v1), grouped by owning slice:
    brand, model, name, attributes and the item's own check interval and lifetime). An archived material has to be
    replaced. Everything that belongs to the single piece starts as for any new item: tag ID, dates, condition,
    retirement and notes. Inspections are not copied. A copy belongs to the same inventory as the original (§4.5).
+   **Parts** (M5b): an optional section to add, edit, reorder and remove parts. A new part starts with the item's dates
+   filled in, visibly, so the user can correct them. If the item has a limited lifetime (from its material or its own),
+   the section also offers "Turn the current entry into a part", because an entry made before parts existed usually
+   describes its fastest-ageing part. This creates a part with the item's material, dates and lifetime, lets the user
+   name it, and asks for the material, manufacture date and lifetime of the main body. Bulk create gives every new item
+   the same parts. Copy takes over the parts without their dates.
+   The item detail lists the parts with their retire-by dates and offers "Replace part", which asks for the new dates.
 5. **Kits** (`inventory`) – list, editor (multi-select items, with search and "select all shown"), kit detail. List and
    detail show the most urgent status of the items. Retired items only count if there are no others, and can only be added
    while they are not retired. Changes that
@@ -620,7 +672,8 @@ Screens (v1), grouped by owning slice:
    synchronised in between, the later list wins (§6.2).
 6. **Inspection session** (`inspections`) – choose scope (all / kit / filter / due items),
    then item-by-item wizard: category questions, outcome (auto from answers, editable),
-   resulting condition, notes; "apply same answers to next identical item" shortcut; progress
+   resulting condition, notes; "apply same answers to next identical item" shortcut (with parts, only if both items have
+   the same parts by name and category); progress
    bar; resume later. Reads items via `inventory.api`, questions via `gearconfig.api`.
 7. **Due dashboard** (`dashboard`, home) – counts + lists, the most urgent first: do not use, too old, check overdue,
    replace soon, check soon (both within the due-soon window of the user), date missing. An item is in the list of its most urgent need (§4.4),
@@ -1069,6 +1122,26 @@ Can be built in parallel to kits, dashboard and export; needs the item list and 
   (for YES_NO questions the admin picks the failing answer: yes, no or none).
 - Tests: wizard flow UI tests, `InspectionRules.apply` integration via repository, admin gating.
 
+### M5b – Gear made of several parts (S)
+Needs only the item editor of M4, so it can be moved forward.
+- `contract.inventory`: `GearPart`, validation, `CheckRules` per component (§4.3, §4.4). `server.inventory` and
+  `client.inventory`: one new column each, empty for existing items; editor, item detail and dashboard show parts (§6.4).
+- `contract.export`: the export also contains the materials of the parts, not only those of the items.
+- Release in two steps, because an older server ignores the field, answers `APPLIED` and the next pull removes the parts
+  from the phone: first deploy the server that stores and validates `parts`, and only then merge the editor.
+- Raise `minClientVersion` to the first app version that shows parts, before the editor is released on web or Android.
+  An app that is too old stops synchronising but still shows its local dates, which can be too late or missing, so its
+  "update required" message has to say so. An app checks the version only when it starts.
+- Inspection wizard: ask the questions for the parts as well (§4.3, proposed). If M5b is built before M5, this follows
+  with the wizard.
+- Not included: a history of replaced parts, a separate condition or check per part.
+- Tests: an item without parts gets the same dates as before; the earliest component wins; a part with a limited
+  lifetime and no manufacture date → missing data; a replaced sling moves the date; worn gear with several materials;
+  unknown material of a part → missing data; turning the current entry into a part keeps the retire-by date; migrations
+  keep existing items and, on the phone, unsent changes; the server refuses a part with an unknown material or a
+  malformed id without failing the rest of the push; the wizard asks the questions of every part, also for two parts of
+  the same category, and one failing part suggests FAIL.
+
 ### M6 – Scanning slice (M)
 - `client.scanning`: CameraX + ML Kit text recognition, `TagScanner` expect/actual,
   candidate list, open item via `inventory.api`.
@@ -1216,3 +1289,4 @@ Can be built in parallel to kits, dashboard and export; needs the item list and 
   or years instead of days; stable keys with localised labels for `choices`; apply the realm
   declaratively (keycloak-config-cli) instead of a one-time import; local Android reminders
   (phase R1) in v1.
+- To confirm: an inspection also asks the checklist questions for the parts of an item (§4.3, proposed by Claude).
