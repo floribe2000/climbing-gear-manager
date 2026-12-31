@@ -2,7 +2,10 @@ package com.floribe2000.climbinggear.client
 
 import com.floribe2000.climbinggear.contract.account.UserInfo
 import com.floribe2000.climbinggear.contract.account.UserSettings
+import com.floribe2000.climbinggear.contract.gearconfig.ChecklistQuestion
+import com.floribe2000.climbinggear.contract.gearconfig.LocalizedText
 import com.floribe2000.climbinggear.contract.gearconfig.Material
+import com.floribe2000.climbinggear.contract.gearconfig.QuestionType
 import com.floribe2000.climbinggear.contract.inventory.Category
 import com.floribe2000.climbinggear.contract.inventory.Condition
 import com.floribe2000.climbinggear.contract.inventory.GearItem
@@ -25,6 +28,19 @@ fun material(
     id: String = "4d9c1df6-55a0-4c37-9f16-b5b0d4e8a001",
     name: String = "Aluminium",
 ) = Material(id = id, name = name, updatedAt = testTime)
+
+fun question(
+    id: String = "q1",
+    text: String = "Does the gate close?",
+    category: Category = Category.CARABINER,
+) = ChecklistQuestion(
+    id = id,
+    category = category,
+    text = LocalizedText(text, "$text (de)"),
+    type = QuestionType.YES_NO,
+    failAnswer = false,
+    updatedAt = testTime,
+)
 
 fun gearItem(
     id: String,

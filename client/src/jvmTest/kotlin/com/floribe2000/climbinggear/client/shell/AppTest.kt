@@ -124,7 +124,10 @@ internal fun button(label: StringResource) = hasText(text(label)) and hasClickAc
 /** An entry of the main navigation. */
 internal fun tab(label: StringResource) = hasText(text(label)) and isSelectable()
 
-internal fun field(label: StringResource) = hasText(text(label)) and hasSetTextAction()
+internal fun field(
+    label: StringResource,
+    vararg arguments: Any,
+) = hasText(text(label, *arguments)) and hasSetTextAction()
 
 @OptIn(ExperimentalTestApi::class)
 internal fun ComposeUiTest.click(matcher: SemanticsMatcher) {

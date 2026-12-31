@@ -4,7 +4,6 @@ import androidx.lifecycle.viewModelScope
 import com.floribe2000.climbinggear.client.core.sync.SyncEngine
 import com.floribe2000.climbinggear.client.core.sync.firstOf
 import com.floribe2000.climbinggear.contract.gearconfig.Material
-import com.floribe2000.climbinggear.core.Ids
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -28,10 +27,10 @@ internal class MaterialListViewModel(
 internal class MaterialEditorViewModel(
     private val materialId: String?,
     private val repository: GearConfigRepository,
-    private val engine: SyncEngine,
+    engine: SyncEngine,
     scope: CoroutineScope,
     private val clock: Clock = Clock.System,
-) : ConfigEditorViewModel<MaterialForm>(scope) {
+) : ConfigEditorViewModel<MaterialForm>(engine, scope) {
     init {
         if (materialId == null) {
             draft = ConfigDraft(MaterialForm())
@@ -50,10 +49,11 @@ internal class MaterialEditorViewModel(
     override fun isValid(form: MaterialForm): Boolean = form.errors.isEmpty()
 
     override suspend fun store(draft: ConfigDraft<MaterialForm>) {
+        val id = materialId ?: newId
         val all = repository.materials().first()
         val material =
-            all.find { it.id == materialId } ?: Material(
-                id = materialId ?: Ids.new(),
+            all.find { it.id == id } ?: Material(
+                id = id,
                 name = "",
                 sortOrder = all.nextSortOrder(),
                 updatedAt = clock.now(),

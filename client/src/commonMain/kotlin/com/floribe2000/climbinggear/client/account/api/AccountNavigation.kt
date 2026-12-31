@@ -6,6 +6,7 @@ import androidx.navigation.compose.composable
 import com.floribe2000.climbinggear.client.account.AccountScreen
 import com.floribe2000.climbinggear.client.clubs.api.ClubAdminRoute
 import com.floribe2000.climbinggear.client.gearconfig.api.MaterialsRoute
+import com.floribe2000.climbinggear.client.gearconfig.api.QuestionCategoriesRoute
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -23,6 +24,7 @@ fun NavGraphBuilder.accountGraph(
             onBack = { navigation.popBackStack<AccountRoute>(inclusive = true) },
             onManageClubs = { navigation.navigate(ClubAdminRoute) },
             onManageMaterials = { navigation.navigate(MaterialsRoute) },
+            onManageQuestions = { navigation.navigate(QuestionCategoriesRoute) },
         )
     }
 }

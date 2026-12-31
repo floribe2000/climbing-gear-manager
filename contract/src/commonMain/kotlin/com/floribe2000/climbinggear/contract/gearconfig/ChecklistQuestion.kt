@@ -3,7 +3,6 @@ package com.floribe2000.climbinggear.contract.gearconfig
 import com.floribe2000.climbinggear.contract.inventory.Category
 import com.floribe2000.climbinggear.core.FallbackEnumSerializer
 import com.floribe2000.climbinggear.core.sync.SyncEntity
-import com.floribe2000.climbinggear.core.sync.SyncRecord
 import kotlinx.serialization.Serializable
 import kotlin.time.Instant
 
@@ -62,11 +61,11 @@ data class ChecklistQuestion(
     val type: QuestionType,
     val choices: List<QuestionChoice> = emptyList(),
     val failAnswer: Boolean? = null,
-    val sortOrder: Int = 0,
-    val archived: Boolean = false,
+    override val sortOrder: Int = 0,
+    override val archived: Boolean = false,
     override val updatedAt: Instant,
     override val deletedAt: Instant? = null,
-) : SyncRecord {
+) : ConfigRecord {
     companion object {
         val ENTITY = SyncEntity("question")
     }

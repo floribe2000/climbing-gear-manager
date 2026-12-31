@@ -22,6 +22,9 @@ import com.floribe2000.climbinggear.client.core.database.SyncStateEntity
 import com.floribe2000.climbinggear.client.core.database.sqliteDriver
 import com.floribe2000.climbinggear.client.gearconfig.MaterialDao
 import com.floribe2000.climbinggear.client.gearconfig.MaterialEntity
+import com.floribe2000.climbinggear.client.gearconfig.QuestionConverters
+import com.floribe2000.climbinggear.client.gearconfig.QuestionDao
+import com.floribe2000.climbinggear.client.gearconfig.QuestionEntity
 import com.floribe2000.climbinggear.client.inspections.InspectionConverters
 import com.floribe2000.climbinggear.client.inspections.InspectionDao
 import com.floribe2000.climbinggear.client.inspections.InspectionEntity
@@ -49,8 +52,9 @@ import com.floribe2000.climbinggear.client.inventory.KitEntity
         ClubEntity::class,
         ClubMembershipEntity::class,
         UserSettingsEntity::class,
+        QuestionEntity::class,
     ],
-    version = 5,
+    version = 6,
     autoMigrations = [
         // inventory: kits
         AutoMigration(from = 1, to = 2),
@@ -60,9 +64,11 @@ import com.floribe2000.climbinggear.client.inventory.KitEntity
         AutoMigration(from = 3, to = 4),
         // inventory: serial numbers
         AutoMigration(from = 4, to = 5),
+        // gearconfig: questions
+        AutoMigration(from = 5, to = 6),
     ],
 )
-@ColumnTypeConverters(Converters::class, InspectionConverters::class)
+@ColumnTypeConverters(Converters::class, InspectionConverters::class, QuestionConverters::class)
 @ConstructedBy(AppDatabaseConstructor::class)
 abstract class AppDatabase :
     RoomDatabase(),
@@ -70,6 +76,8 @@ abstract class AppDatabase :
     abstract fun syncDao(): SyncDao
 
     abstract fun materialDao(): MaterialDao
+
+    abstract fun questionDao(): QuestionDao
 
     abstract fun gearItemDao(): GearItemDao
 

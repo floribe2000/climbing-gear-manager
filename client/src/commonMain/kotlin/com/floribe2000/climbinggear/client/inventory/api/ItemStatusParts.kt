@@ -17,8 +17,6 @@ import com.floribe2000.climbinggear.client.core.ui.formatDate
 import com.floribe2000.climbinggear.client.core.ui.markSelected
 import com.floribe2000.climbinggear.client.core.ui.rowColors
 import com.floribe2000.climbinggear.client.core.ui.signalColors
-import com.floribe2000.climbinggear.client.inventory.categoryLabel
-import com.floribe2000.climbinggear.client.inventory.itemTitle
 import com.floribe2000.climbinggear.client.resources.Res
 import com.floribe2000.climbinggear.client.resources.inventory_next_check_row
 import com.floribe2000.climbinggear.client.resources.inventory_not_checked

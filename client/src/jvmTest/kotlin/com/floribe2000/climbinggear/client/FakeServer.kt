@@ -14,9 +14,11 @@ import com.floribe2000.climbinggear.contract.clubs.ClubDetails
 import com.floribe2000.climbinggear.contract.clubs.ClubList
 import com.floribe2000.climbinggear.contract.clubs.ClubMembership
 import com.floribe2000.climbinggear.contract.clubs.ClubsApi
+import com.floribe2000.climbinggear.contract.gearconfig.ChecklistQuestion
 import com.floribe2000.climbinggear.contract.gearconfig.GearConfigApi
 import com.floribe2000.climbinggear.contract.gearconfig.Material
 import com.floribe2000.climbinggear.contract.gearconfig.MaterialList
+import com.floribe2000.climbinggear.contract.gearconfig.QuestionList
 import com.floribe2000.climbinggear.contract.inspections.Inspection
 import com.floribe2000.climbinggear.contract.inspections.InspectionRules
 import com.floribe2000.climbinggear.contract.inventory.GearItem
@@ -182,6 +184,11 @@ class FakeServer {
             saved.forEach { put(Material.ENTITY, Material.serializer(), it) }
             return GearJson.encodeToString(MaterialList(saved))
         }
+        if (path == GearConfigApi.ADMIN_QUESTIONS_PATH) {
+            val saved = GearJson.decodeFromString<QuestionList>(body).questions.map { it.copy(updatedAt = now()) }
+            saved.forEach { put(ChecklistQuestion.ENTITY, ChecklistQuestion.serializer(), it) }
+            return GearJson.encodeToString(QuestionList(saved))
+        }
         if (path == ClubsApi.ADMIN_CLUBS_PATH) return GearJson.encodeToString(ClubList(clubs.values.toList()))
         val id = path.substringAfterLast('/')
         val change = GearJson.decodeFromString<ClubChange>(body)
@@ -204,22 +211,27 @@ class FakeServer {
     fun item(id: String): GearItem? =
         changes[GearItem.ENTITY.name to id]?.record?.let { GearJson.decodeFromJsonElement(GearItem.serializer(), it) }
 
-    fun materials(): List<Material> =
+    fun materials(): List<Material> = records(Material.ENTITY, Material.serializer()).sortedBy { it.sortOrder }
+
+    fun questions(): List<ChecklistQuestion> =
+        records(ChecklistQuestion.ENTITY, ChecklistQuestion.serializer()).sortedBy { it.sortOrder }
+
+    private fun <T : SyncRecord> records(
+        entity: SyncEntity,
+        serializer: KSerializer<T>,
+    ): List<T> =
         changes
-            .filterKeys { (entity) -> entity == Material.ENTITY.name }
+            .filterKeys { (name) -> name == entity.name }
             .values
-            .mapNotNull { change -> change.record?.let { GearJson.decodeFromJsonElement(Material.serializer(), it) } }
-            .sortedBy { it.sortOrder }
+            .mapNotNull { change -> change.record?.let { GearJson.decodeFromJsonElement(serializer, it) } }
+
+    fun put(question: ChecklistQuestion) = put(ChecklistQuestion.ENTITY, ChecklistQuestion.serializer(), question)
 
     fun put(settings: UserSettings) = put(UserSettings.ENTITY, UserSettings.serializer(), settings)
 
     fun put(kit: Kit) = put(Kit.ENTITY, Kit.serializer(), kit)
 
-    fun kits(): List<Kit> =
-        changes
-            .filterKeys { (entity) -> entity == Kit.ENTITY.name }
-            .values
-            .mapNotNull { change -> change.record?.let { GearJson.decodeFromJsonElement(Kit.serializer(), it) } }
+    fun kits(): List<Kit> = records(Kit.ENTITY, Kit.serializer())
 
     /** As if the record had never existed, for example after losing access to it. */
     fun forget(

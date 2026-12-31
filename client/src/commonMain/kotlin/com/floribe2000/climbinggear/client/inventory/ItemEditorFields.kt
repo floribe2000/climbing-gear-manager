@@ -9,6 +9,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import com.floribe2000.climbinggear.client.core.ui.ChoiceField
 import com.floribe2000.climbinggear.client.core.ui.DateField
 import com.floribe2000.climbinggear.client.core.ui.FormTextField
+import com.floribe2000.climbinggear.client.inventory.api.categoryLabel
+import com.floribe2000.climbinggear.client.inventory.api.conditionLabel
 import com.floribe2000.climbinggear.client.resources.Res
 import com.floribe2000.climbinggear.client.resources.inventory_brand
 import com.floribe2000.climbinggear.client.resources.inventory_category

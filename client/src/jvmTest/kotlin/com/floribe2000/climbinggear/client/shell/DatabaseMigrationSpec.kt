@@ -18,7 +18,7 @@ import kotlin.io.path.Path
 /** Installed apps keep their data. Above all, changes that were not sent yet must survive every update. */
 class DatabaseMigrationSpec :
     FunSpec({
-        val newestVersion = 5
+        val newestVersion = 6
 
         fun helper(file: Path) =
             MigrationTestHelper(
@@ -61,6 +61,10 @@ class DatabaseMigrationSpec :
                     .kitDao()
                     .all()
                     .first()
+                    .shouldBeEmpty()
+                database
+                    .questionDao()
+                    .ids()
                     .shouldBeEmpty()
                 database
                     .clubDao()
