@@ -3,6 +3,7 @@ package com.floribe2000.climbinggear.contract.inventory
 /** Rules for the ids printed on the tags, for example `A12` or `042`. */
 object TagIds {
     private val whitespace = Regex("""[\s\p{Z}]+""")
+    private val numbers = Regex("""[0-9]+""")
     private val chunk = Regex("""[0-9]+|[^0-9]+""")
     private val separators = Regex("""[^\p{L}\p{N}]+""")
 
@@ -13,6 +14,31 @@ object TagIds {
 
     /** Compares numbers by value, so that `A2` comes before `A10` and `A10` before `B1`. */
     val naturalOrder: Comparator<String> = Comparator(::compareNaturally)
+
+    /**
+     * Returns [count] consecutive ids for items with numbered tags, for example `A09`, `A10`, `A11`.
+     *
+     * The last number of the id counts up and keeps its leading zeros. Null if there is no number to count up.
+     */
+    fun sequence(
+        first: String,
+        count: Int,
+    ): List<String>? {
+        val start = normalise(first)
+        val number = numbers.findAll(start).lastOrNull() ?: return null
+        val before = start.take(number.range.first)
+        val after = start.drop(number.range.last + 1)
+        return generateSequence(number.value, ::increment).take(count).map { before + it + after }.toList()
+    }
+
+    /** On text, because a number on a tag can be longer than any integer type. */
+    private fun increment(number: String): String {
+        val nines = number.takeLastWhile { it == '9' }.length
+        val zeros = "0".repeat(nines)
+        if (nines == number.length) return "1$zeros"
+        val digit = number[number.length - nines - 1]
+        return number.dropLast(nines + 1) + (digit + 1) + zeros
+    }
 
     /**
      * Finds ids of [known] items in recognised text. Exact matches come first, followed by ids that only match if

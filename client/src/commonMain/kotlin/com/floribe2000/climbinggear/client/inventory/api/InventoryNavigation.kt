@@ -59,12 +59,14 @@ fun NavGraphBuilder.inventoryGraph(
         ItemEditorScreen(
             route,
             onClose = { navigation.popBackStack<ItemEditorRoute>(inclusive = true) },
-            onSaved = { id ->
-                if (route.copyOf == null) {
-                    navigation.popBackStack<ItemEditorRoute>(inclusive = true)
-                } else {
+            onSaved = { ids ->
+                when {
+                    route.copyOf == null -> navigation.popBackStack<ItemEditorRoute>(inclusive = true)
+
                     // The new item instead of the original shows that it worked, and it can be copied again.
-                    navigation.navigate(ItemRoute(id)) { popUpTo<ItemsRoute>() }
+                    ids.size == 1 -> navigation.navigate(ItemRoute(ids.single())) { popUpTo<ItemsRoute>() }
+
+                    else -> navigation.popBackStack<ItemsRoute>(inclusive = false)
                 }
             },
         )
