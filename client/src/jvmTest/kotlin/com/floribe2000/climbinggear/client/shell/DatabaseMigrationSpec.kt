@@ -18,7 +18,7 @@ import kotlin.io.path.Path
 /** Installed apps keep their data. Above all, changes that were not sent yet must survive every update. */
 class DatabaseMigrationSpec :
     FunSpec({
-        val newestVersion = 4
+        val newestVersion = 5
 
         fun helper(file: Path) =
             MigrationTestHelper(
@@ -52,7 +52,11 @@ class DatabaseMigrationSpec :
                     .syncDao()
                     .mutationsAfter(position = 0, limit = 10)
                     .map { it.op } shouldContainExactly listOf(MutationOp.UPDATE)
-                database.gearItemDao().find("i1").shouldNotBeNull()
+                database
+                    .gearItemDao()
+                    .find("i1")
+                    .shouldNotBeNull()
+                    .manufacturerSerial shouldBe null
                 database
                     .kitDao()
                     .all()

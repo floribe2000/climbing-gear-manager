@@ -188,6 +188,8 @@
     <string name="inventory_rule_unlimited">The material sets no limit from manufacture.</string>
     <string name="inventory_rules_title">Rules of the manufacturer</string>
     <string name="inventory_search">Search gear</string>
+    <string name="inventory_serial">Serial number</string>
+    <string name="inventory_serial_hint">The number from the manufacturer, not your own tag</string>
     <string name="inventory_sort_by_next_check">Next check first</string>
     <string name="inventory_status">Status</string>
     <string name="inventory_status_check_due_soon">Check soon</string>

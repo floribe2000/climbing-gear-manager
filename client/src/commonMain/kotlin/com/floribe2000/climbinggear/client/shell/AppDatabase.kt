@@ -50,7 +50,7 @@ import com.floribe2000.climbinggear.client.inventory.KitEntity
         ClubMembershipEntity::class,
         UserSettingsEntity::class,
     ],
-    version = 4,
+    version = 5,
     autoMigrations = [
         // inventory: kits
         AutoMigration(from = 1, to = 2),
@@ -58,6 +58,8 @@ import com.floribe2000.climbinggear.client.inventory.KitEntity
         AutoMigration(from = 2, to = 3),
         // account: settings
         AutoMigration(from = 3, to = 4),
+        // inventory: serial numbers
+        AutoMigration(from = 4, to = 5),
     ],
 )
 @ColumnTypeConverters(Converters::class, InspectionConverters::class)

@@ -81,6 +81,7 @@ import com.floribe2000.climbinggear.client.resources.inventory_material
 import com.floribe2000.climbinggear.client.resources.inventory_model
 import com.floribe2000.climbinggear.client.resources.inventory_retired_reason
 import com.floribe2000.climbinggear.client.resources.inventory_search
+import com.floribe2000.climbinggear.client.resources.inventory_serial
 import com.floribe2000.climbinggear.client.resources.inventory_tag_duplicate
 import com.floribe2000.climbinggear.client.resources.inventory_tag_id
 import com.floribe2000.climbinggear.client.resources.sync_changes_paused
@@ -329,6 +330,26 @@ class AppSpec :
         test("the editor says if the kit does not exist") {
             appTest(FakeServer(), openedRoute = KitEditorRoute("gone")) {
                 waitUntilAtLeastOneExists(hasText(text(Res.string.inventory_kit_not_found)), TIMEOUT)
+            }
+        }
+
+        test("a serial number can be added, but not to several items at once") {
+            val server = FakeServer()
+            server.put(gearItem("i1", tagId = "A1"))
+            appTest(server) {
+                click(hasText("A1"))
+                click(hasContentDescription(text(Res.string.inventory_edit)))
+                type(field(Res.string.inventory_serial), "21K 0034567")
+                click(button(Res.string.core_save))
+
+                waitUntilAtLeastOneExists(hasText("21K 0034567") and !hasSetTextAction(), TIMEOUT)
+                waitUntil(timeoutMillis = TIMEOUT) { server.item("i1")?.manufacturerSerial == "21K 0034567" }
+
+                click(hasContentDescription(text(Res.string.core_back)))
+                click(hasContentDescription(text(Res.string.inventory_add)))
+                waitUntilAtLeastOneExists(field(Res.string.inventory_serial), TIMEOUT)
+                onNode(field(Res.string.inventory_count)).performTextReplacement("2")
+                waitUntilDoesNotExist(field(Res.string.inventory_serial), TIMEOUT)
             }
         }
 
