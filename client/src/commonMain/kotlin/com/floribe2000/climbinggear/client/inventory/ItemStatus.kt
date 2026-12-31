@@ -26,17 +26,17 @@ internal class LocalItemStatuses(
     private val materials: MaterialQueries,
     private val today: Today,
 ) : ItemStatuses {
-    override fun itemsWithStatus() = itemsWithStatus(inventory, materials, today)
+    override fun itemsWithStatus() = itemsWithStatus(inventory.items(), materials, today)
 }
 
-/** All items with everything that follows from their material and from the day. */
+/** The [items] with everything that follows from their material and from the day. */
 internal fun itemsWithStatus(
-    inventory: InventoryRepository,
+    items: Flow<List<GearItem>>,
     materials: MaterialQueries,
     today: Today,
 ): Flow<List<ItemWithStatus>> =
-    combine(inventory.items(), materials.materials(), today.updates()) { items, allMaterials, date ->
-        items.map { it.withStatus(allMaterials, date) }
+    combine(items, materials.materials(), today.updates()) { all, allMaterials, date ->
+        all.map { it.withStatus(allMaterials, date) }
     }
 
 internal fun GearItem.withStatus(

@@ -23,7 +23,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.floribe2000.climbinggear.client.clubs.api.OwnerNote
 import com.floribe2000.climbinggear.client.core.ui.ConfirmDialog
+import com.floribe2000.climbinggear.client.core.ui.Loading
 import com.floribe2000.climbinggear.client.core.ui.Screen
 import com.floribe2000.climbinggear.client.core.ui.formatDate
 import com.floribe2000.climbinggear.client.inspections.api.ItemInspections
@@ -31,7 +33,6 @@ import com.floribe2000.climbinggear.client.inventory.api.ItemWithStatus
 import com.floribe2000.climbinggear.client.inventory.api.StatusChip
 import com.floribe2000.climbinggear.client.resources.Res
 import com.floribe2000.climbinggear.client.resources.core_delete
-import com.floribe2000.climbinggear.client.resources.core_loading
 import com.floribe2000.climbinggear.client.resources.ic_copy
 import com.floribe2000.climbinggear.client.resources.ic_delete
 import com.floribe2000.climbinggear.client.resources.ic_edit
@@ -101,7 +102,7 @@ internal fun ItemDetailScreen(
         ) {
             when {
                 row != null -> ItemDetails(row, state.kits, state.hasDuplicateTag)
-                state.isLoading -> Text(stringResource(Res.string.core_loading))
+                state.isLoading -> Loading()
                 else -> Text(stringResource(Res.string.inventory_not_found))
             }
         }
@@ -129,6 +130,7 @@ private fun ItemDetails(
         Text(itemTitle(item), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
         StatusChip(row.status)
     }
+    OwnerNote(item.owner)
     if (hasDuplicateTag) Warning(stringResource(Res.string.inventory_tag_duplicate))
     if (row.isMissingData) Warning(stringResource(Res.string.inventory_missing_data))
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

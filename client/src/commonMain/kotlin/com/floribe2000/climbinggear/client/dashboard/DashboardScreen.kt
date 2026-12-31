@@ -19,6 +19,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -28,6 +29,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.floribe2000.climbinggear.client.clubs.api.InventorySwitcher
 import com.floribe2000.climbinggear.client.core.ui.Loading
 import com.floribe2000.climbinggear.client.core.ui.Message
 import com.floribe2000.climbinggear.client.core.ui.RefreshableList
@@ -56,13 +58,15 @@ private const val PREVIEW_SIZE = 5
 @Composable
 internal fun DashboardScreen(
     onOpenItem: (id: String) -> Unit,
-    onAddItem: () -> Unit,
+    onAddItem: (clubId: String?) -> Unit,
     actions: @Composable () -> Unit,
 ) {
     val viewModel = koinViewModel<DashboardViewModel>()
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val list = rememberLazyListState()
-    var selected by rememberSaveable { mutableStateOf<DerivedStatus?>(null) }
+    val owner by viewModel.owner.collectAsStateWithLifecycle()
+    // Another inventory starts from the top and with everything that is urgent.
+    val list = key(owner) { rememberLazyListState() }
+    var selected by rememberSaveable(owner) { mutableStateOf<DerivedStatus?>(null) }
     val open = state.sections.find { it.status == selected }
     LaunchedEffect(state.isLoading, open) {
         // The last item of the chosen section was checked, for example.
@@ -74,13 +78,14 @@ internal fun DashboardScreen(
         // Otherwise the shorter list could start below its most urgent items.
         list.requestScrollToItem(0)
     }
-    Screen(title = stringResource(Res.string.app_name), onBack = null, actions = { actions() }) {
+    val title = stringResource(Res.string.app_name)
+    Screen(title, onBack = null, titleContent = { InventorySwitcher(title) }, actions = { actions() }) {
         RefreshableList(state.isLoading, state.sync.isSyncing, viewModel::refresh, list) {
             if (state.isLoading) {
                 item { Loading() }
                 return@RefreshableList
             }
-            item { Summary(state, onAddItem) }
+            item { Summary(state, onAddItem = { onAddItem(owner.clubId) }) }
             if (state.sections.isEmpty()) return@RefreshableList
             item {
                 Counts(

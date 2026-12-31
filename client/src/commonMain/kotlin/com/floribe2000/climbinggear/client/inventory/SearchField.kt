@@ -1,7 +1,6 @@
 package com.floribe2000.climbinggear.client.inventory
 
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
@@ -10,7 +9,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.floribe2000.climbinggear.client.resources.Res
 import com.floribe2000.climbinggear.client.resources.core_clear
-import com.floribe2000.climbinggear.client.resources.ic_add
 import com.floribe2000.climbinggear.client.resources.ic_close
 import com.floribe2000.climbinggear.client.resources.ic_search
 import com.floribe2000.climbinggear.client.resources.inventory_search
@@ -38,13 +36,3 @@ internal fun SearchField(
         modifier = Modifier.fillMaxWidth(),
     )
 }
-
-@Composable
-internal fun AddButton(
-    label: String,
-    onClick: () -> Unit,
-) = ExtendedFloatingActionButton(
-    onClick = onClick,
-    icon = { Icon(painterResource(Res.drawable.ic_add), contentDescription = label) },
-    text = { Text(label) },
-)

@@ -2,11 +2,13 @@ package com.floribe2000.climbinggear.client.dashboard
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.floribe2000.climbinggear.client.clubs.api.Inventories
 import com.floribe2000.climbinggear.client.core.sync.SyncEngine
 import com.floribe2000.climbinggear.client.core.sync.SyncState
 import com.floribe2000.climbinggear.client.inventory.api.ItemStatuses
 import com.floribe2000.climbinggear.client.inventory.api.ItemWithStatus
 import com.floribe2000.climbinggear.contract.inventory.DerivedStatus
+import com.floribe2000.climbinggear.core.ownership.OwnerRef
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -36,12 +38,15 @@ internal data class DashboardState(
 
 internal class DashboardViewModel(
     statuses: ItemStatuses,
+    inventories: Inventories,
     private val engine: SyncEngine,
     scope: CoroutineScope,
 ) : ViewModel(scope) {
     val state: StateFlow<DashboardState> =
         combine(statuses.itemsWithStatus(), engine.canEdit, engine.state, ::DashboardState)
             .stateIn(viewModelScope, SharingStarted.Eagerly, DashboardState())
+
+    val owner: StateFlow<OwnerRef> = inventories.chosen
 
     fun refresh() = engine.requestSync()
 }

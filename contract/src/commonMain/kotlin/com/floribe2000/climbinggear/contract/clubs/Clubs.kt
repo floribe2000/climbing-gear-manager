@@ -23,7 +23,7 @@ data class Club(
     companion object {
         val ENTITY = SyncEntity("club")
 
-        private const val MAX_NAME_LENGTH = 100
+        const val MAX_NAME_LENGTH = 100
 
         /** Whether a club can have this name. Spaces around it have to be removed before. */
         fun isValidName(name: String): Boolean =

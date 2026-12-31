@@ -38,8 +38,11 @@ interface KitDao {
     @Query("SELECT * FROM kit WHERE id = :id")
     suspend fun find(id: String): KitEntity?
 
-    @Query("SELECT id FROM kit")
-    suspend fun ids(): List<String>
+    @Query("SELECT id FROM kit WHERE ownerType = :ownerType AND ownerId = :ownerId")
+    suspend fun ids(
+        ownerType: OwnerType,
+        ownerId: String,
+    ): List<String>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun save(kit: KitEntity)

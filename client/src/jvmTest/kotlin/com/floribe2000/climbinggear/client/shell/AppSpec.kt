@@ -6,6 +6,7 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
@@ -44,10 +45,19 @@ import com.floribe2000.climbinggear.client.material
 import com.floribe2000.climbinggear.client.resources.Res
 import com.floribe2000.climbinggear.client.resources.account_login
 import com.floribe2000.climbinggear.client.resources.account_logout
+import com.floribe2000.climbinggear.client.resources.account_manage_clubs
+import com.floribe2000.climbinggear.client.resources.account_sync_now
 import com.floribe2000.climbinggear.client.resources.account_title
+import com.floribe2000.climbinggear.client.resources.clubs_add
+import com.floribe2000.climbinggear.client.resources.clubs_edit_title
+import com.floribe2000.climbinggear.client.resources.clubs_name
+import com.floribe2000.climbinggear.client.resources.clubs_name_invalid
+import com.floribe2000.climbinggear.client.resources.clubs_own_gear
+import com.floribe2000.climbinggear.client.resources.clubs_owner
 import com.floribe2000.climbinggear.client.resources.core_all
 import com.floribe2000.climbinggear.client.resources.core_back
 import com.floribe2000.climbinggear.client.resources.core_delete
+import com.floribe2000.climbinggear.client.resources.core_discard_action
 import com.floribe2000.climbinggear.client.resources.core_save
 import com.floribe2000.climbinggear.client.resources.dashboard_add
 import com.floribe2000.climbinggear.client.resources.dashboard_all_fine
@@ -69,7 +79,6 @@ import com.floribe2000.climbinggear.client.resources.inventory_condition_retired
 import com.floribe2000.climbinggear.client.resources.inventory_copy
 import com.floribe2000.climbinggear.client.resources.inventory_count
 import com.floribe2000.climbinggear.client.resources.inventory_count_result
-import com.floribe2000.climbinggear.client.resources.inventory_discard_action
 import com.floribe2000.climbinggear.client.resources.inventory_edit
 import com.floribe2000.climbinggear.client.resources.inventory_empty
 import com.floribe2000.climbinggear.client.resources.inventory_error_required
@@ -94,6 +103,7 @@ import com.floribe2000.climbinggear.client.resources.inventory_tag_duplicate
 import com.floribe2000.climbinggear.client.resources.inventory_tag_id
 import com.floribe2000.climbinggear.client.resources.sync_changes_paused
 import com.floribe2000.climbinggear.client.testUser
+import com.floribe2000.climbinggear.contract.account.Roles
 import com.floribe2000.climbinggear.contract.account.UserInfo
 import com.floribe2000.climbinggear.contract.export.GearExport
 import com.floribe2000.climbinggear.contract.gearconfig.Material
@@ -102,6 +112,7 @@ import com.floribe2000.climbinggear.contract.inventory.Condition
 import com.floribe2000.climbinggear.contract.inventory.GearItem
 import com.floribe2000.climbinggear.core.GearJson
 import com.floribe2000.climbinggear.core.Ids
+import com.floribe2000.climbinggear.core.ownership.OwnerRef
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
@@ -126,13 +137,14 @@ import kotlin.time.Clock
 
 private class FakeAuthSession(
     signedIn: Boolean,
+    private val user: UserInfo = testUser,
 ) : AuthSession,
     UserUpdates {
     override val state =
-        MutableStateFlow<AuthState>(if (signedIn) AuthState.SignedIn(testUser) else AuthState.SignedOut())
+        MutableStateFlow<AuthState>(if (signedIn) AuthState.SignedIn(user) else AuthState.SignedOut())
 
     override suspend fun login() {
-        state.value = AuthState.SignedIn(testUser)
+        state.value = AuthState.SignedIn(user)
     }
 
     override suspend fun logout() {
@@ -172,12 +184,13 @@ class AppSpec :
             signedIn: Boolean = true,
             onlineOnly: Boolean = true,
             openedRoute: Any? = ItemsRoute,
+            user: UserInfo = testUser,
             files: FileSharing = FileSharing { },
             test: suspend ComposeUiTest.(FakeAuthSession) -> Unit,
         ) {
             server.put(Material.ENTITY, Material.serializer(), material())
             val scope = CoroutineScope(Job() + Dispatchers.Main)
-            val session = FakeAuthSession(signedIn)
+            val session = FakeAuthSession(signedIn, user)
             val container = AppContainer(platform(server, session, onlineOnly, files), scope)
             try {
                 runComposeUiTest {
@@ -189,6 +202,14 @@ class AppSpec :
                 scope.cancel()
             }
         }
+
+        fun serverWithClub() =
+            FakeServer().apply {
+                put(gearItem("i1", tagId = "M1"))
+                addClub("club", name = "Alpine club")
+                put(gearItem("i2", tagId = "S1", owner = OwnerRef.club("club")))
+                join("club")
+            }
 
         test("a user can sign in, add an item, check it and sign out") {
             val server = FakeServer()
@@ -245,7 +266,7 @@ class AppSpec :
                 type(field(Res.string.inventory_tag_id), "A1")
 
                 click(hasContentDescription(text(Res.string.core_back)))
-                click(button(Res.string.inventory_discard_action))
+                click(button(Res.string.core_discard_action))
 
                 waitUntilAtLeastOneExists(hasText(text(Res.string.inventory_empty)), TIMEOUT)
             }
@@ -606,6 +627,26 @@ class AppSpec :
             }
         }
 
+        test("the export contains the gear of the chosen inventory only") {
+            val shared = mutableListOf<SharedFile>()
+            appTest(serverWithClub(), files = { shared += it }) {
+                suspend fun export(): GearExport {
+                    shared.clear()
+                    click(hasContentDescription(text(Res.string.account_title)))
+                    click(button(Res.string.export_action))
+                    waitUntil(timeoutMillis = TIMEOUT) { shared.isNotEmpty() }
+                    click(hasContentDescription(text(Res.string.core_back)))
+                    return GearJson.decodeFromString(shared.single().content)
+                }
+                waitUntilAtLeastOneExists(button(Res.string.clubs_own_gear), TIMEOUT)
+                export().items.map { it.tagId } shouldBe listOf("M1")
+
+                click(button(Res.string.clubs_own_gear))
+                click(hasText("Alpine club") and hasClickAction())
+                export().items.map { it.tagId } shouldBe listOf("S1")
+            }
+        }
+
         test("nothing can be exported before all gear has arrived") {
             val server = FakeServer()
             server.put(gearItem("i1", tagId = "A1"))
@@ -643,6 +684,133 @@ class AppSpec :
                 waitUntilAtLeastOneExists(hasText(text(Res.string.inventory_empty)), TIMEOUT)
 
                 onNode(hasText("A1")).assertDoesNotExist()
+            }
+        }
+
+        test("a member of a club can switch to its gear and add something there") {
+            val server = FakeServer()
+            server.put(gearItem("i1", tagId = "M1"))
+            server.addClub("club", name = "Alpine club")
+            server.put(gearItem("i2", tagId = "S1", owner = OwnerRef.club("club")))
+            server.join("club")
+            appTest(server) {
+                type(hasSetTextAction() and hasText(text(Res.string.inventory_search)), "m")
+                onNode(hasText("S1")).assertDoesNotExist()
+
+                // The choice is the same everywhere, and the search of the other inventory does not stay.
+                click(tab(Res.string.dashboard_title))
+                click(button(Res.string.clubs_own_gear))
+                click(hasText("Alpine club") and hasClickAction())
+                click(tab(Res.string.inventory_items_title))
+                waitUntilAtLeastOneExists(hasText("S1"), TIMEOUT)
+                onNode(hasText("M1")).assertDoesNotExist()
+
+                click(hasContentDescription(text(Res.string.inventory_add)))
+                waitUntilAtLeastOneExists(hasText(text(Res.string.clubs_owner, "Alpine club")), TIMEOUT)
+                // Another inventory may use the same tag.
+                type(field(Res.string.inventory_tag_id), "M1")
+                choose(Res.string.inventory_category, text(Res.string.inventory_category_rope))
+                choose(Res.string.inventory_material, material().name)
+                onNode(hasText(text(Res.string.inventory_tag_duplicate))).assertDoesNotExist()
+                click(button(Res.string.core_save))
+                waitUntil(timeoutMillis = TIMEOUT) { server.pushed.isNotEmpty() }
+                val id =
+                    server.pushed
+                        .single()
+                        .single()
+                        .recordId
+                server.item(id)?.owner shouldBe OwnerRef.club("club")
+
+                server.leave("club")
+                click(hasContentDescription(text(Res.string.account_title)))
+                click(button(Res.string.account_sync_now))
+                click(hasContentDescription(text(Res.string.core_back)))
+                waitUntilDoesNotExist(hasText("S1"), TIMEOUT)
+                waitUntilDoesNotExist(button(Res.string.clubs_own_gear), TIMEOUT)
+            }
+        }
+
+        test("a copy stays in the club of the original, and the list shows that club afterwards") {
+            val server = serverWithClub()
+            appTest(server, openedRoute = ItemEditorRoute(copyOf = "i2")) {
+                type(field(Res.string.inventory_tag_id), "S1")
+                waitUntilAtLeastOneExists(hasText(text(Res.string.inventory_tag_duplicate)), TIMEOUT)
+                onNode(field(Res.string.inventory_tag_id)).performTextReplacement("N1")
+                click(button(Res.string.core_save))
+                waitUntilAtLeastOneExists(button(Res.string.inspections_check_action), TIMEOUT)
+                waitUntil(timeoutMillis = TIMEOUT) { server.pushed.isNotEmpty() }
+                val id =
+                    server.pushed
+                        .single()
+                        .single()
+                        .recordId
+                server.item(id)?.owner shouldBe OwnerRef.club("club")
+
+                click(hasContentDescription(text(Res.string.core_back)))
+                waitUntilAtLeastOneExists(hasText("N1"), TIMEOUT)
+                onNode(hasText("S1")).assertExists()
+                onNode(hasText("M1")).assertDoesNotExist()
+            }
+        }
+
+        test("a kit of a club can only contain items of the club") {
+            val server = serverWithClub()
+            appTest(server, openedRoute = KitEditorRoute(clubId = "club")) {
+                type(field(Res.string.inventory_kit_name), "Ropes")
+                click(hasText("S1"))
+                onNode(hasText("M1")).assertDoesNotExist()
+                click(button(Res.string.core_save))
+
+                waitUntil(timeoutMillis = TIMEOUT) { server.kits().isNotEmpty() }
+                server.kits().single().run { owner to itemIds } shouldBe (OwnerRef.club("club") to listOf("i2"))
+            }
+        }
+
+        test("the first page shows everything urgent again after switching to another inventory") {
+            val server = serverWithClub()
+            (1..6).forEach { server.put(gearItem("d$it", tagId = "A$it", condition = Condition.DAMAGED)) }
+            appTest(server, openedRoute = null) {
+                click(hasText(text(Res.string.dashboard_show_all, 6)))
+                waitUntilAtLeastOneExists(hasText("A6"), TIMEOUT)
+
+                click(button(Res.string.clubs_own_gear))
+                click(hasText("Alpine club") and hasClickAction())
+                waitUntilDoesNotExist(hasText("A6"), TIMEOUT)
+                click(hasText("Alpine club") and hasClickAction())
+                click(button(Res.string.clubs_own_gear))
+
+                waitUntilAtLeastOneExists(hasText(text(Res.string.dashboard_show_all, 6)), TIMEOUT)
+                onNode(hasText("A6")).assertDoesNotExist()
+            }
+        }
+
+        test("an admin can create a club and choose its members") {
+            val server = FakeServer()
+            appTest(server, user = testUser.copy(roles = setOf(Roles.ADMIN))) {
+                click(hasContentDescription(text(Res.string.account_title)))
+                click(button(Res.string.account_manage_clubs))
+                click(hasContentDescription(text(Res.string.clubs_add)))
+                click(button(Res.string.core_save))
+                waitUntilAtLeastOneExists(hasText(text(Res.string.clubs_name_invalid)), TIMEOUT)
+                type(field(Res.string.clubs_name), "Alpine club")
+                click(hasText(testUser.username) and isToggleable())
+                click(button(Res.string.core_save))
+                waitUntilDoesNotExist(field(Res.string.clubs_name), TIMEOUT)
+                click(hasText("Alpine club"))
+                waitUntilAtLeastOneExists(hasText(text(Res.string.clubs_edit_title)), TIMEOUT)
+                onNode(hasText(testUser.username) and isToggleable()).assertIsOn()
+
+                repeat(times = 3) { click(hasContentDescription(text(Res.string.core_back))) }
+                click(button(Res.string.clubs_own_gear))
+                waitUntilAtLeastOneExists(hasText("Alpine club"), TIMEOUT)
+            }
+        }
+
+        test("nobody else is offered to manage clubs") {
+            appTest {
+                click(hasContentDescription(text(Res.string.account_title)))
+                waitUntilAtLeastOneExists(button(Res.string.account_logout), TIMEOUT)
+                onNode(button(Res.string.account_manage_clubs)).assertDoesNotExist()
             }
         }
 

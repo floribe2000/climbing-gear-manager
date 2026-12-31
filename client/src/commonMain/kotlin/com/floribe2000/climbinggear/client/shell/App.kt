@@ -38,6 +38,8 @@ import com.floribe2000.climbinggear.client.account.api.AccountRoute
 import com.floribe2000.climbinggear.client.account.api.AuthState
 import com.floribe2000.climbinggear.client.account.api.LoginScreen
 import com.floribe2000.climbinggear.client.account.api.accountGraph
+import com.floribe2000.climbinggear.client.clubs.api.KeepChosenInventory
+import com.floribe2000.climbinggear.client.clubs.api.clubGraph
 import com.floribe2000.climbinggear.client.core.sync.SyncEngine
 import com.floribe2000.climbinggear.client.core.sync.SyncNotice
 import com.floribe2000.climbinggear.client.core.ui.GearTheme
@@ -109,6 +111,7 @@ private fun SignedInApp(
     }
     SyncNotices(engine, snackbars)
     WithSession(session) {
+        KeepChosenInventory()
         val navigation = rememberNavController()
         Column(Modifier.fillMaxSize()) {
             // The banner and the main navigation already keep their distance from the navigation bar of the system.
@@ -123,6 +126,7 @@ private fun SignedInApp(
                     dashboardGraph(navigation, actions = accountButton)
                     inventoryGraph(navigation, listActions = accountButton)
                     accountGraph(navigation, container.platform.versionName)
+                    clubGraph(navigation)
                 }
                 SnackbarHost(snackbars, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
             }

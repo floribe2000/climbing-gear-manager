@@ -23,7 +23,7 @@ fun NavGraphBuilder.dashboardGraph(
     composable<DashboardRoute> {
         DashboardScreen(
             onOpenItem = { navigation.navigate(ItemRoute(it)) },
-            onAddItem = { navigation.navigate(ItemEditorRoute()) },
+            onAddItem = { clubId -> navigation.navigate(ItemEditorRoute(clubId = clubId)) },
             actions = actions,
         )
     }

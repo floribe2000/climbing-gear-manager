@@ -3,6 +3,8 @@ package com.floribe2000.climbinggear.client.export
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import co.touchlab.kermit.Logger
+import com.floribe2000.climbinggear.client.clubs.api.ClubInventory
+import com.floribe2000.climbinggear.client.clubs.api.Inventories
 import com.floribe2000.climbinggear.client.core.sync.SyncEngine
 import com.floribe2000.climbinggear.client.core.ui.Today
 import com.floribe2000.climbinggear.client.gearconfig.api.MaterialQueries
@@ -18,6 +20,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -35,11 +38,17 @@ internal class ExportViewModel(
     private val materials: MaterialQueries,
     private val files: FileSharing,
     private val today: Today,
+    inventories: Inventories,
     engine: SyncEngine,
     scope: CoroutineScope,
 ) : ViewModel(scope) {
     private val currentState = MutableStateFlow(ExportState.READY)
     val state: StateFlow<ExportState> = currentState.asStateFlow()
+
+    /** The club whose gear is exported, or null for the user's own gear. */
+    val club: StateFlow<ClubInventory?> =
+        combine(inventories.chosen, inventories.clubs) { chosen, clubs -> clubs.find { it.id == chosen.clubId } }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     /** Before the first synchronisation has finished, the file would lack a part of the gear without saying so. */
     val isComplete: StateFlow<Boolean> =

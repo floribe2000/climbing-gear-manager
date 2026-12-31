@@ -10,8 +10,11 @@
     <string name="core_collapse">Collapse</string>
     <string name="core_decimal_separator">.</string>
     <string name="core_delete">Delete</string>
+    <string name="core_discard_action">Discard</string>
+    <string name="core_discard_explanation">Your changes have not been saved.</string>
+    <string name="core_discard_title">Discard changes?</string>
     <string name="core_expand">Expand</string>
-    <string name="core_loading">Loading your gear…</string>
+    <string name="core_loading">Loading…</string>
     <string name="core_none">None</string>
     <string name="core_ok">OK</string>
     <string name="core_retry">Try again</string>
@@ -19,7 +22,7 @@
 
     <string name="sync_changes_paused">No connection to the server. You can read everything, but not change anything.</string>
     <string name="sync_failed">Synchronisation failed. The app will try again.</string>
-    <string name="sync_notice_overwrote">Your change replaced a newer one from another device.</string>
+    <string name="sync_notice_overwrote">Your change replaced a newer one from another device or club member.</string>
     <string name="sync_notice_rejected">The server refused a change. You can find details in your account.</string>
     <string name="sync_offline">Offline. Your changes are saved on this device and sent later.</string>
     <string name="sync_session_expired">Your session has expired.</string>
@@ -32,6 +35,7 @@
     <string name="account_logout">Sign out</string>
     <string name="account_logout_pending">Some changes have not reached the server yet. They stay on this device and are sent when you sign in again with the same account.</string>
     <string name="account_logout_pending_web">Some changes have not reached the server yet. They are lost if you sign out now.</string>
+    <string name="account_manage_clubs">Manage clubs</string>
     <string name="account_never_synced">Not synchronised yet</string>
     <string name="account_pending_changes">Changes waiting to be sent: %1$d</string>
     <string name="account_problem_expired">Your session has expired. Please sign in again.</string>
@@ -53,6 +57,22 @@
     <string name="account_synced_at">Last synchronised: %1$s</string>
     <string name="account_syncing">Synchronising…</string>
     <string name="account_title">Account</string>
+
+    <string name="clubs_add">Add club</string>
+    <string name="clubs_edit_title">Edit club</string>
+    <string name="clubs_empty">There are no clubs yet.</string>
+    <string name="clubs_left">Belongs to a club that is not available to you</string>
+    <string name="clubs_load_failed">The clubs could not be loaded. This page needs a connection to the server, and only admins can use it.</string>
+    <string name="clubs_member_count">Members: %1$d</string>
+    <string name="clubs_members">Members</string>
+    <string name="clubs_members_hint">Members can see, change and check all gear of the club. Only people who have signed in at least once are listed.</string>
+    <string name="clubs_name">Name</string>
+    <string name="clubs_name_invalid">Please enter a name.</string>
+    <string name="clubs_own_gear">My gear</string>
+    <string name="clubs_owner">Club: %1$s</string>
+    <string name="clubs_save_failed">The club was not saved. Please check your connection and try again.</string>
+    <string name="clubs_switch">Choose whose gear is shown</string>
+    <string name="clubs_title">Clubs</string>
 
     <string name="inspections_check_action">Mark as checked</string>
     <string name="inspections_check_damaged">This item is marked as damaged. Only continue if it has been repaired. Its condition changes to good.</string>
@@ -102,15 +122,12 @@
     <string name="inventory_count">Number of items</string>
     <string name="inventory_count_hint">More than one creates identical items with consecutive tag IDs.</string>
     <string name="inventory_count_result">Creates %1$s to %2$s</string>
-    <string name="inventory_delete_explanation">Delete %1$s? It disappears from all your devices.</string>
+    <string name="inventory_delete_explanation">Delete %1$s? It disappears from all devices.</string>
     <string name="inventory_delete_title">Delete item</string>
-    <string name="inventory_discard_action">Discard</string>
-    <string name="inventory_discard_explanation">Your changes have not been saved.</string>
-    <string name="inventory_discard_title">Discard changes?</string>
     <string name="inventory_edit">Edit</string>
     <string name="inventory_editor_add_title">New item</string>
     <string name="inventory_editor_edit_title">Edit item</string>
-    <string name="inventory_empty">You have not added any gear yet.</string>
+    <string name="inventory_empty">There is no gear here yet.</string>
     <string name="inventory_error_invalid">Please check this value.</string>
     <string name="inventory_error_number">Please enter a number from %1$d to %2$d.</string>
     <string name="inventory_error_required">Please fill in this field.</string>
@@ -163,7 +180,7 @@
     <string name="inventory_rule_of_material">Leave it empty to use the value of the material: %1$d</string>
     <string name="inventory_rule_unlimited">The material sets no limit from manufacture.</string>
     <string name="inventory_rules_title">Rules of the manufacturer</string>
-    <string name="inventory_search">Search your gear</string>
+    <string name="inventory_search">Search gear</string>
     <string name="inventory_sort_by_next_check">Next check first</string>
     <string name="inventory_status">Status</string>
     <string name="inventory_status_check_due_soon">Check soon</string>
@@ -180,17 +197,18 @@
     <string name="inventory_tag_id">Tag ID</string>
     <string name="inventory_unknown_material">Unknown material</string>
 
-    <string name="dashboard_add">Add your first item</string>
-    <string name="dashboard_all_fine">All of your gear is fine.</string>
-    <string name="dashboard_empty">You have not entered any gear yet.</string>
-    <string name="dashboard_incomplete">Your gear could not be loaded completely, so something may be missing here.</string>
+    <string name="dashboard_add">Add the first item</string>
+    <string name="dashboard_all_fine">All gear here is fine.</string>
+    <string name="dashboard_empty">There is no gear here yet.</string>
+    <string name="dashboard_incomplete">The gear could not be loaded completely, so something may be missing here.</string>
     <string name="dashboard_next_check">The next check is due on %1$s: %2$s</string>
-    <string name="dashboard_none_in_use">None of your gear is in use any more.</string>
+    <string name="dashboard_none_in_use">None of the gear here is in use any more.</string>
     <string name="dashboard_show_all">Show all (%1$d)</string>
     <string name="dashboard_title">Overview</string>
 
     <string name="export_action">Export data</string>
     <string name="export_explanation">Put all of your gear, kits and checks into a file that other programs can read as well (JSON).</string>
+    <string name="export_explanation_club">Put all gear, kits and checks of the club “%1$s” into a file that other programs can read as well (JSON). To export your own gear, switch to it first.</string>
     <string name="export_failed">The file could not be created. Please try again.</string>
     <string name="export_title">Your data</string>
 </resources>

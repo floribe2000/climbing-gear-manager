@@ -1,6 +1,7 @@
 package com.floribe2000.climbinggear.client.core.sync
 
 import com.floribe2000.climbinggear.core.GearJson
+import com.floribe2000.climbinggear.core.ownership.OwnerRef
 import com.floribe2000.climbinggear.core.sync.SyncEntity
 import com.floribe2000.climbinggear.core.sync.SyncRecord
 import kotlinx.serialization.KSerializer
@@ -15,8 +16,8 @@ abstract class SyncHandler<T : SyncRecord>(
     /** Inserts or replaces the local copy. */
     protected abstract suspend fun save(record: T)
 
-    /** The ids of all local copies. */
-    abstract suspend fun localIds(): List<String>
+    /** The ids of the local copies that come from the stream of [owner]. The user's stream also has the shared ones. */
+    abstract suspend fun localIds(owner: OwnerRef): List<String>
 
     /** Removes the local copy, if there is one. */
     abstract suspend fun remove(id: String)
