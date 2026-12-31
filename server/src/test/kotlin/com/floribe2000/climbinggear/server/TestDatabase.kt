@@ -2,17 +2,12 @@ package com.floribe2000.climbinggear.server
 
 import com.floribe2000.climbinggear.server.core.database.GearDatabase
 import org.testcontainers.postgresql.PostgreSQLContainer
-import org.testcontainers.utility.DockerImageName
 import java.sql.DriverManager
 
 /** One Postgres for the whole test run. Tests stay apart by using a new user each. */
 object TestDatabase {
     private val container by lazy {
-        val image =
-            DockerImageName
-                .parse("public.ecr.aws/docker/library/postgres:18.7-alpine")
-                .asCompatibleSubstituteFor("postgres")
-        PostgreSQLContainer(image).apply { start() }
+        PostgreSQLContainer("postgres:18.7-alpine").apply { start() }
     }
 
     val shared: GearDatabase by lazy { GearDatabase.open(jdbcUrl()) }

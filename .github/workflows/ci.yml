@@ -71,10 +71,37 @@ jobs:
         with:
           persist-credentials: false
       - uses: $/.github/actions/server-image-files
-      - name: Sign in to the registry
-        env:
-          TOKEN: ${{ github.token }}
-        run: echo "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
       # The default builder cannot build for two platforms at once.
-      - run: docker buildx create --use
-      - run: scripts/ci/publish-image.sh "ghcr.io/$GITHUB_REPOSITORY/server"
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      # A second run of an older commit must not move edge back.
+      - id: main
+        shell: bash # stops if git fails
+        run: |
+          newest=$(git ls-remote origin refs/heads/main | cut -f1)
+          if [ "$newest" = "$GITHUB_SHA" ]; then echo "newest=true" >> "$GITHUB_OUTPUT"; fi
+      # The deployment uses main-<commit>. Its priority also makes it the version in the labels.
+      - id: metadata
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ghcr.io/${{ github.repository }}/server
+          tags: |
+            type=sha,prefix=main-,format=long,priority=1000
+            type=raw,value=edge,enable=${{ steps.main.outputs.newest == 'true' }}
+          labels: |
+            org.opencontainers.image.title=Climbing Gear Manager server
+            org.opencontainers.image.description=API and web app
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        env:
+          DOCKER_BUILD_RECORD_UPLOAD: "false" # the log is enough
+        with:
+          context: .
+          file: server/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.metadata.outputs.tags }}
+          labels: ${{ steps.metadata.outputs.labels }}

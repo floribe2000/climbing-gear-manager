@@ -25,9 +25,10 @@ Principles:
   `release.yml` and `nightly.yml` only decide *which* jobs run and what happens afterwards.
 - Least-privilege `permissions:` per job; `GITHUB_TOKEN` only, except the Android signing
   keystore and a bot token for opening the prod promotion PR.
-- The repository only allows actions from GitHub, `gradle/actions/*` and `google-github-actions/auth`. A workflow that
-  uses any other action does not start at all (`startup_failure`), so test reports, the emulator, the
-  check for Android changes and publishing the image are scripts in `scripts/ci/`. The release jobs below need the
+- The repository only allows actions from GitHub, `gradle/actions/*`, `google-github-actions/auth` and four from Docker
+  (`login-action`, `setup-buildx-action`, `metadata-action`, `build-push-action`), each allowed by name. A
+  workflow that uses any other action does not start at all (`startup_failure`), so test reports, the emulator and the
+  check for Android changes are scripts in `scripts/ci/`. The release jobs below need the
   actions of others: allow them in the repository settings before those jobs are added, or replace them with scripts.
 - Actions are pinned to a full commit SHA, which the repository settings require (Renovate updates the pins); the snippets below
   show version tags for readability. Write permissions go to the single job that needs them, not
@@ -109,11 +110,12 @@ jobs:
       profile: ${{ inputs.profile || ((github.event_name == 'pull_request' || github.ref == 'refs/heads/main') && 'full') || 'quick' }}
     permissions: { contents: read }
 
-  publish-image:                       # scripts/ci/publish-image.sh packs the same build results for amd64 and arm64 and pushes them
+  publish-image:                       # docker/build-push-action packs the same build results for amd64 and arm64 and pushes them
     needs: build
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     permissions: { contents: read, packages: write }
-    # tags: ghcr.io/${{ github.repository }}/server:edge and :main-${{ github.sha }}
+    # tags: ghcr.io/${{ github.repository }}/server:main-${{ github.sha }}, and :edge if this is still the newest
+    # commit on main, so that a second run of an older one does not move edge back
 
   roll-staging:
     needs: publish-image
@@ -312,22 +314,11 @@ Rules that keep it free:
 - **No larger runners, no paid runner labels** anywhere in the workflows (`actionlint` plus a
   small workflow-lint script fail the build if a `runs-on` is not in the allow-list
   `ubuntu-latest`, `ubuntu-24.04-arm`).
-- **Docker Hub rate limits** are the one realistic way CI breaks for free: anonymous pulls are
-  limited per IP and hosted runners share IPs. Amazon's mirror of the official images
-  (`public.ecr.aws/docker/library`) limits downloads per address too, which failed a build on
-  `main` on 2026-12-29. Mitigations, all free:
-  1. The image scripts try Amazon, Google's mirror and Docker Hub in turn
-     (`scripts/ci/registries.sh`). This covers Postgres and the server's base image.
-  2. The server tests run without Testcontainers' cleanup container
-     (`TESTCONTAINERS_RYUK_DISABLED`), which exists only on Docker Hub. The runner is thrown
-     away after the job, so nothing needs cleaning up.
-  3. Images with their own registry come from there: Keycloak and oauth2-proxy from `quay.io`,
-     Valkey from `ghcr.io/valkey-io/valkey`.
-  4. Not set up yet: a free Docker Hub login (`DOCKERHUB_USERNAME`/`DOCKERHUB_TOKEN`), needed
-     once a job uses something that is only on Docker Hub (`grafana/otel-lgtm`).
-
-  One pull has no fallback: `docker buildx create` fetches BuildKit from Docker Hub once for
-  each publish.
+- **Docker Hub rate limits** do not apply: GitHub's hosted runners may pull public images from Docker Hub without
+  a limit, on the free plan too. So Postgres, the server's base image and BuildKit come straight from there. Amazon's
+  mirror (`public.ecr.aws`) does limit the runners, which failed a build on `main` on 2026-12-29. If Docker Hub ever
+  refuses downloads, add a free login with `docker/login-action` instead of a mirror. Keycloak and oauth2-proxy
+  come from `quay.io`, Valkey from `ghcr.io/valkey-io/valkey`.
 - **No third-party SaaS with metered tiers** (no Codecov, no Sonar, no Sentry in CI, no
   Grafana Cloud). Coverage and test reports stay in job summaries and artifacts.
 - **Artifact retention** is 14 days for PR artifacts and 90 days for release artifacts, so
@@ -344,12 +335,13 @@ do not use Play.
 
 ## 8. Local equivalents
 
-Everything CI runs is a Gradle task or a script under `scripts/` so it can be run locally:
+Everything CI runs is a Gradle task, a script under `scripts/` or a plain `docker build`, so it can be run locally:
 
 ```
 ./gradlew check                      # lint + JVM + wasm + Android unit tests (= quick profile)
 ./gradlew fullCheck                   # + assembleDebug, lint, wasm distribution, installDist (= full minus Docker/compose)
 scripts/ci/integration-compose.sh     # builds the image, starts deploy/compose --profile ci, runs the integration tag
+docker build -f server/Dockerfile -t gear-server .  # after installDist and the wasm distribution
 scripts/ci/smoke-test-image.sh IMAGE  # starts a built server image with an empty database
 scripts/ci/validate-manifests.sh      # kustomize build + kubeconform for all overlays
 ```
