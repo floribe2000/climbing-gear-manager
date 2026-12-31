@@ -138,9 +138,7 @@ jobs:
     permissions: { contents: read, id-token: write }     # id-token for GCP workload identity
     environment: play-internal                            # Google only accepts jobs of this environment
     steps:
-      - uses: actions/checkout@v7
-        with: { fetch-depth: 0 }                          # the build needs the git history for its version
-      - uses: $/.github/actions/setup
+      - uses: $/.github/actions/setup                     # also checks out the code
       - uses: actions/download-artifact@v8
         with: { name: android-alpha-aab, path: play-bundle }
       - uses: google-github-actions/auth@v3

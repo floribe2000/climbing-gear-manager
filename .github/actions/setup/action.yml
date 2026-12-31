@@ -1,5 +1,5 @@
-name: Set up Java and Gradle
-description: The same toolchain for every job
+name: Check out and set up Java and Gradle
+description: The same start for every job that runs Gradle. Used with `$/`, which needs no checkout before it.
 inputs:
   cache-encryption-key:
     description: Encrypts the configuration cache. Without it only that part of the cache is skipped.
@@ -7,6 +7,11 @@ inputs:
 runs:
   using: composite
   steps:
+    # With the whole history, because the version of the app comes from it.
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        fetch-depth: 0
+        persist-credentials: false
     - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
       with:
         distribution: temurin
