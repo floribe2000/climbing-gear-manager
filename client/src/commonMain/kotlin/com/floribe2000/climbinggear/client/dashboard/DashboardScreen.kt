@@ -57,6 +57,7 @@ private const val PREVIEW_SIZE = 5
 
 @Composable
 internal fun DashboardScreen(
+    selectedId: String?,
     onOpenItem: (id: String) -> Unit,
     onAddItem: (clubId: String?) -> Unit,
     actions: @Composable () -> Unit,
@@ -99,6 +100,7 @@ internal fun DashboardScreen(
                     section,
                     size = if (open == null) PREVIEW_SIZE else section.items.size,
                     onShowAll = { select(section.status) },
+                    selectedId = selectedId,
                     onOpenItem = onOpenItem,
                 )
             }
@@ -123,6 +125,7 @@ private fun LazyListScope.section(
     section: DueSection,
     size: Int,
     onShowAll: () -> Unit,
+    selectedId: String?,
     onOpenItem: (id: String) -> Unit,
 ) {
     item(key = section.status) {
@@ -134,7 +137,7 @@ private fun LazyListScope.section(
     }
     // An item can be in two sections.
     items(section.items.take(size), key = { "${section.status} ${it.item.id}" }) { row ->
-        ItemRow(row, Modifier.clickable { onOpenItem(row.item.id) })
+        ItemRow(row, Modifier.clickable { onOpenItem(row.item.id) }, isSelected = row.item.id == selectedId)
         HorizontalDivider()
     }
     if (section.items.size > size) {

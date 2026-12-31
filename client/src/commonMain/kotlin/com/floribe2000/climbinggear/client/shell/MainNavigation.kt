@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.navigation.NavBackStackEntry
@@ -68,6 +70,24 @@ internal fun MainNavigation(
     NavigationBar(windowInsets = insets) {
         mainPages.forEach { page ->
             NavigationBarItem(
+                selected = page.isShown(currentPage),
+                onClick = { if (!page.isShown(currentPage)) page.open(navigation) },
+                icon = { Icon(painterResource(page.icon), contentDescription = null) },
+                label = { Text(stringResource(page.label)) },
+            )
+        }
+    }
+}
+
+/** The same on wide windows, where the space at the side is easier to spare. */
+@Composable
+internal fun MainNavigationRail(
+    navigation: NavController,
+    currentPage: NavBackStackEntry?,
+) {
+    NavigationRail {
+        mainPages.forEach { page ->
+            NavigationRailItem(
                 selected = page.isShown(currentPage),
                 onClick = { if (!page.isShown(currentPage)) page.open(navigation) },
                 icon = { Icon(painterResource(page.icon), contentDescription = null) },

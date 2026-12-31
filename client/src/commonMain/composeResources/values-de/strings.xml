@@ -111,6 +111,7 @@
     <string name="inventory_category_unknown">Unbekannte Kategorie</string>
     <string name="inventory_category_via_ferrata_set">Klettersteigset</string>
     <string name="inventory_check_interval">Prüfen alle … Tage</string>
+    <string name="inventory_choose">Wähle einen Gegenstand aus, um ihn hier zu sehen.</string>
     <string name="inventory_condition">Zustand</string>
     <string name="inventory_condition_damaged">Beschädigt, nicht verwenden</string>
     <string name="inventory_condition_good">Gut</string>
@@ -145,6 +146,7 @@
     <string name="inventory_items_title">Gegenstände</string>
     <string name="inventory_kit">Set</string>
     <string name="inventory_kit_add">Set hinzufügen</string>
+    <string name="inventory_kit_choose">Wähle ein Set aus, um es hier zu sehen.</string>
     <string name="inventory_kit_delete_explanation">%1$s löschen? Die Gegenstände selbst bleiben erhalten.</string>
     <string name="inventory_kit_delete_title">Set löschen</string>
     <string name="inventory_kit_description">Beschreibung</string>

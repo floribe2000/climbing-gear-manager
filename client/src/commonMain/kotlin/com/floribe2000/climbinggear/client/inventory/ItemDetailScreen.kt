@@ -14,6 +14,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -26,6 +27,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.floribe2000.climbinggear.client.clubs.api.OwnerNote
 import com.floribe2000.climbinggear.client.core.ui.ConfirmDialog
 import com.floribe2000.climbinggear.client.core.ui.Loading
+import com.floribe2000.climbinggear.client.core.ui.Message
 import com.floribe2000.climbinggear.client.core.ui.Screen
 import com.floribe2000.climbinggear.client.core.ui.formatDate
 import com.floribe2000.climbinggear.client.inspections.api.ItemInspections
@@ -67,11 +69,16 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
-/** Everything about one item, and the place where it is marked as checked. */
+/**
+ * Everything about one item, and the place where it is marked as checked.
+ *
+ * @param onBack null if the details are shown next to a list
+ */
 @Composable
 internal fun ItemDetailScreen(
     itemId: String,
-    onBack: () -> Unit,
+    onBack: (() -> Unit)?,
+    onDeleted: () -> Unit,
     onEdit: () -> Unit,
     onCopy: () -> Unit,
 ) {
@@ -96,14 +103,25 @@ internal fun ItemDetailScreen(
             }
         },
     ) {
-        Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            when {
-                row != null -> ItemDetails(row, state.kits, state.hasDuplicateTag)
-                state.isLoading -> Loading()
-                else -> Text(stringResource(Res.string.inventory_not_found))
+        when {
+            // Only this can be scrolled. With something shorter in between, the position would be lost.
+            row != null -> {
+                Column(
+                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    ItemDetails(row, state.kits, state.hasDuplicateTag)
+                }
+            }
+
+            state.isLoading -> {
+                Loading()
+            }
+
+            else -> {
+                Message(stringResource(Res.string.inventory_not_found))
+                // Next to a list there is no way back.
+                if (onBack == null) LaunchedEffect(Unit) { onDeleted() }
             }
         }
     }
@@ -112,7 +130,7 @@ internal fun ItemDetailScreen(
             title = stringResource(Res.string.inventory_delete_title),
             text = stringResource(Res.string.inventory_delete_explanation, row.item.tagId),
             confirmLabel = stringResource(Res.string.core_delete),
-            onConfirm = { viewModel.delete(onDeleted = onBack) },
+            onConfirm = { viewModel.delete(onDeleted) },
             onDismiss = { deleting = false },
             canConfirm = state.canEdit,
         )

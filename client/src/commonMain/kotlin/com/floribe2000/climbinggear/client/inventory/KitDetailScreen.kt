@@ -15,6 +15,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -45,11 +46,16 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
-/** The items of one kit and what needs attention. */
+/**
+ * The items of one kit and what needs attention.
+ *
+ * @param onBack null if the kit is shown next to the list
+ */
 @Composable
 internal fun KitDetailScreen(
     kitId: String,
-    onBack: () -> Unit,
+    onBack: (() -> Unit)?,
+    onDeleted: () -> Unit,
     onEdit: () -> Unit,
     onOpenItem: (id: String) -> Unit,
 ) {
@@ -91,12 +97,14 @@ internal fun KitDetailScreen(
             }
         }
     }
+    // Deleted on another device. Next to the list there is no way back.
+    if (onBack == null && kit == null && !state.isLoading) LaunchedEffect(Unit) { onDeleted() }
     if (deleting && kit != null) {
         ConfirmDialog(
             title = stringResource(Res.string.inventory_kit_delete_title),
             text = stringResource(Res.string.inventory_kit_delete_explanation, kit.kit.name),
             confirmLabel = stringResource(Res.string.core_delete),
-            onConfirm = { viewModel.delete(onDeleted = onBack) },
+            onConfirm = { viewModel.delete(onDeleted) },
             onDismiss = { deleting = false },
             canConfirm = state.canEdit,
         )

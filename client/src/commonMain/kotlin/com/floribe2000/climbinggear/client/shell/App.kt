@@ -2,6 +2,7 @@ package com.floribe2000.climbinggear.client.shell
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -27,6 +28,8 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
@@ -43,6 +46,7 @@ import com.floribe2000.climbinggear.client.clubs.api.clubGraph
 import com.floribe2000.climbinggear.client.core.sync.SyncEngine
 import com.floribe2000.climbinggear.client.core.sync.SyncNotice
 import com.floribe2000.climbinggear.client.core.ui.GearTheme
+import com.floribe2000.climbinggear.client.core.ui.systemInsets
 import com.floribe2000.climbinggear.client.dashboard.api.DashboardRoute
 import com.floribe2000.climbinggear.client.dashboard.api.dashboardGraph
 import com.floribe2000.climbinggear.client.inventory.api.inventoryGraph
@@ -93,6 +97,8 @@ fun App(
     }
 }
 
+private val minWidthForRail = 600.dp
+
 @Composable
 private fun SignedInApp(
     session: UserSession,
@@ -118,19 +124,26 @@ private fun SignedInApp(
             val hasBanner = sessionExpired || sync.problem != null
             val currentPage by navigation.currentBackStackEntryAsState()
             val hasMainNavigation = mainPages.any { it.isShown(currentPage) }
-            val insets = if (hasBanner || hasMainNavigation) systemBarBelow() else WindowInsets(0)
-            Box(Modifier.weight(1f).consumeWindowInsets(insets)) {
-                NavHost(navigation, startDestination = DashboardRoute) {
-                    val accountButton =
-                        @Composable { AccountButton(sync.rejectedChanges) { navigation.navigate(AccountRoute) } }
-                    dashboardGraph(navigation, actions = accountButton)
-                    inventoryGraph(navigation, listActions = accountButton)
-                    accountGraph(navigation, container.platform.versionName)
-                    clubGraph(navigation)
+            val isWide = LocalWindowInfo.current.containerDpSize.width >= minWidthForRail
+            val hasBar = hasMainNavigation && !isWide
+            val hasRail = hasMainNavigation && isWide
+            val insets = if (hasBanner || hasBar) systemBarBelow() else WindowInsets(0)
+            Row(Modifier.weight(1f).consumeWindowInsets(insets)) {
+                if (hasRail) MainNavigationRail(navigation, currentPage)
+                val sideInsets = if (hasRail) systemInsets(WindowInsetsSides.Start) else WindowInsets(0)
+                Box(Modifier.weight(1f).consumeWindowInsets(sideInsets)) {
+                    NavHost(navigation, startDestination = DashboardRoute) {
+                        val accountButton =
+                            @Composable { AccountButton(sync.rejectedChanges) { navigation.navigate(AccountRoute) } }
+                        dashboardGraph(navigation, actions = accountButton)
+                        inventoryGraph(navigation, listActions = accountButton)
+                        accountGraph(navigation, container.platform.versionName)
+                        clubGraph(navigation)
+                    }
+                    SnackbarHost(snackbars, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
                 }
-                SnackbarHost(snackbars, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
             }
-            if (hasMainNavigation) {
+            if (hasBar) {
                 MainNavigation(
                     navigation,
                     currentPage,

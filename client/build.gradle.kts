@@ -58,6 +58,8 @@ kotlin {
         jvmTest.dependencies {
             implementation(libs.androidx.room.testing)
             implementation(libs.archunit)
+            // Gives the tests a main thread, which is the one that Compose clicks and draws on.
+            implementation(libs.kotlinx.coroutines.swing)
         }
     }
 }

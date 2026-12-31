@@ -14,6 +14,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.floribe2000.climbinggear.client.core.ui.SignalColor
 import com.floribe2000.climbinggear.client.core.ui.formatDate
+import com.floribe2000.climbinggear.client.core.ui.markSelected
+import com.floribe2000.climbinggear.client.core.ui.rowColors
 import com.floribe2000.climbinggear.client.core.ui.signalColors
 import com.floribe2000.climbinggear.client.inventory.categoryLabel
 import com.floribe2000.climbinggear.client.inventory.itemTitle
@@ -72,11 +74,16 @@ fun StatusChip(status: DerivedStatus) {
 
 private val retireStatuses = setOf(DerivedStatus.RETIRE_DUE, DerivedStatus.RETIRE_DUE_SOON)
 
-/** One item in a list. The [modifier] says what happens when it is touched. */
+/**
+ * One item in a list. The [modifier] says what happens when it is touched.
+ *
+ * @param isSelected its details are visible next to the list
+ */
 @Composable
 fun ItemRow(
     row: ItemWithStatus,
     modifier: Modifier,
+    isSelected: Boolean = false,
     leadingContent: (@Composable () -> Unit)? = null,
 ) {
     ListItem(
@@ -88,7 +95,8 @@ fun ItemRow(
         },
         leadingContent = leadingContent,
         trailingContent = { StatusChips(row.shownStatuses) },
-        modifier = modifier,
+        modifier = modifier.markSelected(isSelected),
+        colors = rowColors(isSelected),
     ) {
         Text(itemTitle(row.item))
     }
