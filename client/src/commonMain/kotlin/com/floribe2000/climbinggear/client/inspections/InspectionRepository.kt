@@ -8,8 +8,10 @@ import com.floribe2000.climbinggear.client.inspections.api.Inspections
 import com.floribe2000.climbinggear.client.inventory.api.Inventory
 import com.floribe2000.climbinggear.contract.account.UserInfo
 import com.floribe2000.climbinggear.contract.inspections.Inspection
+import com.floribe2000.climbinggear.contract.inspections.InspectionAnswer
 import com.floribe2000.climbinggear.contract.inspections.InspectionOutcome
 import com.floribe2000.climbinggear.contract.inspections.InspectionRules
+import com.floribe2000.climbinggear.contract.inventory.Condition
 import com.floribe2000.climbinggear.contract.inventory.GearItem
 import com.floribe2000.climbinggear.core.Ids
 import com.floribe2000.climbinggear.core.ownership.OwnerRef
@@ -29,6 +31,15 @@ class LocalInspectionDates(
     override suspend fun lastInspectionDate(itemId: String): LocalDate? = dao.lastInspectionDate(itemId)
 }
 
+/** What the user has found out about an item. */
+data class CheckResult(
+    val date: LocalDate,
+    val outcome: InspectionOutcome,
+    val resultingCondition: Condition,
+    val notes: String,
+    val answers: List<InspectionAnswer> = emptyList(),
+)
+
 class InspectionRepository(
     private val dao: InspectionDao,
     private val inventory: Inventory,
@@ -43,40 +54,55 @@ class InspectionRepository(
     fun inspectionsOf(itemId: String): Flow<List<Inspection>> =
         dao.ofItem(itemId).map { all -> all.map { it.toInspection() } }
 
-    /** Records that the user has checked the item and found nothing wrong with it. */
+    /**
+     * Records that the user has checked the item and found nothing wrong with it. Does nothing if the condition of the
+     * item comes from a newer app version, which this one cannot judge.
+     */
     suspend fun markChecked(
         itemId: String,
         date: LocalDate,
         notes: String?,
+    ) = add(itemId) { item ->
+        val used = item.firstUseDate != null
+        InspectionRules.conditionAfter(InspectionOutcome.PASS, item.condition, used)?.let { condition ->
+            CheckResult(date, InspectionOutcome.PASS, condition, notes.orEmpty())
+        }
+    }
+
+    /** @param sessionId the session that the check is a part of, or null */
+    suspend fun record(
+        itemId: String,
+        sessionId: String?,
+        result: CheckResult,
+    ) = add(itemId, sessionId) { result }
+
+    /** Does nothing if there is no such item any more, or without a [result]. */
+    private suspend fun add(
+        itemId: String,
+        sessionId: String? = null,
+        result: (GearItem) -> CheckResult?,
     ) = transactions.write {
         val item = inventory.find(itemId) ?: return@write
-        val inspection = passedInspection(item, date, notes) ?: return@write
+        val (date, outcome, condition, notes, answers) = result(item) ?: return@write
+        val now = clock.now()
+        val inspection =
+            Inspection(
+                id = Ids.new(),
+                owner = item.owner,
+                itemId = item.id,
+                sessionId = sessionId,
+                inspectedAt = date,
+                inspectorId = user.id,
+                outcome = outcome,
+                resultingCondition = condition,
+                notes = notes.trim().ifEmpty { null },
+                answers = answers,
+                createdAt = now,
+                updatedAt = now,
+            )
         inventory.applyInspection(inspection, others = dao.allOfItem(itemId).map { it.toInspection() })
         dao.save(inspection.toEntity(serverUpdatedAt = null))
         outbox.create(Inspection.ENTITY, Inspection.serializer(), inspection)
-    }
-
-    /** Null if the condition of the item comes from a newer app version, which this one cannot judge. */
-    private fun passedInspection(
-        item: GearItem,
-        date: LocalDate,
-        notes: String?,
-    ): Inspection? {
-        val used = item.firstUseDate != null
-        val condition = InspectionRules.conditionAfter(InspectionOutcome.PASS, item.condition, used) ?: return null
-        val now = clock.now()
-        return Inspection(
-            id = Ids.new(),
-            owner = item.owner,
-            itemId = item.id,
-            inspectedAt = date,
-            inspectorId = user.id,
-            outcome = InspectionOutcome.PASS,
-            resultingCondition = condition,
-            notes = notes?.trim()?.ifEmpty { null },
-            createdAt = now,
-            updatedAt = now,
-        )
     }
 
     /** Removes an inspection that was recorded by mistake. The condition of the item stays as it is. */

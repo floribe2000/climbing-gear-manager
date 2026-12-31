@@ -12,13 +12,16 @@ import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
 import androidx.navigation.NavDestination.Companion.hasRoute
 import com.floribe2000.climbinggear.client.dashboard.api.DashboardRoute
+import com.floribe2000.climbinggear.client.inspections.api.SessionsRoute
 import com.floribe2000.climbinggear.client.inventory.api.ItemsRoute
 import com.floribe2000.climbinggear.client.inventory.api.KitsRoute
 import com.floribe2000.climbinggear.client.resources.Res
 import com.floribe2000.climbinggear.client.resources.dashboard_title
+import com.floribe2000.climbinggear.client.resources.ic_checklist
 import com.floribe2000.climbinggear.client.resources.ic_dashboard
 import com.floribe2000.climbinggear.client.resources.ic_items
 import com.floribe2000.climbinggear.client.resources.ic_kit
+import com.floribe2000.climbinggear.client.resources.inspections_sessions_title
 import com.floribe2000.climbinggear.client.resources.inventory_items_title
 import com.floribe2000.climbinggear.client.resources.inventory_kits_title
 import org.jetbrains.compose.resources.DrawableResource
@@ -58,6 +61,7 @@ internal val mainPages =
         MainPage(DashboardRoute, Res.string.dashboard_title, Res.drawable.ic_dashboard),
         MainPage(ItemsRoute, Res.string.inventory_items_title, Res.drawable.ic_items),
         MainPage(KitsRoute, Res.string.inventory_kits_title, Res.drawable.ic_kit),
+        MainPage(SessionsRoute, Res.string.inspections_sessions_title, Res.drawable.ic_checklist),
     )
 
 /** @param insets the space that the system needs below */

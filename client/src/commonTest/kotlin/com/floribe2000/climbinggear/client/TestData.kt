@@ -6,6 +6,9 @@ import com.floribe2000.climbinggear.contract.gearconfig.ChecklistQuestion
 import com.floribe2000.climbinggear.contract.gearconfig.LocalizedText
 import com.floribe2000.climbinggear.contract.gearconfig.Material
 import com.floribe2000.climbinggear.contract.gearconfig.QuestionType
+import com.floribe2000.climbinggear.contract.inspections.Inspection
+import com.floribe2000.climbinggear.contract.inspections.InspectionOutcome
+import com.floribe2000.climbinggear.contract.inspections.InspectionSession
 import com.floribe2000.climbinggear.contract.inventory.Category
 import com.floribe2000.climbinggear.contract.inventory.Condition
 import com.floribe2000.climbinggear.contract.inventory.GearItem
@@ -78,6 +81,37 @@ fun kit(
     owner = OwnerRef.user(testUser.id),
     name = name,
     itemIds = itemIds.toList(),
+    createdAt = testTime,
+    updatedAt = testTime,
+)
+
+fun session(
+    id: String,
+    vararg itemIds: String,
+) = InspectionSession(
+    id = id,
+    owner = OwnerRef.user(testUser.id),
+    title = "Annual check",
+    startedAt = testTime,
+    itemIds = itemIds.toList(),
+    createdAt = testTime,
+    updatedAt = testTime,
+)
+
+fun inspection(
+    id: String,
+    itemId: String,
+    sessionId: String? = null,
+    outcome: InspectionOutcome = InspectionOutcome.PASS,
+) = Inspection(
+    id = id,
+    owner = OwnerRef.user(testUser.id),
+    itemId = itemId,
+    sessionId = sessionId,
+    inspectedAt = testDay,
+    inspectorId = testUser.id,
+    outcome = outcome,
+    resultingCondition = Condition.GOOD,
     createdAt = testTime,
     updatedAt = testTime,
 )

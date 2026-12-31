@@ -50,6 +50,7 @@ import com.floribe2000.climbinggear.client.core.ui.systemInsets
 import com.floribe2000.climbinggear.client.dashboard.api.DashboardRoute
 import com.floribe2000.climbinggear.client.dashboard.api.dashboardGraph
 import com.floribe2000.climbinggear.client.gearconfig.api.gearConfigGraph
+import com.floribe2000.climbinggear.client.inspections.api.inspectionGraph
 import com.floribe2000.climbinggear.client.inventory.api.inventoryGraph
 import com.floribe2000.climbinggear.client.resources.Res
 import com.floribe2000.climbinggear.client.resources.account_title
@@ -138,6 +139,7 @@ private fun SignedInApp(
                             @Composable { AccountButton(sync.rejectedChanges) { navigation.navigate(AccountRoute) } }
                         dashboardGraph(navigation, actions = accountButton)
                         inventoryGraph(navigation, listActions = accountButton)
+                        inspectionGraph(navigation, listActions = accountButton)
                         accountGraph(navigation, container.platform.versionName)
                         clubGraph(navigation)
                         gearConfigGraph(navigation)

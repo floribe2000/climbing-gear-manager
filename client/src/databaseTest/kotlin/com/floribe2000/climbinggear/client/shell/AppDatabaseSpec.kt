@@ -9,10 +9,12 @@ import com.floribe2000.climbinggear.client.gearconfig.toEntity
 import com.floribe2000.climbinggear.client.gearconfig.toQuestion
 import com.floribe2000.climbinggear.client.inspections.toEntity
 import com.floribe2000.climbinggear.client.inspections.toInspection
+import com.floribe2000.climbinggear.client.inspections.toSession
 import com.floribe2000.climbinggear.client.inventory.toEntity
 import com.floribe2000.climbinggear.client.inventory.toItem
 import com.floribe2000.climbinggear.client.inventory.toKit
 import com.floribe2000.climbinggear.client.question
+import com.floribe2000.climbinggear.client.session
 import com.floribe2000.climbinggear.client.testDay
 import com.floribe2000.climbinggear.client.testTime
 import com.floribe2000.climbinggear.client.testUser
@@ -34,6 +36,8 @@ import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.flow.first
 import kotlinx.datetime.LocalDate
+import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.hours
 
 /** Runs on the JVM and in the browser, where it proves that Room works on the in-memory worker database. */
 class AppDatabaseSpec :
@@ -143,6 +147,19 @@ class AppDatabaseSpec :
 
                 dao.find("k1")?.toKit() shouldBe kit
                 dao.all().first().map { it.name } shouldContainExactly listOf("Alpine", "sport")
+            }
+        }
+
+        test("a session keeps all values, and the newest one comes first") {
+            withDatabase { database ->
+                val session = session("s1", "i2", "i1").copy(finishedAt = testTime + 1.hours, notes = "In the hall")
+                val dao = database.sessionDao()
+
+                dao.save(session.toEntity(serverUpdatedAt = testTime))
+                dao.save(session.copy(id = "s2", startedAt = testTime + 1.days).toEntity(serverUpdatedAt = null))
+
+                dao.find("s1")?.toSession() shouldBe session
+                dao.all().first().map { it.id } shouldContainExactly listOf("s2", "s1")
             }
         }
 

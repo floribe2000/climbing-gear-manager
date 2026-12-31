@@ -14,6 +14,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -31,6 +32,8 @@ import com.floribe2000.climbinggear.client.core.ui.DateField
 import com.floribe2000.climbinggear.client.core.ui.FormTextField
 import com.floribe2000.climbinggear.client.core.ui.formatDate
 import com.floribe2000.climbinggear.client.inspections.InspectionsViewModel
+import com.floribe2000.climbinggear.client.inspections.canBeChecked
+import com.floribe2000.climbinggear.client.inspections.outcomeLabel
 import com.floribe2000.climbinggear.client.resources.Res
 import com.floribe2000.climbinggear.client.resources.core_cancel
 import com.floribe2000.climbinggear.client.resources.core_delete
@@ -41,17 +44,12 @@ import com.floribe2000.climbinggear.client.resources.inspections_check_damaged
 import com.floribe2000.climbinggear.client.resources.inspections_check_date
 import com.floribe2000.climbinggear.client.resources.inspections_check_explanation
 import com.floribe2000.climbinggear.client.resources.inspections_check_notes
+import com.floribe2000.climbinggear.client.resources.inspections_check_with_questions
 import com.floribe2000.climbinggear.client.resources.inspections_delete_explanation
 import com.floribe2000.climbinggear.client.resources.inspections_delete_title
 import com.floribe2000.climbinggear.client.resources.inspections_history_empty
 import com.floribe2000.climbinggear.client.resources.inspections_history_title
-import com.floribe2000.climbinggear.client.resources.inspections_outcome_fail
-import com.floribe2000.climbinggear.client.resources.inspections_outcome_pass
-import com.floribe2000.climbinggear.client.resources.inspections_outcome_pass_with_wear
-import com.floribe2000.climbinggear.client.resources.inspections_outcome_retire
-import com.floribe2000.climbinggear.client.resources.inspections_outcome_unknown
 import com.floribe2000.climbinggear.contract.inspections.Inspection
-import com.floribe2000.climbinggear.contract.inspections.InspectionOutcome
 import com.floribe2000.climbinggear.contract.inventory.Condition
 import com.floribe2000.climbinggear.contract.inventory.GearItem
 import com.floribe2000.climbinggear.contract.inventory.GearItemRules
@@ -61,10 +59,15 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
-/** The past inspections of an item, and the button that marks it as checked. */
+/**
+ * The past inspections of an item, and the ways to add one.
+ *
+ * @param onCheck opens the page with the questions for the item
+ */
 @Composable
 fun ItemInspections(
     item: GearItem,
+    onCheck: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val viewModel = koinViewModel<InspectionsViewModel>(key = item.id) { parametersOf(item.id) }
@@ -83,6 +86,13 @@ fun ItemInspections(
             Icon(painterResource(Res.drawable.ic_check), contentDescription = null, Modifier.size(20.dp))
             Spacer(Modifier.width(8.dp))
             Text(stringResource(Res.string.inspections_check_action))
+        }
+        OutlinedButton(
+            onClick = onCheck,
+            enabled = canEdit && item.condition.canBeChecked,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(stringResource(Res.string.inspections_check_with_questions))
         }
         Text(stringResource(Res.string.inspections_history_title), style = MaterialTheme.typography.titleMedium)
         inspections?.let { all ->
@@ -114,9 +124,6 @@ fun ItemInspections(
     }
 }
 
-/** A retired item stays retired, and an unknown condition comes from a newer app that knows better. */
-private val Condition.canBeChecked get() = this != Condition.RETIRED && this != Condition.UNKNOWN
-
 @Composable
 private fun InspectionRow(
     inspection: Inspection,
@@ -135,18 +142,6 @@ private fun InspectionRow(
         }
     }
 }
-
-@Composable
-private fun outcomeLabel(outcome: InspectionOutcome): String =
-    stringResource(
-        when (outcome) {
-            InspectionOutcome.PASS -> Res.string.inspections_outcome_pass
-            InspectionOutcome.PASS_WITH_WEAR -> Res.string.inspections_outcome_pass_with_wear
-            InspectionOutcome.FAIL -> Res.string.inspections_outcome_fail
-            InspectionOutcome.RETIRE -> Res.string.inspections_outcome_retire
-            InspectionOutcome.UNKNOWN -> Res.string.inspections_outcome_unknown
-        },
-    )
 
 @Composable
 private fun CheckDialog(

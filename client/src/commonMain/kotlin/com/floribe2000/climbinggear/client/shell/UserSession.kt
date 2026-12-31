@@ -85,6 +85,7 @@ class UserSession(
             single { database.questionDao() }
             single { database.gearItemDao() }
             single { database.inspectionDao() }
+            single { database.sessionDao() }
             single { database.kitDao() }
             single { database.clubDao() }
             single { database.userSettingsDao() }

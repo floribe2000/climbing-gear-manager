@@ -87,6 +87,7 @@ import com.floribe2000.climbinggear.client.resources.inventory_serial
 import com.floribe2000.climbinggear.client.resources.inventory_tag_duplicate
 import com.floribe2000.climbinggear.client.resources.inventory_tag_id
 import com.floribe2000.climbinggear.client.resources.sync_changes_paused
+import com.floribe2000.climbinggear.client.session
 import com.floribe2000.climbinggear.client.testUser
 import com.floribe2000.climbinggear.contract.account.Roles
 import com.floribe2000.climbinggear.contract.account.UserInfo
@@ -446,6 +447,7 @@ class AppSpec :
             val item = gearItem("i1", tagId = "A1")
             server.put(item)
             server.put(kit("k1", "Rack", "i1"))
+            server.put(session("s1", "i1"))
             val shared = mutableListOf<SharedFile>()
             appTest(server, onlineOnly = false, files = { shared += it }) {
                 waitUntilAtLeastOneExists(hasText("A1"), TIMEOUT)
@@ -461,6 +463,7 @@ class AppSpec :
                 val export = GearJson.decodeFromString<GearExport>(shared.single().content)
                 export.items.single().tagId shouldBe "A1"
                 export.kits.single().itemIds shouldBe listOf("i1")
+                export.sessions.single().itemIds shouldBe listOf("i1")
                 export.inspections.single().inspectedAt shouldBe export.items.single().lastInspectionDate
                 export.materials.single().id shouldBe item.materialId
                 shared.single().name shouldEndWith ".json"
@@ -469,8 +472,10 @@ class AppSpec :
         }
 
         test("the export contains the gear of the chosen inventory only") {
+            val server = serverWithClub()
+            server.put(session("s1", "i1"))
             val shared = mutableListOf<SharedFile>()
-            appTest(serverWithClub(), files = { shared += it }) {
+            appTest(server, files = { shared += it }) {
                 suspend fun export(): GearExport {
                     shared.clear()
                     click(hasContentDescription(text(Res.string.account_title)))
@@ -480,11 +485,17 @@ class AppSpec :
                     return GearJson.decodeFromString(shared.single().content)
                 }
                 waitUntilAtLeastOneExists(button(Res.string.clubs_own_gear), TIMEOUT)
-                export().items.map { it.tagId } shouldBe listOf("M1")
+                with(export()) {
+                    items.map { it.tagId } shouldBe listOf("M1")
+                    sessions.size shouldBe 1
+                }
 
                 click(button(Res.string.clubs_own_gear))
                 click(hasText("Alpine club") and hasClickAction())
-                export().items.map { it.tagId } shouldBe listOf("S1")
+                with(export()) {
+                    items.map { it.tagId } shouldBe listOf("S1")
+                    sessions.size shouldBe 0
+                }
             }
         }
 
