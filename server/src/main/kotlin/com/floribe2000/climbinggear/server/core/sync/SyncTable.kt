@@ -37,6 +37,12 @@ abstract class SyncTable<T : SyncRecord>(
 
     protected abstract fun toRecord(row: ResultRow): T
 
+    /** Sets the columns that only this kind of record has. */
+    protected abstract fun setColumns(
+        row: UpdateBuilder<*>,
+        record: T,
+    )
+
     /** Which records belong into a pull for this [owner]. */
     protected abstract fun visibleTo(owner: OwnerRef): Op<Boolean>
 
@@ -55,23 +61,6 @@ abstract class SyncTable<T : SyncRecord>(
             .limit(limit)
             .map(::toStoredRecord)
 
-    private fun toStoredRecord(row: ResultRow) = StoredRecord(toRecord(row), row[serverSeq])
-}
-
-/** A table whose records belong to somebody. */
-abstract class OwnedSyncTable<T : OwnedRecord>(
-    name: String,
-) : SyncTable<T>(name) {
-    val ownerType = enumerationByName<OwnerType>("owner_type", OWNER_TYPE_LENGTH)
-    val ownerId = uuid("owner_id")
-    val createdAt = instant("created_at")
-
-    /** Sets the columns that only this kind of record has. */
-    protected abstract fun setColumns(
-        row: UpdateBuilder<*>,
-        record: T,
-    )
-
     fun insert(stored: StoredRecord<T>) {
         insert { row ->
             row[id] = Uuid.parse(stored.record.id)
@@ -83,23 +72,40 @@ abstract class OwnedSyncTable<T : OwnedRecord>(
         update({ id eq Uuid.parse(stored.record.id) }) { row -> setAllColumns(row, stored) }
     }
 
+    protected open fun setAllColumns(
+        row: UpdateBuilder<*>,
+        stored: StoredRecord<T>,
+    ) {
+        row[updatedAt] = stored.record.updatedAt
+        row[deletedAt] = stored.record.deletedAt
+        row[serverSeq] = stored.serverSeq
+        setColumns(row, stored.record)
+    }
+
+    private fun toStoredRecord(row: ResultRow) = StoredRecord(toRecord(row), row[serverSeq])
+}
+
+/** A table whose records belong to somebody. */
+abstract class OwnedSyncTable<T : OwnedRecord>(
+    name: String,
+) : SyncTable<T>(name) {
+    val ownerType = enumerationByName<OwnerType>("owner_type", OWNER_TYPE_LENGTH)
+    val ownerId = uuid("owner_id")
+    val createdAt = instant("created_at")
+
     protected fun ownerOf(row: ResultRow) = OwnerRef(row[ownerType], row[ownerId].toString())
 
     override fun visibleTo(owner: OwnerRef): Op<Boolean> =
         (ownerType eq owner.type) and (ownerId eq Uuid.parse(owner.id))
 
-    private fun setAllColumns(
+    override fun setAllColumns(
         row: UpdateBuilder<*>,
         stored: StoredRecord<T>,
     ) {
-        val record = stored.record
-        row[ownerType] = record.owner.type
-        row[ownerId] = Uuid.parse(record.owner.id)
-        row[createdAt] = record.createdAt
-        row[updatedAt] = record.updatedAt
-        row[deletedAt] = record.deletedAt
-        row[serverSeq] = stored.serverSeq
-        setColumns(row, record)
+        row[ownerType] = stored.record.owner.type
+        row[ownerId] = Uuid.parse(stored.record.owner.id)
+        row[createdAt] = stored.record.createdAt
+        super.setAllColumns(row, stored)
     }
 
     private companion object {

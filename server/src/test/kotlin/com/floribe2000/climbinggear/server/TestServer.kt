@@ -8,6 +8,9 @@ import com.floribe2000.climbinggear.contract.clubs.ClubChange
 import com.floribe2000.climbinggear.contract.clubs.ClubsApi
 import com.floribe2000.climbinggear.contract.export.ExportApi
 import com.floribe2000.climbinggear.contract.export.GearExport
+import com.floribe2000.climbinggear.contract.gearconfig.GearConfigApi
+import com.floribe2000.climbinggear.contract.gearconfig.Material
+import com.floribe2000.climbinggear.contract.gearconfig.MaterialList
 import com.floribe2000.climbinggear.contract.inspections.Inspection
 import com.floribe2000.climbinggear.contract.inspections.InspectionOutcome
 import com.floribe2000.climbinggear.contract.inventory.Category
@@ -112,12 +115,22 @@ class TestUser(
     suspend fun saveClub(
         id: String,
         change: ClubChange,
+    ): HttpResponse = put("${ClubsApi.ADMIN_CLUBS_PATH}/$id", GearJson.encodeToString(change))
+
+    suspend fun saveMaterials(vararg materials: Material): HttpResponse =
+        put(GearConfigApi.ADMIN_MATERIALS_PATH, GearJson.encodeToString(MaterialList(materials.toList())))
+
+    private suspend fun put(
+        path: String,
+        json: String,
     ): HttpResponse =
-        client.put("${ClubsApi.ADMIN_CLUBS_PATH}/$id") {
+        client.put(path) {
             bearerAuth(token)
             contentType(ContentType.Application.Json)
-            setBody(GearJson.encodeToString(change))
+            setBody(json)
         }
+
+    suspend fun materials(): List<Material> = pull().changes.records(Material.ENTITY, Material.serializer())
 
     suspend fun items(club: String? = null): List<GearItem> =
         pull(club = club).changes.records(GearItem.ENTITY, GearItem.serializer())

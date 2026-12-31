@@ -14,6 +14,9 @@ import com.floribe2000.climbinggear.contract.clubs.ClubDetails
 import com.floribe2000.climbinggear.contract.clubs.ClubList
 import com.floribe2000.climbinggear.contract.clubs.ClubMembership
 import com.floribe2000.climbinggear.contract.clubs.ClubsApi
+import com.floribe2000.climbinggear.contract.gearconfig.GearConfigApi
+import com.floribe2000.climbinggear.contract.gearconfig.Material
+import com.floribe2000.climbinggear.contract.gearconfig.MaterialList
 import com.floribe2000.climbinggear.contract.inspections.Inspection
 import com.floribe2000.climbinggear.contract.inspections.InspectionRules
 import com.floribe2000.climbinggear.contract.inventory.GearItem
@@ -174,6 +177,11 @@ class FakeServer {
         if (path == AccountApi.ADMIN_USERS_PATH) {
             return GearJson.encodeToString(UserList(listOf(UserSummary(testUser.id, testUser.username), otherUser)))
         }
+        if (path == GearConfigApi.ADMIN_MATERIALS_PATH) {
+            val saved = GearJson.decodeFromString<MaterialList>(body).materials.map { it.copy(updatedAt = now()) }
+            saved.forEach { put(Material.ENTITY, Material.serializer(), it) }
+            return GearJson.encodeToString(MaterialList(saved))
+        }
         if (path == ClubsApi.ADMIN_CLUBS_PATH) return GearJson.encodeToString(ClubList(clubs.values.toList()))
         val id = path.substringAfterLast('/')
         val change = GearJson.decodeFromString<ClubChange>(body)
@@ -195,6 +203,13 @@ class FakeServer {
 
     fun item(id: String): GearItem? =
         changes[GearItem.ENTITY.name to id]?.record?.let { GearJson.decodeFromJsonElement(GearItem.serializer(), it) }
+
+    fun materials(): List<Material> =
+        changes
+            .filterKeys { (entity) -> entity == Material.ENTITY.name }
+            .values
+            .mapNotNull { change -> change.record?.let { GearJson.decodeFromJsonElement(Material.serializer(), it) } }
+            .sortedBy { it.sortOrder }
 
     fun put(settings: UserSettings) = put(UserSettings.ENTITY, UserSettings.serializer(), settings)
 

@@ -486,7 +486,10 @@ slices in `Application.module()`.
     `PUT /admin/clubs/{id}` `{ name, memberIds }`, which creates the club or changes it (the app chooses the id). 400 if the
     name is empty, longer than 100 characters or has spaces around it, or if a member does not exist. If two admins save
     the same club, the later one wins as a whole
-  - Plain REST for non-sync clients and admin tooling: `GET/POST/PUT/DELETE /items`, `/kits`, `/inspections`, `/sessions`; `GET /config/materials|questions`, admin-only `POST/PUT/DELETE` on those.
+  - Admin only: `PUT /admin/materials` `{ materials: [ … ] }` creates or changes these materials, all or none, and answers
+    with them as they are stored. Several at once, because a new order changes more than one. 400 if one is not valid. If two
+    admins save the same material, the later one wins as a whole
+  - Plain REST for non-sync clients and admin tooling: `GET/POST/PUT/DELETE /items`, `/kits`, `/inspections`, `/sessions`. The global configuration needs none: reading it is part of the pull, and admins change it as described above.
   - `GET /export` → JSON of all the user's own gear, without that of clubs (`GearExport` in `contract.export`, the same format as the export of the apps): items with their materials and inspections, and kits. Sessions and questions join when they exist. `UserSettings` are left out, because the file is about the gear.
   - `DELETE /me` → account deletion: hard-deletes the user's records (with memberships), tombstones and `users` row. Club gear stays. The Keycloak account is removed by the admin.
   - `GET /healthz`, `GET /readyz`.
@@ -687,8 +690,10 @@ Screens (v1), grouped by owning slice:
 8. **Scan** (`scanning`, Android only) – camera preview, OCR, candidate IDs matched against
    known tags (from `inventory.api`), tap to open item; falls back to typed search. Data Matrix and QR codes of the
    manufacturer are matched against the serial numbers in the same way (§11, M6).
-9. **Admin** (`gearconfig`, role-gated) – materials CRUD, questions CRUD per category,
-   archive instead of delete.
+9. **Admin** (`gearconfig`, opened by admins from the account page) – add, edit, reorder and archive materials, and the
+   same for the questions of a category. Nothing can be deleted, because items refer to it, but something archived can be
+   used again later. The pages show what is synchronised. Saving needs a connection: a change affects everybody, so it does
+   not wait in the outbox. If saving fails, the editor keeps what was entered.
 10. **Settings** (`account`) – a section of the account page. The due-soon window is one of 7, 14, 30, 60 or 90 days, is
     saved immediately and applies to all statuses in the app, also to those of clubs. `timezone` and `locale` are synced
     as well, but not shown: the app follows the device, and only messages of the server will need them (§11, R2). They

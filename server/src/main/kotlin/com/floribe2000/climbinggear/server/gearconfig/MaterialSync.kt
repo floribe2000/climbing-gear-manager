@@ -8,6 +8,7 @@ import com.floribe2000.climbinggear.server.core.sync.SyncTable
 import com.floribe2000.climbinggear.server.gearconfig.api.Materials
 import org.jetbrains.exposed.v1.core.Op
 import org.jetbrains.exposed.v1.core.ResultRow
+import org.jetbrains.exposed.v1.core.statements.UpdateBuilder
 
 internal object MaterialsTable : SyncTable<Material>("materials") {
     private val name = text("name")
@@ -36,9 +37,26 @@ internal object MaterialsTable : SyncTable<Material>("materials") {
             updatedAt = row[updatedAt],
             deletedAt = row[deletedAt],
         )
+
+    override fun setColumns(
+        row: UpdateBuilder<*>,
+        record: Material,
+    ) {
+        row[name] = record.name
+        row[description] = record.description
+        row[checkIntervalDays] = record.checkIntervalDays
+        row[wornCheckIntervalDays] = record.wornCheckIntervalDays
+        row[maxLifetimeFromManufactureDays] = record.maxLifetimeFromManufactureDays
+        row[maxLifetimeFromFirstUseDays] = record.maxLifetimeFromFirstUseDays
+        row[sortOrder] = record.sortOrder
+        row[archived] = record.archived
+    }
 }
 
-/** Materials are the same for everybody and can only be read. The first ones come with the database schema. */
+/**
+ * Materials are the same for everybody. Clients can only read them; admins change them through
+ * [GearConfigAdministration]. The first ones come with the database schema.
+ */
 class MaterialSync :
     SyncHandler<Material>(Material.ENTITY, Material.serializer(), MaterialsTable),
     Materials {

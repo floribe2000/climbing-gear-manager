@@ -44,7 +44,7 @@ The tests start their own PostgreSQL and need Docker.
 
 | Entity | Clients can |
 |---|---|
-| `material` | read |
+| `material` | read; admins change them through `/api/v1/admin/materials` |
 | `item` | read and change |
 | `kit` | read and change; contains no items of other owners |
 | `inspection` | read and change; a new one also updates condition and `lastInspectionDate` of its item |
