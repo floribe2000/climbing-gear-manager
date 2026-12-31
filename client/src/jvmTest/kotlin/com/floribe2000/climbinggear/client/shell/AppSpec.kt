@@ -5,6 +5,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -32,6 +33,7 @@ import com.floribe2000.climbinggear.client.gearconfig.api.MaterialQueries
 import com.floribe2000.climbinggear.client.inspections.api.InspectionDates
 import com.floribe2000.climbinggear.client.inventory.api.Inventory
 import com.floribe2000.climbinggear.client.inventory.api.ItemEditorRoute
+import com.floribe2000.climbinggear.client.inventory.api.ItemsRoute
 import com.floribe2000.climbinggear.client.inventory.api.KitEditorRoute
 import com.floribe2000.climbinggear.client.inventory.api.KitRoute
 import com.floribe2000.climbinggear.client.kit
@@ -44,6 +46,12 @@ import com.floribe2000.climbinggear.client.resources.core_all
 import com.floribe2000.climbinggear.client.resources.core_back
 import com.floribe2000.climbinggear.client.resources.core_delete
 import com.floribe2000.climbinggear.client.resources.core_save
+import com.floribe2000.climbinggear.client.resources.dashboard_add
+import com.floribe2000.climbinggear.client.resources.dashboard_all_fine
+import com.floribe2000.climbinggear.client.resources.dashboard_incomplete
+import com.floribe2000.climbinggear.client.resources.dashboard_none_in_use
+import com.floribe2000.climbinggear.client.resources.dashboard_show_all
+import com.floribe2000.climbinggear.client.resources.dashboard_title
 import com.floribe2000.climbinggear.client.resources.inspections_check_action
 import com.floribe2000.climbinggear.client.resources.inspections_outcome_pass
 import com.floribe2000.climbinggear.client.resources.inventory_add
@@ -76,6 +84,7 @@ import com.floribe2000.climbinggear.client.resources.inventory_material
 import com.floribe2000.climbinggear.client.resources.inventory_model
 import com.floribe2000.climbinggear.client.resources.inventory_retired_reason
 import com.floribe2000.climbinggear.client.resources.inventory_search
+import com.floribe2000.climbinggear.client.resources.inventory_status_do_not_use
 import com.floribe2000.climbinggear.client.resources.inventory_tag_duplicate
 import com.floribe2000.climbinggear.client.resources.inventory_tag_id
 import com.floribe2000.climbinggear.client.resources.sync_changes_paused
@@ -101,8 +110,11 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZoneContext
+import kotlinx.datetime.todayIn
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
+import kotlin.time.Clock
 
 private class FakeAuthSession(
     signedIn: Boolean,
@@ -149,7 +161,7 @@ class AppSpec :
             server: FakeServer = FakeServer(),
             signedIn: Boolean = true,
             onlineOnly: Boolean = true,
-            openedRoute: Any? = null,
+            openedRoute: Any? = ItemsRoute,
             test: suspend ComposeUiTest.(FakeAuthSession) -> Unit,
         ) {
             server.put(Material.ENTITY, Material.serializer(), material())
@@ -169,11 +181,9 @@ class AppSpec :
 
         test("a user can sign in, add an item, check it and sign out") {
             val server = FakeServer()
-            appTest(server, signedIn = false) {
+            appTest(server, signedIn = false, openedRoute = null) {
                 click(button(Res.string.account_login))
-                waitUntilAtLeastOneExists(hasText(text(Res.string.inventory_empty)), TIMEOUT)
-
-                click(hasContentDescription(text(Res.string.inventory_add)))
+                click(button(Res.string.dashboard_add))
                 click(button(Res.string.core_save))
                 waitUntilAtLeastOneExists(hasText(text(Res.string.inventory_error_required)), TIMEOUT)
                 type(field(Res.string.inventory_tag_id), "a 12")
@@ -391,6 +401,101 @@ class AppSpec :
         test("the editor says if the kit does not exist") {
             appTest(FakeServer(), openedRoute = KitEditorRoute("gone")) {
                 waitUntilAtLeastOneExists(hasText(text(Res.string.inventory_kit_not_found)), TIMEOUT)
+            }
+        }
+
+        test("the first page shows what needs attention, and only the chosen kind if wanted") {
+            val server = FakeServer()
+            (1..7).forEach { server.put(gearItem("i$it", tagId = "A$it", condition = Condition.DAMAGED)) }
+            server.put(gearItem("i8", tagId = "B1"))
+            appTest(server, openedRoute = null) {
+                val showAll = hasText(text(Res.string.dashboard_show_all, 7))
+                waitUntilAtLeastOneExists(showAll, TIMEOUT)
+                onNode(hasText("A5")).assertExists()
+                onNode(hasText("A6")).assertDoesNotExist()
+
+                click(showAll)
+                waitUntilAtLeastOneExists(hasText("A6"), TIMEOUT)
+                onNode(hasText("B1")).assertDoesNotExist()
+
+                // The number at the top takes the choice back.
+                click(tab(Res.string.inventory_status_do_not_use))
+                waitUntilAtLeastOneExists(showAll, TIMEOUT)
+            }
+        }
+
+        test("the first page names the next check if everything is fine") {
+            val server = FakeServer()
+            val today = Clock.System.todayIn(TimeZoneContext.System.currentTimeZone())
+            server.put(gearItem("i1", tagId = "A1").copy(purchaseDate = today))
+            server.put(gearItem("i2", tagId = "A2", condition = Condition.RETIRED))
+            appTest(server, openedRoute = null) {
+                waitUntilAtLeastOneExists(hasText(text(Res.string.dashboard_all_fine), substring = true), TIMEOUT)
+                onNode(hasText("A1", substring = true)).assertExists()
+            }
+        }
+
+        test("the first page does not call retired gear fine") {
+            val server = FakeServer()
+            server.put(gearItem("i1", tagId = "A1", condition = Condition.RETIRED))
+            appTest(server, openedRoute = null) {
+                waitUntilAtLeastOneExists(hasText(text(Res.string.dashboard_none_in_use)), TIMEOUT)
+            }
+        }
+
+        test("the first page does not reassure anybody if only a part of the gear could be loaded") {
+            val server = FakeServer()
+            server.put(gearItem("i1", tagId = "A1", condition = Condition.RETIRED))
+            server.put(gearItem("i2", tagId = "A2", condition = Condition.DAMAGED))
+            server.pageSize = 1
+            server.beforeAnswer = { if (server.pulledSince.size == 1) server.isOnline = false }
+            appTest(server, openedRoute = null) {
+                waitUntilAtLeastOneExists(hasText(text(Res.string.dashboard_incomplete)), TIMEOUT)
+                onNode(hasText(text(Res.string.dashboard_none_in_use))).assertDoesNotExist()
+            }
+        }
+
+        test("copies of an item that was opened on the first page are shown") {
+            val server = FakeServer()
+            server.put(gearItem("i1", tagId = "A1", condition = Condition.DAMAGED))
+            appTest(server, openedRoute = null) {
+                click(tab(Res.string.inventory_items_title))
+                type(hasText(text(Res.string.inventory_search)), "a")
+                click(tab(Res.string.dashboard_title))
+
+                click(hasText("A1"))
+                click(hasContentDescription(text(Res.string.inventory_copy)))
+                type(field(Res.string.inventory_tag_id), "B1")
+                click(button(Res.string.core_save))
+                waitUntilAtLeastOneExists(button(Res.string.inspections_check_action), TIMEOUT)
+                onNode(hasText("B1")).assertExists()
+
+                click(hasContentDescription(text(Res.string.inventory_copy)))
+                type(field(Res.string.inventory_tag_id), "C1")
+                onNode(field(Res.string.inventory_count)).performTextReplacement("2")
+                click(button(Res.string.core_save))
+                waitUntilAtLeastOneExists(hasText("C2"), TIMEOUT)
+                onNode(tab(Res.string.inventory_items_title)).assertIsSelected()
+
+                click(tab(Res.string.dashboard_title))
+                waitUntilAtLeastOneExists(tab(Res.string.inventory_status_do_not_use), TIMEOUT)
+                click(tab(Res.string.inventory_items_title))
+                waitUntilAtLeastOneExists(hasText("C2"), TIMEOUT)
+            }
+        }
+
+        test("the list keeps its search while other pages are open") {
+            val server = FakeServer()
+            server.put(gearItem("i1", tagId = "A1"))
+            server.put(gearItem("i2", tagId = "B1"))
+            appTest(server) {
+                waitUntilAtLeastOneExists(hasText("A1"), TIMEOUT)
+                type(hasText(text(Res.string.inventory_search)), "b")
+                click(tab(Res.string.dashboard_title))
+                waitUntilAtLeastOneExists(hasText("A1"), TIMEOUT)
+                click(tab(Res.string.inventory_items_title))
+                waitUntilAtLeastOneExists(hasSetTextAction() and hasText("b"), TIMEOUT)
+                onNode(hasText("A1")).assertDoesNotExist()
             }
         }
 
