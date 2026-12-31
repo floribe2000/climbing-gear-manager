@@ -8,9 +8,9 @@
       "allowedVersions": "<9.5"
     },
     {
-      "description": "Newest line covered by Kotlin 2.5",
+      "description": "Newest line that the full build was tested with. Kotlin 2.5 itself documents only up to 9.8",
       "matchManagers": ["gradle-wrapper"],
-      "allowedVersions": "<9.9"
+      "allowedVersions": "<9.10"
     },
     {
       "description": "Must match the version in the Compose Multiplatform release",

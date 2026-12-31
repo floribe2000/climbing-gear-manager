@@ -270,7 +270,7 @@ Runs at 03:00 UTC on `main` and on `workflow_dispatch`:
 
 Dependency updates themselves come from **Renovate** (`renovate.json` in the repo, GitHub
 app), grouped: Kotlin/Compose/KSP as one group, AndroidX as one, OpenTelemetry as one,
-GitHub Actions weekly. AGP is held at 9.4.x and Gradle at 9.8.x (`docs/PLAN.md` §2).
+GitHub Actions weekly. AGP is held at 9.4.x and Gradle at 9.9.x (`docs/PLAN.md` §2).
 Renovate PRs run the normal PR profile.
 
 ## 6. Secrets and permissions
