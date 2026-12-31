@@ -40,6 +40,7 @@ class GearItemRulesSpec :
                 GearItemProblem.DATE_IN_FUTURE to carabiner.copy(firstUseDate = date("2062-06-01")),
                 GearItemProblem.INVALID_ATTRIBUTES to
                     carabiner.copy(attributes = mapOf("carabiner.gateType" to "MAGIC")),
+                GearItemProblem.TEXT_TOO_LONG to carabiner.copy(manufacturerSerial = "1".repeat(201)),
                 GearItemProblem.TEXT_TOO_LONG to carabiner.copy(notes = "x".repeat(10_001)),
             ) { (problem, item) -> GearItemRules.problems(item, today) shouldBe setOf(problem) }
         }

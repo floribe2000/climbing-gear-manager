@@ -28,6 +28,7 @@ internal object GearItemsTable : OwnedSyncTable<GearItem>("gear_items") {
     private val brand = text("brand").nullable()
     private val model = text("model").nullable()
     private val name = text("name").nullable()
+    private val manufacturerSerial = text("manufacturer_serial").nullable()
     private val attributes = jsonb<Map<String, String>>("attributes", GearJson)
     private val purchaseDate = date("purchase_date").nullable()
     private val manufactureDate = date("manufacture_date").nullable()
@@ -60,6 +61,7 @@ internal object GearItemsTable : OwnedSyncTable<GearItem>("gear_items") {
             brand = row[brand],
             model = row[model],
             name = row[name],
+            manufacturerSerial = row[manufacturerSerial],
             attributes = row[attributes],
             purchaseDate = row[purchaseDate],
             manufactureDate = row[manufactureDate],
@@ -86,6 +88,7 @@ internal object GearItemsTable : OwnedSyncTable<GearItem>("gear_items") {
         row[brand] = record.brand
         row[model] = record.model
         row[name] = record.name
+        row[manufacturerSerial] = record.manufacturerSerial
         row[attributes] = record.attributes
         row[purchaseDate] = record.purchaseDate
         row[manufactureDate] = record.manufactureDate
