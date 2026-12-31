@@ -318,6 +318,9 @@ Deploy the `main-<commit sha>` tag, so that Flux sees each update and you always
 The sha says nothing about the order of builds, so Flux image automation cannot sort these tags. Update the
 tag by hand for the alpha.
 
+Each image carries a list of its packages and libraries (SBOM), for example to look up a vulnerable version:
+`docker buildx imagetools inspect <image> --format '{{json .SBOM}}'`.
+
 The package is public, so the cluster needs no pull secret. The first published version is
 `main-0507188e911e47d14a1ad5c0bb1b4ffabf762db2` (2026-12-29).
 
