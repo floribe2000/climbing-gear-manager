@@ -32,12 +32,16 @@ private val errors =
         HttpStatusCode.Forbidden to ApiError("forbidden", "This user is not allowed to do that"),
         HttpStatusCode.NotFound to ApiError("not_found", "There is nothing at this address"),
         HttpStatusCode.MethodNotAllowed to ApiError("method_not_allowed", "The method is not supported here"),
+        HttpStatusCode.Conflict to ApiError("conflict", "Somebody else has changed this in the meantime"),
         HttpStatusCode.PayloadTooLarge to ApiError("payload_too_large", "Send fewer mutations at once"),
         HttpStatusCode.UnsupportedMediaType to
             ApiError("unsupported_media_type", "The content type has to be application/json"),
         HttpStatusCode.InternalServerError to ApiError("internal_error", "Something went wrong on the server"),
         HttpStatusCode.ServiceUnavailable to ApiError("unavailable", "Try again later"),
     )
+
+/** What the client wants to change is not the newest version any more. */
+class ConflictException : Exception("Outdated record")
 
 /** Gives every error of the API an [ApiError] as body. Handlers only have to set the status. */
 fun Application.installErrorResponses() {
@@ -57,6 +61,10 @@ private fun statusFor(cause: Throwable): HttpStatusCode =
         // The messages of these can quote the request, so they are not logged.
         is BadRequestException -> {
             HttpStatusCode.BadRequest
+        }
+
+        is ConflictException -> {
+            HttpStatusCode.Conflict
         }
 
         is PayloadTooLargeException -> {

@@ -72,6 +72,24 @@ class MaterialAdministrationSpec :
             }
         }
 
+        test("an outdated material does not undo what another admin has changed") {
+            withServer(database = { database }) {
+                val admin = newAdmin()
+                val material = newMaterial("Dyneema")
+                val answer = admin.saveMaterials(material)
+                val loaded = GearJson.decodeFromString<MaterialList>(answer.bodyAsText()).materials.single()
+                admin.saveMaterials(loaded.copy(checkIntervalDays = 90)).status shouldBe HttpStatusCode.OK
+                val before = admin.pull().next
+
+                val other = newMaterial("Kevlar")
+                admin.saveMaterials(other, loaded.copy(sortOrder = 70)).status shouldBe HttpStatusCode.Conflict
+
+                admin.pull(since = before).changes.shouldBeEmpty()
+                // Without a change there is nothing to undo, for example if the answer was lost and the app asks again.
+                admin.saveMaterials(loaded.copy(checkIntervalDays = 90)).status shouldBe HttpStatusCode.OK
+            }
+        }
+
         test("if one material is not valid, none is saved") {
             withServer(database = { database }) {
                 val admin = newAdmin()

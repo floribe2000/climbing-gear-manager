@@ -6,6 +6,7 @@ import com.floribe2000.climbinggear.contract.carabiner
 import com.floribe2000.climbinggear.contract.date
 import com.floribe2000.climbinggear.contract.gearconfig.ChecklistQuestion
 import com.floribe2000.climbinggear.contract.gearconfig.LocalizedText
+import com.floribe2000.climbinggear.contract.gearconfig.QuestionChoice
 import com.floribe2000.climbinggear.contract.gearconfig.QuestionType
 import com.floribe2000.climbinggear.contract.inventory.Category
 import com.floribe2000.climbinggear.contract.inventory.Condition
@@ -81,14 +82,19 @@ class InspectionRulesSpec :
             val choice =
                 question.copy(
                     type = QuestionType.CHOICE,
-                    choices = listOf("none", "light", "deep"),
-                    failChoices = listOf("deep"),
+                    choices =
+                        listOf(
+                            QuestionChoice(LocalizedText("none", "keine")),
+                            QuestionChoice(LocalizedText("deep", "tief"), fails = true),
+                        ),
                 )
 
             withData(
                 "none" to InspectionOutcome.PASS,
-                "light" to InspectionOutcome.PASS,
+                "keine" to InspectionOutcome.PASS,
                 "deep" to InspectionOutcome.FAIL,
+                "tief" to InspectionOutcome.FAIL,
+                null to InspectionOutcome.PASS,
             ) { (answer, expected) ->
                 outcome(choice, InspectionAnswer("q1", "…", valueChoice = answer)) shouldBe expected
             }

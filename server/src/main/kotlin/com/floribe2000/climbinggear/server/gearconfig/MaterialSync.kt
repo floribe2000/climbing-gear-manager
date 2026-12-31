@@ -1,16 +1,12 @@
 package com.floribe2000.climbinggear.server.gearconfig
 
 import com.floribe2000.climbinggear.contract.gearconfig.Material
-import com.floribe2000.climbinggear.core.ownership.OwnerRef
-import com.floribe2000.climbinggear.core.ownership.OwnerType
 import com.floribe2000.climbinggear.server.core.sync.SyncHandler
-import com.floribe2000.climbinggear.server.core.sync.SyncTable
 import com.floribe2000.climbinggear.server.gearconfig.api.Materials
-import org.jetbrains.exposed.v1.core.Op
 import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.statements.UpdateBuilder
 
-internal object MaterialsTable : SyncTable<Material>("materials") {
+internal object MaterialsTable : GlobalSyncTable<Material>("materials") {
     private val name = text("name")
     private val description = text("description").nullable()
     private val checkIntervalDays = integer("check_interval_days")
@@ -19,9 +15,6 @@ internal object MaterialsTable : SyncTable<Material>("materials") {
     private val maxLifetimeFromFirstUseDays = integer("max_lifetime_from_first_use_days").nullable()
     private val sortOrder = integer("sort_order")
     private val archived = bool("archived")
-
-    /** Everybody gets them together with their own records, so not again with every club. */
-    override fun visibleTo(owner: OwnerRef): Op<Boolean> = if (owner.type == OwnerType.USER) Op.TRUE else Op.FALSE
 
     override fun toRecord(row: ResultRow) =
         Material(

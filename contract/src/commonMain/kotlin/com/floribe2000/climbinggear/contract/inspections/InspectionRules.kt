@@ -25,9 +25,20 @@ object InspectionRules {
         answer: InspectionAnswer,
     ): Boolean =
         when (question.type) {
-            QuestionType.YES_NO -> answer.valueBool != null && answer.valueBool == question.failAnswer
-            QuestionType.CHOICE -> answer.valueChoice != null && answer.valueChoice in question.failChoices.orEmpty()
-            QuestionType.NUMBER, QuestionType.TEXT, QuestionType.UNKNOWN -> false
+            QuestionType.YES_NO -> {
+                answer.valueBool != null && answer.valueBool == question.failAnswer
+            }
+
+            QuestionType.CHOICE -> {
+                question.choices.any {
+                    it.fails &&
+                        answer.valueChoice in setOf(it.text.en, it.text.de)
+                }
+            }
+
+            QuestionType.NUMBER, QuestionType.TEXT, QuestionType.UNKNOWN -> {
+                false
+            }
         }
 
     /**
