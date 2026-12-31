@@ -7,7 +7,7 @@ import com.floribe2000.climbinggear.contract.inspections.Inspection
 import com.floribe2000.climbinggear.contract.inventory.GearItem
 import com.floribe2000.climbinggear.contract.inventory.Kit
 import com.floribe2000.climbinggear.core.GearJson
-import com.floribe2000.climbinggear.core.ownership.Principal
+import com.floribe2000.climbinggear.core.ownership.OwnerRef
 import com.floribe2000.climbinggear.core.sync.SyncApi
 import com.floribe2000.climbinggear.core.sync.SyncEntity
 import com.floribe2000.climbinggear.server.core.auth.asSignedInUser
@@ -26,24 +26,24 @@ import kotlin.time.Clock
 
 private const val FILE_NAME = "climbing-gear.json"
 
-/** The gear of a user for people and programs without the app. A browser saves it as a file. */
+/** The own gear of a user, for people and programs without the app. A browser saves it as a file. */
 fun Route.exportRoutes(sync: SyncService) {
     get(ExportApi.EXPORT_PATH) {
         call.asSignedInUser { user ->
             // The browser must not keep a copy on a shared computer.
             call.response.cacheControl(CacheControl.NoStore(null))
             call.response.header(HttpHeaders.ContentDisposition, "attachment; filename=\"$FILE_NAME\"")
-            call.respond(sync.export(user.principal))
+            call.respond(sync.export(OwnerRef.user(user.principal.userId)))
         }
     }
 }
 
 /** Reads what a new device would get, so the file contains the same as one from the app. */
-private suspend fun SyncService.export(principal: Principal): GearExport {
+private suspend fun SyncService.export(owner: OwnerRef): GearExport {
     val records = mutableMapOf<Pair<String, String>, JsonObject>()
     var since = SyncApi.INITIAL_CURSOR
     do {
-        val page = pull(principal, since, SyncApi.PULL_LIMIT)
+        val page = pull(owner, since, SyncApi.PULL_LIMIT)
         page.changes.forEach { change ->
             // A record that is changed while the pages are read comes a second time.
             change.record?.let { records[change.entity to it.getValue("id").jsonPrimitive.content] = it }

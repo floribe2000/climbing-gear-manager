@@ -10,16 +10,21 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Instant
 
 /**
- * One push that is being applied, and the only source of `updatedAt` and `serverSeq`.
+ * One push, or another change of synchronised records, that is being applied. The only source of `updatedAt` and
+ * `serverSeq`.
  *
  * Writes are serialised by a lock that is held until the transaction ends. Otherwise a transaction could commit a lower
  * `serverSeq` after a client has already seen a higher one, and that client would never pull the record.
  */
 class SyncWrite internal constructor(
-    val principal: Principal,
+    signedIn: Principal,
     private val transaction: JdbcTransaction,
     clock: () -> Instant,
+    clubsOf: (userId: String) -> Set<String>,
 ) {
+    /** Knows the clubs of this moment. Since the user signed in, the request may have waited for a long time. */
+    val principal: Principal
+
     /**
      * The same for all changes of this push, and later than in every push before, even if the clock was set back.
      * Milliseconds, because clients may not store more.
@@ -35,6 +40,7 @@ class SyncWrite internal constructor(
 
     init {
         transaction.exec("SELECT pg_advisory_xact_lock($WRITE_LOCK)")
+        principal = signedIn.copy(clubIds = clubsOf(signedIn.userId))
         val time = Instant.fromEpochMilliseconds(clock().toEpochMilliseconds())
         now = maxOf(time, MutationsTable.lastPush()?.plus(1.milliseconds) ?: time)
     }

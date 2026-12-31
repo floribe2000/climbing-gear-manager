@@ -12,7 +12,6 @@ import org.jetbrains.exposed.v1.core.Table
 import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.greater
-import org.jetbrains.exposed.v1.core.or
 import org.jetbrains.exposed.v1.core.statements.UpdateBuilder
 import org.jetbrains.exposed.v1.jdbc.insert
 import org.jetbrains.exposed.v1.jdbc.selectAll
@@ -38,8 +37,8 @@ abstract class SyncTable<T : SyncRecord>(
 
     protected abstract fun toRecord(row: ResultRow): T
 
-    /** Which records these [owners] may see. */
-    protected abstract fun visibleTo(owners: Set<OwnerRef>): Op<Boolean>
+    /** Which records belong into a pull for this [owner]. */
+    protected abstract fun visibleTo(owner: OwnerRef): Op<Boolean>
 
     /** Also finds deleted records. */
     fun find(recordId: String): StoredRecord<T>? =
@@ -47,11 +46,11 @@ abstract class SyncTable<T : SyncRecord>(
 
     fun changesSince(
         cursor: Long,
-        owners: Set<OwnerRef>,
+        owner: OwnerRef,
         limit: Int,
     ): List<StoredRecord<T>> =
         selectAll()
-            .where { visibleTo(owners) and (serverSeq greater cursor) }
+            .where { visibleTo(owner) and (serverSeq greater cursor) }
             .orderBy(serverSeq, SortOrder.ASC)
             .limit(limit)
             .map(::toStoredRecord)
@@ -86,10 +85,8 @@ abstract class OwnedSyncTable<T : OwnedRecord>(
 
     protected fun ownerOf(row: ResultRow) = OwnerRef(row[ownerType], row[ownerId].toString())
 
-    override fun visibleTo(owners: Set<OwnerRef>): Op<Boolean> =
-        owners
-            .map { (ownerType eq it.type) and (ownerId eq Uuid.parse(it.id)) }
-            .fold(Op.FALSE as Op<Boolean>) { any, owner -> any or owner }
+    override fun visibleTo(owner: OwnerRef): Op<Boolean> =
+        (ownerType eq owner.type) and (ownerId eq Uuid.parse(owner.id))
 
     private fun setAllColumns(
         row: UpdateBuilder<*>,

@@ -29,6 +29,7 @@ private val errors =
     mapOf(
         HttpStatusCode.BadRequest to ApiError("bad_request", "The request is malformed"),
         HttpStatusCode.Unauthorized to ApiError("unauthorized", "A valid access token is required"),
+        HttpStatusCode.Forbidden to ApiError("forbidden", "This user is not allowed to do that"),
         HttpStatusCode.NotFound to ApiError("not_found", "There is nothing at this address"),
         HttpStatusCode.MethodNotAllowed to ApiError("method_not_allowed", "The method is not supported here"),
         HttpStatusCode.PayloadTooLarge to ApiError("payload_too_large", "Send fewer mutations at once"),

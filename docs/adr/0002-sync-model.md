@@ -26,5 +26,5 @@ Clients send mutations and pull changes, see `docs/PLAN.md` §7 and `core.sync`.
 ## Consequences
 
 - An old device cannot revert an inspection that was recorded on another one.
-- Two devices that change the same kit at the same time keep only the later list. This is acceptable for one owner and
-  has to be looked at again for groups.
+- Two devices that change the same kit at the same time keep only the later list. This is also accepted for the
+  members of a club (record 3), because it is rare and the app tells the user about it.
