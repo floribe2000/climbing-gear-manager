@@ -18,6 +18,9 @@ fun inspectionsModule() =
         single { SessionRepository(get(), get(), get()) } bind Sessions::class
         single { SessionSyncHandler(get()) } bind SyncHandler::class
         viewModel { (itemId: String) -> InspectionsViewModel(itemId, get(), get(), get(), get()) }
+        viewModel { (inspectionId: String) ->
+            InspectionDetailViewModel(inspectionId, get(), get(), get(), get(), get())
+        }
         viewModel { SessionListViewModel(get(), get(), get(), get(), get(), get()) }
         viewModel { (sessionId: String) -> SessionDetailViewModel(sessionId, get(), get(), get(), get(), get()) }
         viewModel { params ->

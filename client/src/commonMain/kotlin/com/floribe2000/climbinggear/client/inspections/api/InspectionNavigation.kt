@@ -10,6 +10,7 @@ import androidx.navigation.toRoute
 import com.floribe2000.climbinggear.client.clubs.api.Inventories
 import com.floribe2000.climbinggear.client.core.ui.ListWithDetails
 import com.floribe2000.climbinggear.client.inspections.CheckScreen
+import com.floribe2000.climbinggear.client.inspections.InspectionDetailScreen
 import com.floribe2000.climbinggear.client.inspections.SessionDetailScreen
 import com.floribe2000.climbinggear.client.inspections.SessionListScreen
 import com.floribe2000.climbinggear.client.inspections.StartSessionScreen
@@ -45,6 +46,13 @@ data class StartSessionRoute(
 data class CheckRoute(
     val itemId: String,
     val sessionId: String? = null,
+)
+
+/** A check from the past. */
+@Serializable
+@SerialName("inspection")
+data class InspectionRoute(
+    val id: String,
 )
 
 /** @param listActions further buttons at the top of the list */
@@ -92,6 +100,13 @@ fun NavGraphBuilder.inspectionGraph(
             },
         )
     }
+    composable<InspectionRoute> { entry ->
+        InspectionDetailScreen(
+            entry.toRoute<InspectionRoute>().id,
+            onClose = { navigation.popBackStack<InspectionRoute>(inclusive = true) },
+            onOpenItem = { navigation.navigate(ItemRoute(it)) },
+        )
+    }
 }
 
 @Composable
@@ -106,4 +121,5 @@ private fun SessionDetails(
     onDeleted = onDeleted,
     onCheck = { itemId -> navigation.navigate(CheckRoute(itemId, sessionId = id)) },
     onOpenItem = { itemId -> navigation.navigate(ItemRoute(itemId)) },
+    onOpenInspection = { navigation.navigate(InspectionRoute(it)) },
 )

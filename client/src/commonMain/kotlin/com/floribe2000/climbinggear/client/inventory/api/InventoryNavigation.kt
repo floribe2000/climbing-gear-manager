@@ -11,6 +11,7 @@ import androidx.navigation.toRoute
 import com.floribe2000.climbinggear.client.clubs.api.Inventories
 import com.floribe2000.climbinggear.client.core.ui.ListWithDetails
 import com.floribe2000.climbinggear.client.inspections.api.CheckRoute
+import com.floribe2000.climbinggear.client.inspections.api.InspectionRoute
 import com.floribe2000.climbinggear.client.inventory.ItemDetailScreen
 import com.floribe2000.climbinggear.client.inventory.ItemEditorScreen
 import com.floribe2000.climbinggear.client.inventory.ItemListScreen
@@ -168,6 +169,7 @@ private fun ItemDetails(
     onEdit = { navigation.navigate(ItemEditorRoute(id)) },
     onCopy = { navigation.navigate(ItemEditorRoute(copyOf = id)) },
     onCheck = { navigation.navigate(CheckRoute(id)) },
+    onOpenInspection = { navigation.navigate(InspectionRoute(it)) },
 )
 
 @Composable

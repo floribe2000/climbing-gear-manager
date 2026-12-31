@@ -379,7 +379,7 @@ assisted-braking device with a metal body, a textile sling and a carabiner that 
   lifetime within `MAX_DAYS`, limited text lengths, and a limited number of parts. The server also refuses a part whose
   material does not exist, because the database cannot check a reference inside JSON. It checks the form of the id
   before looking it up, so that a malformed id is `REJECTED` and does not fail the whole push.
-- *(Proposed by Claude on 2026-12-30, not confirmed yet)* A check of the item also asks about its parts: first the
+- *(Proposed by Claude on 2026-12-30, not confirmed yet, part of M5b)* A check of the item also asks about its parts: first the
   questions for the item's category, then those for the category of each part, under the part's name. So checking a
   belay device also asks about its sling and its carabiner. It stays one check with one outcome: a failing answer for
   any part suggests FAIL for the whole item. The answer stores the part's id and name, so old checks stay readable after
@@ -447,8 +447,8 @@ data class Club(id, owner: OwnerRef /* the club itself: (GROUP, id) */, name, cr
 data class ClubMembership(id, owner: OwnerRef /* the member: (USER, userId) */, clubId, createdAt, updatedAt, deletedAt?)
 ```
 
-- A club is an owner like a user. Its items, inspections and kits have `owner = (GROUP, clubId)` and
-  follow the same rules. An inspection and a kit always have the owner of their items.
+- A club is an owner like a user. Its items, inspections, sessions and kits have `owner = (GROUP, clubId)` and
+  follow the same rules. An inspection, a session and a kit always have the owner of their items.
 - First version: every member can add, change, check and delete the club's gear. Only `gear-admin` creates and renames
   clubs and decides who belongs to them. Finer permissions come later (§11).
 - Members can delete each other's checks, for example one recorded for the wrong item, but only the inspector can change a
@@ -509,9 +509,9 @@ slices in `Application.module()`.
     with them as they are stored. Several at once, because a new order changes more than one. 400 if one is not valid. 409 if
     another admin has changed one of them since this one has loaded it, so that an outdated copy never undoes a change
   - Admin only: `PUT /admin/questions` `{ questions: [ … ] }` does the same for checklist questions
-  - Plain REST for non-sync clients and admin tooling: `GET/POST/PUT/DELETE /items`, `/kits`, `/inspections`, `/sessions`. The global configuration needs none: reading it is part of the pull, and admins change it as described above.
+  - Not built yet, and nothing needs it so far (§13): plain REST for non-sync clients and admin tooling: `GET/POST/PUT/DELETE /items`, `/kits`, `/inspections`, `/sessions`. The global configuration needs none: reading it is part of the pull, and admins change it as described above.
   - `GET /export` → JSON of all the user's own gear, without that of clubs (`GearExport` in `contract.export`, the same format as the export of the apps): items with their materials and inspections, kits, and sessions. Questions are not in it on their own, because every answer contains its question. `UserSettings` are left out, because the file is about the gear.
-  - `DELETE /me` → account deletion: hard-deletes the user's records (with memberships), tombstones and `users` row. Club gear stays. The Keycloak account is removed by the admin.
+  - `DELETE /me` (not built yet) → account deletion: hard-deletes the user's records (with memberships), tombstones and `users` row. Club gear stays. The Keycloak account is removed by the admin.
   - `GET /healthz`, `GET /readyz`.
 - Serves the `app/web` distribution from the directory in `WEB_ROOT` as static files under `/app/` (single container), with `/`
   redirecting to `/app/` until a landing page exists. CORS only needed for local dev.
@@ -589,8 +589,8 @@ proves that the worker driver opens an in-memory database.
 ### 6.2 Repositories and sync engine
 
 - Each slice has a repository per kind of record (`InventoryRepository`, `KitRepository`, `InspectionRepository`,
-  `UserSettingsRepository`, `GearConfigRepository`) that writes locally first, enqueues an outbox mutation and returns
-  immediately (UI is always optimistic). Repositories are slice-private; other slices use the
+  `SessionRepository`, `UserSettingsRepository`) that writes locally first, enqueues an outbox mutation and returns
+  immediately (UI is always optimistic). Only `GearConfigRepository` saves on the server first (§6.4). Repositories are slice-private; other slices use the
   slice's `api` sub-package (query interfaces, and a write only where two slices change something in one transaction:
   `Inventory.applyInspection`).
 - Each slice contributes a `SyncHandler` (entity name, serializer, upsert/tombstone into its
@@ -658,7 +658,7 @@ The main pages (dashboard, items, kits and checks) are entries of a navigation b
 at least 600 dp wide. It is only shown on these pages. Changing between them keeps their filters and their position.
 Going back from any of them leads to the dashboard, the start page, and closes the other page.
 
-If the window is at least 840 dp wide, which includes many phones in landscape, a touched item or kit appears next to the
+If the window is at least 840 dp wide, which includes many phones in landscape, a touched item, kit or session appears next to the
 list of the main page (`ListWithDetails` in `client.core`). Otherwise it opens its own page, and it moves there if the
 window becomes narrower. Editors, a new copy and the items of a kit always have their own page. The address in the browser
 only changes with the page, so it does not name an item that is shown next to a list. This is plain Compose instead of the
@@ -698,18 +698,27 @@ Screens (v1), grouped by owning slice:
    synchronised in between, the later list wins (§6.2).
 6. **Inspection session** (`inspections`, main page "Checks") – the page lists the sessions of the chosen inventory, those
    that can be continued first. Starting one: title, notes, and the items, found by search, kit, category or "check due"
-   (overdue, due soon, or unknown because of a missing date). Retired items are not offered.
+   (overdue, due soon, or unknown because of a missing date). Retired items are not offered, nor are
+   those with a condition that only a newer app knows.
    Then item by item, identical ones after each other: category questions, outcome (auto from answers, editable), resulting
-   condition, notes. An item can be skipped and comes again at the end. "Use the answers of A1" takes over the answers of
-   the last identical item (with parts, only if both items have
-   the same parts by name and category). The session shows its progress, can be left and continued at any time and on
+   condition, notes. As long as nothing has been entered, an item can be
+   skipped. It comes again at the end. "Use the answers of A1" takes over what was chosen for
+   the last item of the same model, but no numbers and texts, because they belong to one item only. Parts of an item are not
+   asked about before M5b. The session shows its progress, can be left and continued at any time and on
    another device, finished with items left over, and opened again. Deleting it keeps the inspections.
    A single item can be checked with its questions from its detail page as well, without a session; "Mark as checked"
    stays the quick way. Reads items via `inventory.api`, questions via `gearconfig.api`.
+   - A check in the history of an item opens a page with its questions and answers, as they were worded on that day, and the
+     session it belongs to. It can be removed there. The session shows how many items passed and failed, and a checked item
+     in it opens the same page.
    - The condition follows from the outcome. Only an item that passes leaves a choice (new, good or worn).
-   - As soon as another answer speaks against the item, or one no longer does, the outcome that the user has chosen before
-     is dropped, so that a serious finding cannot be overlooked.
-   - Before a check with unanswered yes/no or choice questions is saved, the app asks. Numbers and texts are optional.
+   - As soon as another answer speaks against the item, a chosen outcome that lets the item pass is dropped, so that a
+     serious finding cannot be overlooked. A worse outcome than the suggested one always stays.
+   - Before saving, the app asks if yes/no or choice questions are unanswered, if there are no questions, if the item passes
+     although an answer speaks against it, and if it was damaged before. Numbers and texts are optional. A forgotten question
+     is stored without a value, and the history shows it.
+   - Before the questions have arrived for the first time, nothing can be checked with them, because no questions would look
+     like no problems.
    - What was entered for one item survives Android ending the app, but is only saved and synchronised with its check.
 7. **Due dashboard** (`dashboard`, home) – counts + lists, the most urgent first: do not use, too old, check overdue,
    replace soon, check soon (both within the due-soon window of the user), date missing. An item is in the list of its most urgent need (§4.4),
@@ -721,7 +730,7 @@ Screens (v1), grouped by owning slice:
    known tags (from `inventory.api`), tap to open item; falls back to typed search. Data Matrix and QR codes of the
    manufacturer are matched against the serial numbers in the same way (§11, M6).
 9. **Admin** (`gearconfig`, opened by admins from the account page) – add, edit, reorder and archive materials, and the
-   same for the questions of a category. Nothing can be deleted, because items refer to it, but something archived can be
+   same for the questions of a category. Nothing can be deleted, because items refer to materials, but something archived can be
    used again later. The pages show what is synchronised. Saving needs a connection: a change affects everybody, so it does
    not wait in the outbox. If saving fails, the editor keeps what was entered.
 10. **Settings** (`account`) – a section of the account page. The due-soon window is one of 7, 14, 30, 60 or 90 days, is
@@ -731,7 +740,7 @@ Screens (v1), grouped by owning slice:
     these with the values of the device. The server accepts 0 to 365 days, so that the choices can change. The only
     option for a single device will be the switch for reminders (§11, M5a). The account page also names the version of the app.
 11. **Clubs** (`clubs`) – the title of the main pages becomes a menu ("My gear", then the clubs) as soon as the user
-    belongs to a club. The choice applies to all screens with gear (dashboard, list, kits, export);
+    belongs to a club. The choice applies to all screens with gear (dashboard, list, kits, checks, export);
     everything below works the same in either inventory. Search, filters and position start anew after switching.
     The app starts with the user's own gear, but Android restores the choice if it had only stopped the app in the
     background. The editor names the club that a new
@@ -1189,8 +1198,8 @@ Needs only the item editor of M4, so it can be moved forward.
 - Raise `minClientVersion` to the first app version that shows parts, before the editor is released on web or Android.
   An app that is too old stops synchronising but still shows its local dates, which can be too late or missing, so its
   "update required" message has to say so. An app checks the version only when it starts.
-- Inspection wizard: ask the questions for the parts as well (§4.3, proposed). If M5b is built before M5, this follows
-  with the wizard.
+- Inspection wizard: ask the questions for the parts as well (§4.3, proposed). M5 asks only those of the item itself. The
+  answers of an identical item are then only offered if both have the same parts by name and category.
 - Not included: a history of replaced parts, a separate condition or check per part.
 - Tests: an item without parts gets the same dates as before; the earliest component wins; a part with a limited
   lifetime and no manufacture date → missing data; a replaced sling moves the date; worn gear with several materials;

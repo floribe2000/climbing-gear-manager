@@ -84,6 +84,7 @@
     <string name="clubs_title">Vereine</string>
 
     <string name="inspections_answer">Antwort</string>
+    <string name="inspections_answer_failed">%1$s (spricht gegen die Verwendung)</string>
     <string name="inspections_answer_fails">Das spricht gegen die Verwendung.</string>
     <string name="inspections_answer_not_a_number">Bitte gib eine Zahl ein.</string>
     <string name="inspections_check_action">Als geprüft markieren</string>
@@ -106,7 +107,11 @@
     <string name="inspections_delete_title">Prüfung entfernen</string>
     <string name="inspections_history_empty">Noch nicht geprüft</string>
     <string name="inspections_history_title">Prüfungen</string>
+    <string name="inspections_not_answered">Nicht beantwortet</string>
+    <string name="inspections_not_found">Diese Prüfung gibt es nicht mehr.</string>
+    <string name="inspections_open_item">Gegenstand anzeigen</string>
     <string name="inspections_outcome">Ergebnis der Prüfung</string>
+    <string name="inspections_outcome_count">%1$s: %2$d</string>
     <string name="inspections_outcome_fail">Nicht bestanden</string>
     <string name="inspections_outcome_pass">Bestanden</string>
     <string name="inspections_outcome_pass_with_wear">Bestanden, abgenutzt</string>
@@ -115,6 +120,7 @@
     <string name="inspections_passes_anyway">Eine Antwort spricht gegen die Verwendung. Bist du sicher, dass der Gegenstand besteht?</string>
     <string name="inspections_questions_not_loaded">Die Fragen wurden noch nicht geladen. Stelle einmal eine Internetverbindung her oder markiere den Gegenstand ohne Fragen als geprüft.</string>
     <string name="inspections_result_title">Ergebnis</string>
+    <string name="inspections_session">Teil von</string>
     <string name="inspections_session_choose">Wähle eine Prüfung aus, um sie hier zu sehen.</string>
     <string name="inspections_session_continue">Weiter</string>
     <string name="inspections_session_delete_explanation">%1$s löschen? Die Ergebnisse bleiben im Verlauf der Gegenstände erhalten.</string>
@@ -144,6 +150,7 @@
     <string name="inspections_sessions_open">Begonnen</string>
     <string name="inspections_sessions_title">Prüfungen</string>
     <string name="inspections_unanswered">Fragen ohne Antwort: %1$d</string>
+    <string name="inspections_without_questions">Ohne Fragen geprüft.</string>
 
     <string name="inventory_add">Gegenstand hinzufügen</string>
     <string name="inventory_attribute_gate_type">Schnapper</string>

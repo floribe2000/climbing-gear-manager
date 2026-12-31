@@ -5,6 +5,7 @@ import com.floribe2000.climbinggear.client.inspections.api.Sessions
 import com.floribe2000.climbinggear.client.inventory.api.ItemStatuses
 import com.floribe2000.climbinggear.client.inventory.api.ItemWithStatus
 import com.floribe2000.climbinggear.contract.inspections.Inspection
+import com.floribe2000.climbinggear.contract.inspections.InspectionOutcome
 import com.floribe2000.climbinggear.contract.inspections.InspectionRules
 import com.floribe2000.climbinggear.contract.inspections.InspectionSession
 import com.floribe2000.climbinggear.contract.inventory.Condition
@@ -42,6 +43,13 @@ internal data class SessionProgress(
     val total: Int = done + items.count { it.isOpen }
 
     val open: Int get() = total - done
+
+    /** How often each outcome occurred, without those that did not. The good ones come first. */
+    val outcomes: Map<InspectionOutcome, Int>
+        get() {
+            val counts = items.mapNotNull { it.inspection?.outcome }.groupingBy { it }.eachCount()
+            return counts.keys.sorted().associateWith(counts::getValue)
+        }
 
     /** The item to check after [itemId], or the first one. Starts again with the items that were skipped. */
     fun nextOpen(itemId: String? = null): String? {
