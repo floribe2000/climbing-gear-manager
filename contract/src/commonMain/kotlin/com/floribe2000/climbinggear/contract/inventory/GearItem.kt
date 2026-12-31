@@ -15,6 +15,8 @@ import kotlin.time.Instant
  * @property checkIntervalDaysOverride wins over the material, for manufacturer rules and gear of mixed materials
  * @property maxLifetimeFromManufactureDaysOverride wins over the material, see [checkIntervalDaysOverride]
  * @property name optional label chosen by the user
+ * @property manufacturerSerial the serial number that the manufacturer gave this single piece, exactly as printed. It
+ * exists next to the [tagId] and does not replace it.
  * @property attributes facts that depend on the category, see [AttributeSchema]
  * @property condition changed by the user in the editor, or by an inspection, see `InspectionRules.apply`
  * @property lastInspectionDate set by the server from the newest inspection; never sent by clients
@@ -31,6 +33,7 @@ data class GearItem(
     val brand: String? = null,
     val model: String? = null,
     val name: String? = null,
+    val manufacturerSerial: String? = null,
     val attributes: Map<String, String> = emptyMap(),
     val purchaseDate: LocalDate? = null,
     val manufactureDate: LocalDate? = null,

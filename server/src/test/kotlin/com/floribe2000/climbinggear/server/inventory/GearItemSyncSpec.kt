@@ -2,17 +2,20 @@ package com.floribe2000.climbinggear.server.inventory
 
 import com.floribe2000.climbinggear.contract.inventory.Category
 import com.floribe2000.climbinggear.contract.inventory.Condition
+import com.floribe2000.climbinggear.contract.inventory.GearItem
 import com.floribe2000.climbinggear.core.Ids
 import com.floribe2000.climbinggear.core.sync.MutationStatus.APPLIED
 import com.floribe2000.climbinggear.core.sync.RejectionReason
 import com.floribe2000.climbinggear.server.NYLON
 import com.floribe2000.climbinggear.server.create
 import com.floribe2000.climbinggear.server.newUser
+import com.floribe2000.climbinggear.server.update
 import com.floribe2000.climbinggear.server.withServer
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
 import kotlinx.datetime.LocalDate
+import kotlinx.serialization.json.JsonPrimitive
 import kotlin.time.Instant
 
 class GearItemSyncSpec :
@@ -29,6 +32,7 @@ class GearItemSyncSpec :
                         brand = "Edelrid",
                         model = "Größe L 🧗",
                         name = "Alpine rope",
+                        manufacturerSerial = "21K 0034567/089",
                         attributes = mapOf("rope.lengthM" to "60", "rope.diameterMm" to "9.8"),
                         purchaseDate = LocalDate(2024, 2, 29),
                         manufactureDate = LocalDate(2023, 12, 31),
@@ -44,6 +48,20 @@ class GearItemSyncSpec :
 
                 val stored = user.items().single()
                 stored shouldBe item.copy(updatedAt = stored.updatedAt)
+            }
+        }
+
+        test("an app that does not know the serial number keeps it when it edits the item") {
+            withServer {
+                val user = newUser()
+                val item = user.newItem().copy(manufacturerSerial = "21K 0034567")
+                val edit = update(GearItem.ENTITY, item.id, null, "brand" to JsonPrimitive("Petzl"))
+
+                user.push(create(item), edit).map { it.result } shouldContainExactly listOf(APPLIED, APPLIED)
+
+                val stored = user.items().single()
+                stored.brand shouldBe "Petzl"
+                stored.manufacturerSerial shouldBe "21K 0034567"
             }
         }
 

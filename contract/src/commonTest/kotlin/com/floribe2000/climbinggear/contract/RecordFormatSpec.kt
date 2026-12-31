@@ -114,6 +114,7 @@ class RecordFormatSpec :
                     "brand",
                     "model",
                     "name",
+                    "manufacturerSerial",
                     "attributes",
                     "purchaseDate",
                     "manufactureDate",

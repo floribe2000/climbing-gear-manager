@@ -308,6 +308,7 @@ data class GearItem(
   maxLifetimeFromManufactureDaysOverride: Int?,   // mixed-material gear (a quickdraw's sling ages, its carabiners do not)
   brand: String?, model: String?,   // used for implicit grouping "12× Petzl Spirit"
   name: String?,                    // optional label
+  manufacturerSerial: String?,      // serial number from the manufacturer, exactly as printed; in addition to tagId, not unique
   attributes: Map<String, String>,  // category-specific facts: rope.lengthM, rope.diameterMm, sling.lengthCm, ... (validated by category schema in domain)
   purchaseDate: LocalDate?, manufactureDate: LocalDate?, firstUseDate: LocalDate?,
   condition: Condition,

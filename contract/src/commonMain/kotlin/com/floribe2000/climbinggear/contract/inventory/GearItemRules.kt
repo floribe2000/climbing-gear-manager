@@ -65,6 +65,7 @@ object GearItemRules {
             item.brand,
             item.model,
             item.name,
+            item.manufacturerSerial,
             item.retiredReason,
         ).any { it.length > MAX_SHORT_TEXT_LENGTH } ||
             item.notes.orEmpty().length > MAX_NOTES_LENGTH
