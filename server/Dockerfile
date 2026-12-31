@@ -1,7 +1,7 @@
 # Only packages files that Gradle has already built, so it needs no emulation for other architectures:
 #   ./gradlew :server:installDist :app:web:wasmJsBrowserDistribution
 #   docker build -f server/Dockerfile -t gear-server .
-FROM eclipse-temurin:21-jre@sha256:29a28010cbba870b62ada5c495c258393aef8476c9ba886059de4901024bbd6b
+FROM eclipse-temurin:25-jre@sha256:daac5882d913911e9e6a8636545b89fa774963a97a2f18f57825d288246ff15a
 
 COPY server/build/install/server/lib /opt/gear/lib
 COPY app/web/build/dist/wasmJs/productionExecutable /opt/gear/web
