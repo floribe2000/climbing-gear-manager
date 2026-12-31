@@ -98,7 +98,7 @@ configure<ApplicationExtension> {
     }
 }
 
-// Only android-alpha.yml uploads (docs/CI.md §3). It gets access from scripts/ci/google-credentials.sh.
+// Only android-alpha.yml uploads (docs/CI.md §3). It gets access from Google's login action.
 play {
     useApplicationDefaultCredentials = true
     defaultToAppBundles = true

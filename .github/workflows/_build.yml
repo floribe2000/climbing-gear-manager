@@ -1,5 +1,5 @@
 # All build and test jobs. ci.yml and nightly.yml decide when they run, see docs/CI.md §2.
-# The repository only allows actions from GitHub and Gradle, so everything else is a script.
+# The repository only allows actions from GitHub and Gradle and Google's login, so everything else is a script.
 name: Build
 
 on:

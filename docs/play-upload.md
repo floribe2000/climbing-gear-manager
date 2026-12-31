@@ -70,7 +70,8 @@ also have to allow the tags `v…`.
 
 Under [Settings > Secrets and variables > Actions > Variables](https://github.com/floribe2000/climbing-gear-manager/settings/variables/actions),
 create the repository variables `GCP_WIF_PROVIDER` and `PLAY_PUBLISHER_SA` with the values from step 1. They are not
-secret. The list of allowed actions stays as it is.
+secret. Under [Actions > General](https://github.com/floribe2000/climbing-gear-manager/settings/actions), the allowed actions
+have to include `google-github-actions/auth@*`.
 
 ## 4. Check
 
