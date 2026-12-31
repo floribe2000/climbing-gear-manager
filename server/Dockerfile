@@ -3,7 +3,7 @@
 #   docker build -f server/Dockerfile -t gear-server .
 # The digest makes sure that the image is the same from every registry, see scripts/ci/registries.sh.
 ARG REGISTRY=public.ecr.aws/docker/library
-FROM ${REGISTRY}/eclipse-temurin:21-jre@sha256:29a28010cbba870b62ada5c495c258393aef8476c9ba886059de4901024bbd6b
+FROM ${REGISTRY}/eclipse-temurin:27-jre@sha256:e75a6c838b4ae25e225bd1c3d9cec1e705a2f451ab766b14315b93882623267d
 
 COPY server/build/install/server/lib /opt/gear/lib
 COPY app/web/build/dist/wasmJs/productionExecutable /opt/gear/web
