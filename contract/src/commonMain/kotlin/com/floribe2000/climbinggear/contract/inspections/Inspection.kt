@@ -63,6 +63,9 @@ data class Inspection(
  *
  * @property questionTextSnapshot the wording the user saw. Keeps old inspections readable after the question changed.
  * @property valueChoice the text of the choice as the user saw it, for the same reason
+ * @property failed whether this answer made the check fail, for the same reason, see [InspectionRules.isFailing]
+ * @property partId the part of the item that the question was about, or null for the item itself
+ * @property partNameSnapshot the name of the part at that time
  */
 @Serializable
 data class InspectionAnswer(
@@ -72,11 +75,15 @@ data class InspectionAnswer(
     val valueNumber: Double? = null,
     val valueText: String? = null,
     val valueChoice: String? = null,
+    val failed: Boolean = false,
+    val partId: String? = null,
+    val partNameSnapshot: String? = null,
 )
 
 /**
- * One run through several items, for example the annual check.
+ * One run through several items, for example the annual check. How far it is follows from the inspections that name it.
  *
+ * @property finishedAt null while there is something left to do
  * @property itemIds what was selected when the session was started; later changes to a kit do not affect it
  */
 @Serializable

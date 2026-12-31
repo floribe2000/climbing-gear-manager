@@ -23,7 +23,7 @@ import kotlin.time.Duration.Companion.hours
 private data class YesNoCase(
     val failAnswer: Boolean?,
     val answer: Boolean?,
-    val expected: InspectionOutcome,
+    val fails: Boolean,
 )
 
 private data class ConditionCase(
@@ -56,29 +56,24 @@ class InspectionRulesSpec :
                 updatedAt = timestamp,
             )
 
-        fun outcome(
-            question: ChecklistQuestion,
-            answer: InspectionAnswer,
-        ) = InspectionRules.outcomeFromAnswers(listOf(question), listOf(answer))
-
-        context("outcome of a yes/no question") {
+        context("whether the answer to a yes/no question fails") {
             withData(
-                YesNoCase(failAnswer = false, answer = false, InspectionOutcome.FAIL),
-                YesNoCase(failAnswer = false, answer = true, InspectionOutcome.PASS),
-                YesNoCase(failAnswer = true, answer = true, InspectionOutcome.FAIL),
-                YesNoCase(failAnswer = true, answer = false, InspectionOutcome.PASS),
-                YesNoCase(failAnswer = null, answer = true, InspectionOutcome.PASS),
-                YesNoCase(failAnswer = null, answer = false, InspectionOutcome.PASS),
-                YesNoCase(failAnswer = null, answer = null, InspectionOutcome.PASS),
-            ) { (failAnswer, answer, expected) ->
-                outcome(
+                YesNoCase(failAnswer = false, answer = false, fails = true),
+                YesNoCase(failAnswer = false, answer = true, fails = false),
+                YesNoCase(failAnswer = true, answer = true, fails = true),
+                YesNoCase(failAnswer = true, answer = false, fails = false),
+                YesNoCase(failAnswer = null, answer = true, fails = false),
+                YesNoCase(failAnswer = null, answer = false, fails = false),
+                YesNoCase(failAnswer = null, answer = null, fails = false),
+            ) { (failAnswer, answer, fails) ->
+                InspectionRules.isFailing(
                     question.copy(failAnswer = failAnswer),
                     InspectionAnswer("q1", "…", valueBool = answer),
-                ) shouldBe expected
+                ) shouldBe fails
             }
         }
 
-        context("outcome of a choice") {
+        context("whether a choice fails") {
             val choice =
                 question.copy(
                     type = QuestionType.CHOICE,
@@ -90,26 +85,26 @@ class InspectionRulesSpec :
                 )
 
             withData(
-                "none" to InspectionOutcome.PASS,
-                "keine" to InspectionOutcome.PASS,
-                "deep" to InspectionOutcome.FAIL,
-                "tief" to InspectionOutcome.FAIL,
-                null to InspectionOutcome.PASS,
+                "none" to false,
+                "keine" to false,
+                "deep" to true,
+                "tief" to true,
+                null to false,
             ) { (answer, expected) ->
-                outcome(choice, InspectionAnswer("q1", "…", valueChoice = answer)) shouldBe expected
+                InspectionRules.isFailing(choice, InspectionAnswer("q1", "…", valueChoice = answer)) shouldBe expected
             }
         }
 
         test("one failing answer is enough") {
-            val questions = listOf(question.copy(failAnswer = false), question.copy(id = "q2", failAnswer = false))
-            val answers =
-                listOf(InspectionAnswer("q1", "…", valueBool = true), InspectionAnswer("q2", "…", valueBool = false))
+            val passed = InspectionAnswer("q1", "…", valueBool = true)
+            val failed = InspectionAnswer("q2", "…", valueBool = false, failed = true)
 
-            InspectionRules.outcomeFromAnswers(questions, answers) shouldBe InspectionOutcome.FAIL
+            InspectionRules.outcomeFromAnswers(listOf(passed, failed)) shouldBe InspectionOutcome.FAIL
+            InspectionRules.outcomeFromAnswers(listOf(passed)) shouldBe InspectionOutcome.PASS
         }
 
         test("an inspection without questions passes") {
-            InspectionRules.outcomeFromAnswers(emptyList(), emptyList()) shouldBe InspectionOutcome.PASS
+            InspectionRules.outcomeFromAnswers(emptyList()) shouldBe InspectionOutcome.PASS
         }
 
         context("condition after an inspection") {
@@ -208,7 +203,14 @@ class InspectionRulesSpec :
             val today = date("2026-06-01")
 
             test("a normal inspection has none") {
+                val answers =
+                    listOf(
+                        InspectionAnswer(Ids.new(), "Any cuts?"),
+                        InspectionAnswer(Ids.new(), "Length?", valueNumber = 59.5, partId = Ids.new()),
+                    )
+
                 InspectionRules.problems(inspection, today) shouldBe emptySet()
+                InspectionRules.problems(inspection.copy(answers = answers), today) shouldBe emptySet()
             }
 
             withData(
@@ -219,8 +221,21 @@ class InspectionRulesSpec :
                 InspectionProblem.UNKNOWN_CONDITION to inspection.copy(resultingCondition = Condition.UNKNOWN),
                 InspectionProblem.TEXT_TOO_LONG to inspection.copy(notes = "x".repeat(10_001)),
                 InspectionProblem.INVALID_ANSWER to
-                    inspection.copy(answers = listOf(InspectionAnswer("q1", "…", valueNumber = Double.NaN))),
+                    inspection.copy(answers = List(201) { InspectionAnswer(Ids.new(), "…") }),
             ) { (problem, invalid) -> InspectionRules.problems(invalid, today) shouldBe setOf(problem) }
+
+            withData(
+                nameFn = { (name, _) -> name },
+                "a malformed question id" to InspectionAnswer("q1", "…"),
+                "a malformed part id" to InspectionAnswer(Ids.new(), "…", partId = "sling"),
+                "no real number" to InspectionAnswer(Ids.new(), "…", valueNumber = Double.NaN),
+                "two values" to InspectionAnswer(Ids.new(), "…", valueBool = true, valueText = "yes"),
+                "a long question" to InspectionAnswer(Ids.new(), "x".repeat(501)),
+                "a long text" to InspectionAnswer(Ids.new(), "…", valueText = "x".repeat(501)),
+            ) { (_, answer) ->
+                InspectionRules.problems(inspection.copy(answers = listOf(answer)), today) shouldBe
+                    setOf(InspectionProblem.INVALID_ANSWER)
+            }
         }
 
         test("the last inspection date ignores deleted inspections") {

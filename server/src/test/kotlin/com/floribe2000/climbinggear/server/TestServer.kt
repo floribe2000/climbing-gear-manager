@@ -15,6 +15,7 @@ import com.floribe2000.climbinggear.contract.gearconfig.MaterialList
 import com.floribe2000.climbinggear.contract.gearconfig.QuestionList
 import com.floribe2000.climbinggear.contract.inspections.Inspection
 import com.floribe2000.climbinggear.contract.inspections.InspectionOutcome
+import com.floribe2000.climbinggear.contract.inspections.InspectionSession
 import com.floribe2000.climbinggear.contract.inventory.Category
 import com.floribe2000.climbinggear.contract.inventory.Condition
 import com.floribe2000.climbinggear.contract.inventory.GearItem
@@ -149,6 +150,9 @@ class TestUser(
 
     suspend fun kits(): List<Kit> = pull().changes.records(Kit.ENTITY, Kit.serializer())
 
+    suspend fun sessions(): List<InspectionSession> =
+        pull().changes.records(InspectionSession.ENTITY, InspectionSession.serializer())
+
     suspend fun export(): GearExport {
         val response = client.get(ExportApi.EXPORT_PATH) { bearerAuth(token) }
         response.status shouldBe HttpStatusCode.OK
@@ -160,6 +164,17 @@ class TestUser(
             id = Ids.new(),
             owner = owner,
             name = "Alpine rack",
+            itemIds = itemIds.toList(),
+            createdAt = Instant.parse("2026-12-01T10:00:00Z"),
+            updatedAt = Instant.parse("2026-12-01T10:00:00Z"),
+        )
+
+    fun newSession(vararg itemIds: String) =
+        InspectionSession(
+            id = Ids.new(),
+            owner = owner,
+            title = "Annual check",
+            startedAt = Instant.parse("2026-12-01T10:00:00Z"),
             itemIds = itemIds.toList(),
             createdAt = Instant.parse("2026-12-01T10:00:00Z"),
             updatedAt = Instant.parse("2026-12-01T10:00:00Z"),
@@ -218,6 +233,8 @@ fun create(item: GearItem) = create(GearItem.ENTITY, GearItem.serializer(), item
 fun create(kit: Kit) = create(Kit.ENTITY, Kit.serializer(), kit)
 
 fun create(inspection: Inspection) = create(Inspection.ENTITY, Inspection.serializer(), inspection)
+
+fun create(session: InspectionSession) = create(InspectionSession.ENTITY, InspectionSession.serializer(), session)
 
 private fun <T : OwnedRecord> create(
     entity: SyncEntity,

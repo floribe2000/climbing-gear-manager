@@ -25,6 +25,7 @@ import com.floribe2000.climbinggear.server.gearconfig.MaterialSync
 import com.floribe2000.climbinggear.server.gearconfig.QuestionSync
 import com.floribe2000.climbinggear.server.gearconfig.gearConfigRoutes
 import com.floribe2000.climbinggear.server.inspections.InspectionSync
+import com.floribe2000.climbinggear.server.inspections.SessionSync
 import com.floribe2000.climbinggear.server.inventory.GearItemSync
 import com.floribe2000.climbinggear.server.inventory.KitSync
 import io.ktor.serialization.kotlinx.json.json
@@ -58,7 +59,17 @@ fun Application.gearServer(
     val clubs = ClubSync()
     val memberships = MembershipSync()
     val handlers =
-        listOf(materials, QuestionSync(), items, KitSync(), inspections, clubs, memberships, UserSettingsSync())
+        listOf(
+            materials,
+            QuestionSync(),
+            items,
+            KitSync(),
+            inspections,
+            SessionSync(items),
+            clubs,
+            memberships,
+            UserSettingsSync(),
+        )
     val sync = SyncService(database, handlers, memberships::clubsOf)
     val accounts = Accounts(database, memberships, sync)
 

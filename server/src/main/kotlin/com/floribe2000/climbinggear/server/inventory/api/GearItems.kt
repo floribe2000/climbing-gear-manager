@@ -9,6 +9,12 @@ interface GearItems {
     /** Null if there is no such item. Deleted items still have an owner. */
     fun ownerOf(itemId: String): OwnerRef?
 
+    /** Items that do not exist belong to nobody. */
+    fun anyBelongsToOthers(
+        owner: OwnerRef,
+        itemIds: Collection<String>,
+    ): Boolean
+
     /** Stores the item as [change] returns it. If that is the same as before, clients do not pull it again. */
     fun change(
         write: SyncWrite,

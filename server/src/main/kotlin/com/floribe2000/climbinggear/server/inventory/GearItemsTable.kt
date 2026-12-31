@@ -42,7 +42,7 @@ internal object GearItemsTable : OwnedSyncTable<GearItem>("gear_items") {
     /** Whether one of the items belongs to somebody else. Items that do not exist belong to nobody. */
     fun anyBelongsToOthers(
         owner: OwnerRef,
-        itemIds: List<String>,
+        itemIds: Collection<String>,
     ): Boolean =
         itemIds.isNotEmpty() &&
             !select(id)

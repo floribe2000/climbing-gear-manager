@@ -4,6 +4,7 @@ import com.floribe2000.climbinggear.contract.export.ExportApi
 import com.floribe2000.climbinggear.contract.export.GearExport
 import com.floribe2000.climbinggear.contract.gearconfig.Material
 import com.floribe2000.climbinggear.contract.inspections.Inspection
+import com.floribe2000.climbinggear.contract.inspections.InspectionSession
 import com.floribe2000.climbinggear.contract.inventory.GearItem
 import com.floribe2000.climbinggear.contract.inventory.Kit
 import com.floribe2000.climbinggear.core.GearJson
@@ -62,5 +63,6 @@ private suspend fun SyncService.export(owner: OwnerRef): GearExport {
         items = all(GearItem.ENTITY, GearItem.serializer()),
         kits = all(Kit.ENTITY, Kit.serializer()),
         inspections = all(Inspection.ENTITY, Inspection.serializer()),
+        sessions = all(InspectionSession.ENTITY, InspectionSession.serializer()),
     )
 }

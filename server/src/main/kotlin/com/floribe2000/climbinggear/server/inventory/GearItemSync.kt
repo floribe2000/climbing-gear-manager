@@ -29,6 +29,11 @@ class GearItemSync(
 
     override fun ownerOf(itemId: String): OwnerRef? = table.find(itemId)?.record?.owner
 
+    override fun anyBelongsToOthers(
+        owner: OwnerRef,
+        itemIds: Collection<String>,
+    ): Boolean = GearItemsTable.anyBelongsToOthers(owner, itemIds)
+
     override fun change(
         write: SyncWrite,
         itemId: String,
