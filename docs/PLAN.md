@@ -65,7 +65,7 @@ values for `gradle/libs.versions.toml` and the image tags; Renovate keeps them c
 |---|---|---|
 | Android Gradle plugin | 9.4.1 | **Must stay on 9.4.x**: IntelliJ does not support newer versions. Needs Gradle ≥ 9.6.0. AGP 9.5 exists and is skipped on purpose |
 | Kotlin | 2.5.0 | KMP, Kotlin/Wasm. Officially supports AGP 8.8.2–9.4.1 and Gradle 8.14–9.8.1, so AGP 9.4 needs at least this version (Kotlin 2.4.2x ends at AGP 9.3.1) |
-| Gradle | 9.8.x (9.8.2) | Newest line covered by Kotlin 2.5.0 (documented up to 9.8.1; 9.8.2 is a patch on top). 9.9 is out but not covered yet |
+| Gradle | 9.9.x (9.9.4) | Newer than what Kotlin 2.5.0 documents (up to 9.8.1), because vulnerabilities in 9.8.2 are only fixed in 9.9. The full build passes with it |
 | KSP | 2.3.16 | Versioned independently of Kotlin since 2.3; used by Room and Kotest |
 | Compose Multiplatform | 1.13.0 | Web target is **Beta**; JS fallback mode exists for browsers without WasmGC. Needs `compileSdk` 37.1, which AGP 9.4 supports. The Compose compiler plugin always has the Kotlin version |
 | JVM | 21 (LTS) | Server runtime and Gradle JDK. Reviewed 2026-12-29: stay on 21, the set was tested on it and nothing needs Java 25. The version is set in one place (Gradle toolchain + base image) so the server can move to 25 later |
@@ -111,7 +111,7 @@ its unit tests are off until enabled with `withHostTest { }`, and its test sourc
 `androidHostTest` and `androidDeviceTest`. `app/android` is a plain `com.android.application`
 module and does not apply the separate `org.jetbrains.kotlin.android` plugin, because Kotlin
 support is built into AGP 9. `renovate.json` limits AGP with `allowedVersions: "<9.5"` and
-Gradle with `"<9.9"` until IntelliJ and Kotlin support more.
+Gradle with `"<9.10"` until IntelliJ and Kotlin support more.
 
 This set was built together in a throwaway project: debug APK, release bundle, wasm
 distribution, Kotest on JVM, Android host and wasmJs, Room, Compose UI, and the server against
