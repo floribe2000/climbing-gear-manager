@@ -1,5 +1,5 @@
 # All build and test jobs. ci.yml and nightly.yml decide when they run, see docs/CI.md §2.
-# The repository only allows actions from GitHub and Gradle and Google's login, so everything else is a script.
+# The repository only allows actions from GitHub, Gradle and Docker and Google's login, so everything else is a script.
 name: Build
 
 on:
@@ -38,10 +38,7 @@ jobs:
       - uses: $/.github/actions/setup
         with:
           cache-encryption-key: ${{ secrets.CACHE_ENCRYPTION_KEY }}
-      - run: scripts/ci/pull-image.sh postgres:18.7-alpine # for the server tests
       - run: ./gradlew :core:jvmTest :contract:jvmTest :client:jvmTest :server:test koverXmlReport koverLog --continue
-        env:
-          TESTCONTAINERS_RYUK_DISABLED: "true" # its cleanup container comes only from Docker Hub
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
@@ -134,8 +131,14 @@ jobs:
         with:
           persist-credentials: false
       - uses: $/.github/actions/server-image-files
-      - run: scripts/ci/build-image.sh gear-server:test
-      - run: scripts/ci/pull-image.sh postgres:18.7
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        env:
+          DOCKER_BUILD_RECORD_UPLOAD: "false" # the log is enough
+        with:
+          context: .
+          file: server/Dockerfile
+          load: true
+          tags: gear-server:test
       - run: scripts/ci/smoke-test-image.sh gear-server:test
 
   android-changes:

@@ -21,7 +21,7 @@ trap cleanup EXIT
 docker network create "$name" >/dev/null
 docker run --detach --name "$name-db" --network "$name" --network-alias db \
     --env POSTGRES_DB=gear --env POSTGRES_USER=gear --env POSTGRES_PASSWORD=smoke-test \
-    public.ecr.aws/docker/library/postgres:18.7 >/dev/null
+    postgres:18.7 >/dev/null
 
 # Over TCP, because the database already answers on its local socket while it is still being set up.
 for _ in $(seq 60); do

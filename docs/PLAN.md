@@ -52,7 +52,7 @@ implemented so far.
 | Observability | Server instrumented by the OpenTelemetry Java agent; traces, metrics **and logs** exported over OTLP to an OpenTelemetry Collector that fans out to the existing Prometheus/Mimir and to Tempo + Loki (deployed by an optional kustomization, since the cluster has neither yet). Existing Grafana consumes all three. No client-side telemetry in v1 beyond a `traceparent` header |
 | Testing | Kotest 6 (framework + assertions + property testing) on all targets, JUnit 4 only for Android instrumented tests; every milestone ships with tests; CI blocks merges on failures |
 | Branches | `main` protected; `feature/<topic>` and `fix/<topic>` branches with readable names, merged via PR |
-| Cost | The build and deployment pipeline must be free: public GitHub repo, standard hosted runners only, GHCR, Sigstore, Renovate/Dependabot, no metered SaaS; registry download limits handled via quay.io/ghcr.io images, a fallback between Amazon's mirror, Google's mirror and Docker Hub, and a free Docker Hub login where needed (see `docs/CI.md` §7). Server hosting is existing infrastructure and out of scope of this rule |
+| Cost | The build and deployment pipeline must be free: public GitHub repo, standard hosted runners only, GHCR, Sigstore, Renovate/Dependabot, no metered SaaS; public images straight from Docker Hub, which does not limit GitHub's hosted runners (see `docs/CI.md` §7). Server hosting is existing infrastructure and out of scope of this rule |
 
 ### Verified library versions (29 December 2026)
 
