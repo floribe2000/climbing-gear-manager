@@ -92,7 +92,7 @@ values for `gradle/libs.versions.toml` and the image tags; Renovate keeps them c
 | ArchUnit | 1.5.1 | Slice-boundary rules (`slices()` API) on the JVM classes of `contract`, `client`, `server`, run inside a Kotest spec |
 | Testcontainers, Turbine | 2.0.5, 1.2.1 | Testcontainers 2 modules are prefixed: `testcontainers-postgresql`. `kotlinx-coroutines-test` and Compose UI Test follow their parent versions |
 | Kermit | 2.2.1 | Logging API on every target: Logcat / browser console writers on clients, custom SLF4J writer on the server; supports wasmJs |
-| Logback + logstash-logback-encoder | 1.6.10 / 9.0 | Server log backend and JSON console output; fed by Kermit through `Slf4jLogWriter`. Encoder 9 uses Jackson 3 |
+| Logback + logstash-logback-encoder | 1.6.10 / 9.0 | Server log backend and JSON console output; fed by Kermit through `Slf4jLogWriter`. Encoder 9 uses Jackson 3; `jackson-bom` lifts it to a version without known vulnerabilities |
 | OpenTelemetry Java agent / API | 2.34.0 / 1.69.1 | `-javaagent` in the server image; instruments Ktor 3/Netty, JDBC, HikariCP, kotlinx-coroutines (context propagation across suspension), Logback appender bridge for OTLP logs; `opentelemetry-api` + `opentelemetry-extension-kotlin` for custom spans in suspend code |
 | PostgreSQL | 18.7 | Not 19: Keycloak's documentation lists PostgreSQL 18 as its newest tested version, and app and Keycloak should run the same major |
 | CloudNativePG | 1.31.0 | Postgres operator for the app DB and the Keycloak DB, with scheduled backups through the Barman Cloud plugin (the built-in `barmanObjectStore` is removed in 1.32) |

@@ -38,6 +38,7 @@ dependencies {
     implementation(libs.ktor.server.netty)
     implementation(libs.ktor.server.statusPages)
     implementation(libs.logback.classic)
+    runtimeOnly(platform(libs.jackson.bom))
     runtimeOnly(libs.flyway.postgresql)
     runtimeOnly(libs.logstash.logback.encoder)
     runtimeOnly(libs.postgresql)
