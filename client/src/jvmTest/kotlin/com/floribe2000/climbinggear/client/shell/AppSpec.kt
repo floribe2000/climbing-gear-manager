@@ -5,6 +5,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
@@ -28,6 +29,8 @@ import com.floribe2000.climbinggear.client.account.api.AuthSession
 import com.floribe2000.climbinggear.client.account.api.AuthState
 import com.floribe2000.climbinggear.client.core.sync.SyncPolicy
 import com.floribe2000.climbinggear.client.core.ui.formatDate
+import com.floribe2000.climbinggear.client.export.FileSharing
+import com.floribe2000.climbinggear.client.export.SharedFile
 import com.floribe2000.climbinggear.client.gearItem
 import com.floribe2000.climbinggear.client.gearconfig.api.MaterialQueries
 import com.floribe2000.climbinggear.client.inspections.api.InspectionDates
@@ -52,6 +55,8 @@ import com.floribe2000.climbinggear.client.resources.dashboard_incomplete
 import com.floribe2000.climbinggear.client.resources.dashboard_none_in_use
 import com.floribe2000.climbinggear.client.resources.dashboard_show_all
 import com.floribe2000.climbinggear.client.resources.dashboard_title
+import com.floribe2000.climbinggear.client.resources.export_action
+import com.floribe2000.climbinggear.client.resources.export_failed
 import com.floribe2000.climbinggear.client.resources.inspections_check_action
 import com.floribe2000.climbinggear.client.resources.inspections_outcome_pass
 import com.floribe2000.climbinggear.client.resources.inventory_add
@@ -90,14 +95,17 @@ import com.floribe2000.climbinggear.client.resources.inventory_tag_id
 import com.floribe2000.climbinggear.client.resources.sync_changes_paused
 import com.floribe2000.climbinggear.client.testUser
 import com.floribe2000.climbinggear.contract.account.UserInfo
+import com.floribe2000.climbinggear.contract.export.GearExport
 import com.floribe2000.climbinggear.contract.gearconfig.Material
 import com.floribe2000.climbinggear.contract.inventory.Category
 import com.floribe2000.climbinggear.contract.inventory.Condition
 import com.floribe2000.climbinggear.contract.inventory.GearItem
+import com.floribe2000.climbinggear.core.GearJson
 import com.floribe2000.climbinggear.core.Ids
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldEndWith
 import io.kotest.matchers.types.shouldNotBeSameInstanceAs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -146,6 +154,7 @@ class AppSpec :
             server: FakeServer,
             session: FakeAuthSession,
             onlineOnly: Boolean = true,
+            files: FileSharing = FileSharing { },
         ) = AppPlatform(
             session = session,
             userUpdates = session,
@@ -154,6 +163,7 @@ class AppSpec :
             networkAvailable = emptyFlow(),
             versionName = "1.0.0",
             versionCode = 1,
+            files = files,
             openDatabase = { openDatabase() },
         )
 
@@ -162,12 +172,13 @@ class AppSpec :
             signedIn: Boolean = true,
             onlineOnly: Boolean = true,
             openedRoute: Any? = ItemsRoute,
+            files: FileSharing = FileSharing { },
             test: suspend ComposeUiTest.(FakeAuthSession) -> Unit,
         ) {
             server.put(Material.ENTITY, Material.serializer(), material())
             val scope = CoroutineScope(Job() + Dispatchers.Main)
             val session = FakeAuthSession(signedIn)
-            val container = AppContainer(platform(server, session, onlineOnly), scope)
+            val container = AppContainer(platform(server, session, onlineOnly, files), scope)
             try {
                 runComposeUiTest {
                     setContent { App(container, onNavigationReady = { openedRoute?.let(it::navigate) }) }
@@ -565,6 +576,59 @@ class AppSpec :
             appTest(FakeServer().apply { isOnline = false }) {
                 waitUntilAtLeastOneExists(hasText(text(Res.string.sync_changes_paused)), TIMEOUT)
                 waitUntilDoesNotExist(hasContentDescription(text(Res.string.inventory_add)), TIMEOUT)
+            }
+        }
+
+        test("the export is a file with all gear, kits and checks, also those that were not sent yet") {
+            val server = FakeServer()
+            val item = gearItem("i1", tagId = "A1")
+            server.put(item)
+            server.put(kit("k1", "Rack", "i1"))
+            val shared = mutableListOf<SharedFile>()
+            appTest(server, onlineOnly = false, files = { shared += it }) {
+                waitUntilAtLeastOneExists(hasText("A1"), TIMEOUT)
+                server.isOnline = false
+                click(hasText("A1"))
+                click(button(Res.string.inspections_check_action))
+                click(button(Res.string.inspections_check_action) and hasAnyAncestor(isDialog()))
+                click(hasContentDescription(text(Res.string.core_back)))
+                click(hasContentDescription(text(Res.string.account_title)))
+                click(button(Res.string.export_action))
+
+                waitUntil(timeoutMillis = TIMEOUT) { shared.isNotEmpty() }
+                val export = GearJson.decodeFromString<GearExport>(shared.single().content)
+                export.items.single().tagId shouldBe "A1"
+                export.kits.single().itemIds shouldBe listOf("i1")
+                export.inspections.single().inspectedAt shouldBe export.items.single().lastInspectionDate
+                export.materials.single().id shouldBe item.materialId
+                shared.single().name shouldEndWith ".json"
+                server.pushed.size shouldBe 0
+            }
+        }
+
+        test("nothing can be exported before all gear has arrived") {
+            val server = FakeServer()
+            server.put(gearItem("i1", tagId = "A1"))
+            server.pageSize = 1
+            server.beforeAnswer = { if (server.pulledSince.size == 1) server.isOnline = false }
+            appTest(server) {
+                waitUntilAtLeastOneExists(hasText("A1"), TIMEOUT)
+                click(hasContentDescription(text(Res.string.account_title)))
+                waitUntilAtLeastOneExists(button(Res.string.export_action), TIMEOUT)
+                onNode(button(Res.string.export_action)).assertIsNotEnabled()
+            }
+        }
+
+        test("a failed export is reported and can be repeated") {
+            var attempts = 0
+            appTest(files = { if (++attempts == 1) error("No space left") }) {
+                click(hasContentDescription(text(Res.string.account_title)))
+                click(button(Res.string.export_action))
+                waitUntilAtLeastOneExists(hasText(text(Res.string.export_failed)), TIMEOUT)
+
+                click(button(Res.string.export_action))
+                waitUntilDoesNotExist(hasText(text(Res.string.export_failed)), TIMEOUT)
+                waitUntil(timeoutMillis = TIMEOUT) { attempts == 2 }
             }
         }
 
