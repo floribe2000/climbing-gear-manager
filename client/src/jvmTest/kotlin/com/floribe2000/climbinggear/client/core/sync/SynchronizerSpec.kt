@@ -5,9 +5,13 @@ import com.floribe2000.climbinggear.client.TestDevice
 import com.floribe2000.climbinggear.client.core.net.ApiException
 import com.floribe2000.climbinggear.client.gearItem
 import com.floribe2000.climbinggear.client.testDay
+import com.floribe2000.climbinggear.client.testTime
+import com.floribe2000.climbinggear.client.testUser
 import com.floribe2000.climbinggear.contract.inspections.Inspection
 import com.floribe2000.climbinggear.contract.inventory.Condition
 import com.floribe2000.climbinggear.contract.inventory.GearItem
+import com.floribe2000.climbinggear.contract.inventory.Kit
+import com.floribe2000.climbinggear.core.ownership.OwnerRef
 import com.floribe2000.climbinggear.core.sync.MutationOp
 import com.floribe2000.climbinggear.core.sync.RejectionReason
 import com.floribe2000.climbinggear.core.sync.SyncApi
@@ -166,6 +170,54 @@ class SynchronizerSpec :
             phone.sync()
 
             phone.items().shouldBeEmpty()
+        }
+
+        test("a kit reaches another device, which can change it after a synchronisation") {
+            val server = FakeServer()
+            TestDevice(server).use { phone ->
+                TestDevice(server).use { tablet ->
+                    val rack =
+                        Kit("k1", OwnerRef.user(testUser.id), "Rack", createdAt = testTime, updatedAt = testTime)
+                    phone.kits.add(rack.copy(itemIds = listOf("a")))
+                    phone.sync()
+                    tablet.sync()
+
+                    tablet.kits.update("k1") { it.copy(itemIds = it.itemIds + "b") }
+                    tablet.sync()
+                    phone.sync()
+                    phone.kits.update("k1") { it.copy(itemIds = it.itemIds + "c") } shouldBe true
+                    phone.sync()
+
+                    server.kits().single().itemIds shouldBe listOf("a", "b", "c")
+                    phone.kits.delete("k1")
+                    phone.sync()
+                    tablet.sync()
+                    tablet.kits
+                        .kits()
+                        .first()
+                        .shouldBeEmpty()
+                }
+            }
+        }
+
+        test("if two devices change the items of a kit at the same time, the later list wins") {
+            val server = FakeServer()
+            TestDevice(server).use { phone ->
+                TestDevice(server).use { tablet ->
+                    phone.kits.add(
+                        Kit("k1", OwnerRef.user(testUser.id), "Rack", createdAt = testTime, updatedAt = testTime),
+                    )
+                    phone.sync()
+                    tablet.sync()
+
+                    phone.kits.update("k1") { it.copy(itemIds = listOf("a")) }
+                    tablet.kits.update("k1") { it.copy(itemIds = listOf("b")) }
+                    phone.sync()
+                    tablet.sync()
+
+                    server.kits().single().itemIds shouldBe listOf("b")
+                }
+            }
         }
 
         test("a refused new item is kept with its later changes, and the user is told") {

@@ -41,6 +41,7 @@ import com.floribe2000.climbinggear.client.resources.inventory_delete_explanatio
 import com.floribe2000.climbinggear.client.resources.inventory_delete_title
 import com.floribe2000.climbinggear.client.resources.inventory_edit
 import com.floribe2000.climbinggear.client.resources.inventory_first_use_date
+import com.floribe2000.climbinggear.client.resources.inventory_kits_title
 import com.floribe2000.climbinggear.client.resources.inventory_lifetime
 import com.floribe2000.climbinggear.client.resources.inventory_loading
 import com.floribe2000.climbinggear.client.resources.inventory_manufacture_date
@@ -57,6 +58,7 @@ import com.floribe2000.climbinggear.client.resources.inventory_retired_reason
 import com.floribe2000.climbinggear.client.resources.inventory_tag_duplicate
 import com.floribe2000.climbinggear.client.resources.inventory_unknown_material
 import com.floribe2000.climbinggear.contract.inventory.AttributeSchema
+import com.floribe2000.climbinggear.contract.inventory.Kit
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
@@ -96,7 +98,7 @@ internal fun ItemDetailScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             when {
-                row != null -> ItemDetails(row, state.hasDuplicateTag)
+                row != null -> ItemDetails(row, state.kits, state.hasDuplicateTag)
                 state.isLoading -> Text(stringResource(Res.string.inventory_loading))
                 else -> Text(stringResource(Res.string.inventory_not_found))
             }
@@ -117,6 +119,7 @@ internal fun ItemDetailScreen(
 @Composable
 private fun ItemDetails(
     row: ItemWithStatus,
+    kits: List<Kit>,
     hasDuplicateTag: Boolean,
 ) {
     val item = row.item
@@ -147,6 +150,7 @@ private fun ItemDetails(
         AttributeSchema.forCategory(item.category).forEach { (key) ->
             Fact(attributeLabel(key), item.attributes[key]?.let { attributeValueLabel(it) })
         }
+        Fact(stringResource(Res.string.inventory_kits_title), kits.joinToString { it.name }.ifEmpty { null })
         Fact(stringResource(Res.string.inventory_manufacture_date), item.manufactureDate?.let(::formatDate))
         Fact(stringResource(Res.string.inventory_purchase_date), item.purchaseDate?.let(::formatDate))
         Fact(stringResource(Res.string.inventory_first_use_date), item.firstUseDate?.let(::formatDate))

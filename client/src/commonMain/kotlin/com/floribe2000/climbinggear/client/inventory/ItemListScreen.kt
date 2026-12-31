@@ -2,28 +2,21 @@ package com.floribe2000.climbinggear.client.inventory
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
@@ -33,36 +26,26 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.floribe2000.climbinggear.client.core.ui.FilterChoice
 import com.floribe2000.climbinggear.client.core.ui.Screen
-import com.floribe2000.climbinggear.client.core.ui.formatDate
 import com.floribe2000.climbinggear.client.resources.Res
 import com.floribe2000.climbinggear.client.resources.app_name
-import com.floribe2000.climbinggear.client.resources.core_clear
 import com.floribe2000.climbinggear.client.resources.core_collapse
 import com.floribe2000.climbinggear.client.resources.core_expand
-import com.floribe2000.climbinggear.client.resources.ic_add
-import com.floribe2000.climbinggear.client.resources.ic_close
 import com.floribe2000.climbinggear.client.resources.ic_expand
-import com.floribe2000.climbinggear.client.resources.ic_search
 import com.floribe2000.climbinggear.client.resources.inventory_add
 import com.floribe2000.climbinggear.client.resources.inventory_category
 import com.floribe2000.climbinggear.client.resources.inventory_empty
 import com.floribe2000.climbinggear.client.resources.inventory_group_by_model
 import com.floribe2000.climbinggear.client.resources.inventory_group_title
-import com.floribe2000.climbinggear.client.resources.inventory_loading
-import com.floribe2000.climbinggear.client.resources.inventory_next_check_row
+import com.floribe2000.climbinggear.client.resources.inventory_kit
 import com.floribe2000.climbinggear.client.resources.inventory_no_match
-import com.floribe2000.climbinggear.client.resources.inventory_not_checked
-import com.floribe2000.climbinggear.client.resources.inventory_search
 import com.floribe2000.climbinggear.client.resources.inventory_sort_by_next_check
 import com.floribe2000.climbinggear.client.resources.inventory_status
-import com.floribe2000.climbinggear.contract.inventory.DerivedStatus
+import com.floribe2000.climbinggear.contract.inventory.Kit
 import com.floribe2000.climbinggear.contract.inventory.TagIds
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -83,11 +66,7 @@ internal fun ItemListScreen(
         actions = { actions() },
         floatingActionButton = {
             if (state.canAdd) {
-                ExtendedFloatingActionButton(
-                    onClick = onAddItem,
-                    icon = { Icon(painterResource(Res.drawable.ic_add), stringResource(Res.string.inventory_add)) },
-                    text = { Text(stringResource(Res.string.inventory_add)) },
-                )
+                AddButton(stringResource(Res.string.inventory_add), onAddItem)
             }
         },
     ) {
@@ -111,9 +90,9 @@ private fun ItemList(
     onOpenItem: (id: String) -> Unit,
 ) {
     val all = state.items
-    val selected = remember(all, options) { options.select(all.orEmpty()) }
+    val selected = remember(all, state.kits, options) { options.select(all.orEmpty(), state.kits) }
     // Until the first synchronisation has finished, an empty list does not mean that there is no gear.
-    val isLoading = all == null || (all.isEmpty() && !state.sync.hasSynced && state.sync.problem == null)
+    val isLoading = all == null || (all.isEmpty() && state.sync.isFirstSync)
     PullToRefreshBox(
         isRefreshing = state.sync.isSyncing && !isLoading,
         onRefresh = onRefresh,
@@ -124,7 +103,7 @@ private fun ItemList(
             when {
                 isLoading -> item { Loading() }
                 all.isEmpty() -> item { Message(stringResource(Res.string.inventory_empty)) }
-                else -> item { ListOptions(all, options, onChangeOptions) }
+                else -> item { ListOptions(all, state.kits, options, onChangeOptions) }
             }
             if (selected.isEmpty() && !all.isNullOrEmpty()) {
                 item { Message(stringResource(Res.string.inventory_no_match)) }
@@ -151,7 +130,7 @@ private fun LazyListScope.rows(
     items: List<ItemWithStatus>,
     onOpenItem: (id: String) -> Unit,
 ) = items(items, key = { it.item.id }) { row ->
-    ItemRow(row, onClick = { onOpenItem(row.item.id) })
+    ItemRow(row, Modifier.clickable { onOpenItem(row.item.id) })
     HorizontalDivider()
 }
 
@@ -173,6 +152,7 @@ private fun LazyListScope.groups(
 @Composable
 private fun ListOptions(
     all: List<ItemWithStatus>,
+    kits: List<Kit>,
     options: ItemListOptions,
     onChange: ((ItemListOptions) -> ItemListOptions) -> Unit,
 ) {
@@ -196,6 +176,15 @@ private fun ListOptions(
                 optionLabel = { statusLabel(it) },
                 onValueChange = { status -> onChange { it.copy(status = status) } },
             )
+            if (kits.isNotEmpty()) {
+                FilterChoice(
+                    label = stringResource(Res.string.inventory_kit),
+                    value = kits.find { it.id == options.kitId },
+                    options = kits,
+                    optionLabel = { it.name },
+                    onValueChange = { kit -> onChange { it.copy(kitId = kit?.id) } },
+                )
+            }
             FilterChip(
                 selected = options.isGrouped,
                 onClick = { onChange { it.copy(isGrouped = !it.isGrouped) } },
@@ -211,63 +200,6 @@ private fun ListOptions(
                 label = { Text(stringResource(Res.string.inventory_sort_by_next_check)) },
             )
         }
-    }
-}
-
-@Composable
-private fun SearchField(
-    query: String,
-    onSearch: (String) -> Unit,
-) {
-    OutlinedTextField(
-        value = query,
-        onValueChange = onSearch,
-        singleLine = true,
-        placeholder = { Text(stringResource(Res.string.inventory_search)) },
-        leadingIcon = { Icon(painterResource(Res.drawable.ic_search), contentDescription = null) },
-        trailingIcon = {
-            if (query.isNotEmpty()) {
-                IconButton(onClick = { onSearch("") }) {
-                    Icon(painterResource(Res.drawable.ic_close), stringResource(Res.string.core_clear))
-                }
-            }
-        },
-        modifier = Modifier.fillMaxWidth(),
-    )
-}
-
-@Composable
-private fun ItemRow(
-    row: ItemWithStatus,
-    onClick: () -> Unit,
-) {
-    ListItem(
-        overlineContent = {
-            Text(row.item.tagId, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-        },
-        supportingContent = {
-            val nextCheck = row.nextCheck
-            Text(
-                when {
-                    nextCheck != null -> stringResource(Res.string.inventory_next_check_row, formatDate(nextCheck))
-                    row.item.lastInspectionDate == null -> stringResource(Res.string.inventory_not_checked)
-                    else -> categoryLabel(row.item.category)
-                },
-            )
-        },
-        trailingContent = {
-            StatusChips(row.shownStatuses)
-        },
-        modifier = Modifier.clickable(onClick = onClick),
-    ) {
-        Text(itemTitle(row.item))
-    }
-}
-
-@Composable
-private fun StatusChips(statuses: Set<DerivedStatus>) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp), horizontalAlignment = Alignment.End) {
-        statuses.forEach { StatusChip(it) }
     }
 }
 
@@ -303,22 +235,3 @@ private fun GroupRow(
 }
 
 private const val HALF_TURN = 180f
-
-@Composable
-private fun Loading() {
-    Column(
-        Modifier.fillMaxWidth().padding(48.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        CircularProgressIndicator()
-        Text(stringResource(Res.string.inventory_loading))
-    }
-}
-
-@Composable
-private fun Message(text: String) {
-    Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) {
-        Text(text, textAlign = TextAlign.Center)
-    }
-}

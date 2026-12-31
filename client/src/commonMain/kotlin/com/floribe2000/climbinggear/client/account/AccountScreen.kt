@@ -38,6 +38,7 @@ import com.floribe2000.climbinggear.client.resources.account_reason_not_found
 import com.floribe2000.climbinggear.client.resources.account_reason_unknown
 import com.floribe2000.climbinggear.client.resources.account_rejected_inspection
 import com.floribe2000.climbinggear.client.resources.account_rejected_item
+import com.floribe2000.climbinggear.client.resources.account_rejected_kit
 import com.floribe2000.climbinggear.client.resources.account_rejected_other
 import com.floribe2000.climbinggear.client.resources.account_rejected_title
 import com.floribe2000.climbinggear.client.resources.account_signed_in_as
@@ -48,6 +49,7 @@ import com.floribe2000.climbinggear.client.resources.account_syncing
 import com.floribe2000.climbinggear.client.resources.account_title
 import com.floribe2000.climbinggear.contract.inspections.Inspection
 import com.floribe2000.climbinggear.contract.inventory.GearItem
+import com.floribe2000.climbinggear.contract.inventory.Kit
 import com.floribe2000.climbinggear.core.sync.RejectionReason
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
@@ -128,15 +130,16 @@ private fun RejectedChanges(
 ) {
     HorizontalDivider()
     Text(stringResource(Res.string.account_rejected_title), style = MaterialTheme.typography.titleMedium)
-    rejected.forEach { (change, tagId) ->
+    rejected.forEach { (change, title) ->
         val what =
             when (change.entity) {
                 GearItem.ENTITY.name -> Res.string.account_rejected_item
+                Kit.ENTITY.name -> Res.string.account_rejected_kit
                 Inspection.ENTITY.name -> Res.string.account_rejected_inspection
                 else -> Res.string.account_rejected_other
             }
         Column {
-            tagId?.let { Text(it, style = MaterialTheme.typography.titleSmall) }
+            title?.let { Text(it, style = MaterialTheme.typography.titleSmall) }
             Text(stringResource(what) + " " + reasonLabel(change.reason))
             Text(formatInstant(change.rejectedAt), style = MaterialTheme.typography.bodySmall)
         }

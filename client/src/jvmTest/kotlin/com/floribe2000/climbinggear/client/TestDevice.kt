@@ -10,6 +10,8 @@ import com.floribe2000.climbinggear.client.inspections.InspectionSyncHandler
 import com.floribe2000.climbinggear.client.inspections.LocalInspectionDates
 import com.floribe2000.climbinggear.client.inventory.GearItemSyncHandler
 import com.floribe2000.climbinggear.client.inventory.InventoryRepository
+import com.floribe2000.climbinggear.client.inventory.KitRepository
+import com.floribe2000.climbinggear.client.inventory.KitSyncHandler
 import com.floribe2000.climbinggear.client.shell.openDatabase
 import com.floribe2000.climbinggear.contract.inventory.GearItem
 import kotlinx.coroutines.flow.first
@@ -26,6 +28,7 @@ class TestDevice(
     private val dates = LocalInspectionDates(database.inspectionDao())
 
     val inventory = InventoryRepository(database.gearItemDao(), dates, outbox, database)
+    val kits = KitRepository(database.kitDao(), outbox, database)
     val inspections =
         InspectionRepository(database.inspectionDao(), inventory, outbox, database, testUser, TestClock)
 
@@ -46,6 +49,7 @@ class TestDevice(
                     MaterialSyncHandler(database.materialDao()),
                     GearItemSyncHandler(database.gearItemDao()),
                     InspectionSyncHandler(database.inspectionDao()),
+                    KitSyncHandler(database.kitDao()),
                 ),
             appVersion = appVersion,
             clock = TestClock,

@@ -8,6 +8,9 @@ import androidx.navigation.toRoute
 import com.floribe2000.climbinggear.client.inventory.ItemDetailScreen
 import com.floribe2000.climbinggear.client.inventory.ItemEditorScreen
 import com.floribe2000.climbinggear.client.inventory.ItemListScreen
+import com.floribe2000.climbinggear.client.inventory.KitDetailScreen
+import com.floribe2000.climbinggear.client.inventory.KitEditorScreen
+import com.floribe2000.climbinggear.client.inventory.KitListScreen
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -33,7 +36,25 @@ data class ItemEditorRoute(
     val copyOf: String? = null,
 )
 
-/** @param listActions further buttons at the top of the start screen */
+/** All kits of the user. */
+@Serializable
+@SerialName("kits")
+data object KitsRoute
+
+@Serializable
+@SerialName("kit")
+data class KitRoute(
+    val id: String,
+)
+
+/** @property id null to create a new kit */
+@Serializable
+@SerialName("edit-kit")
+data class KitEditorRoute(
+    val id: String? = null,
+)
+
+/** @param listActions further buttons at the top of the lists */
 fun NavGraphBuilder.inventoryGraph(
     navigation: NavController,
     listActions: @Composable () -> Unit,
@@ -69,6 +90,35 @@ fun NavGraphBuilder.inventoryGraph(
                     else -> navigation.popBackStack<ItemsRoute>(inclusive = false)
                 }
             },
+        )
+    }
+    kitGraph(navigation, listActions)
+}
+
+private fun NavGraphBuilder.kitGraph(
+    navigation: NavController,
+    listActions: @Composable () -> Unit,
+) {
+    composable<KitsRoute> {
+        KitListScreen(
+            onOpenKit = { navigation.navigate(KitRoute(it)) },
+            onAddKit = { navigation.navigate(KitEditorRoute()) },
+            actions = listActions,
+        )
+    }
+    composable<KitRoute> { entry ->
+        val id = entry.toRoute<KitRoute>().id
+        KitDetailScreen(
+            kitId = id,
+            onBack = { navigation.popBackStack<KitRoute>(inclusive = true) },
+            onEdit = { navigation.navigate(KitEditorRoute(id)) },
+            onOpenItem = { navigation.navigate(ItemRoute(it)) },
+        )
+    }
+    composable<KitEditorRoute> { entry ->
+        KitEditorScreen(
+            kitId = entry.toRoute<KitEditorRoute>().id,
+            onClose = { navigation.popBackStack<KitEditorRoute>(inclusive = true) },
         )
     }
 }

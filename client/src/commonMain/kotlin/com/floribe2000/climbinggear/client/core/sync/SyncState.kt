@@ -32,6 +32,9 @@ data class SyncState(
     val rejectedChanges: Int = 0,
 ) {
     val hasSynced: Boolean get() = syncedAt != null
+
+    /** As long as this is true, a missing record does not mean that it does not exist. */
+    val isFirstSync: Boolean get() = !hasSynced && problem == null
 }
 
 /** Something the user should hear about once. */

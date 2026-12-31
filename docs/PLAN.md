@@ -491,7 +491,7 @@ proves that the worker driver opens an in-memory database.
 
 ### 6.2 Repositories and sync engine
 
-- Each slice has one repository (`InventoryRepository`, `InspectionRepository`,
+- Each slice has a repository per kind of record (`InventoryRepository`, `KitRepository`, `InspectionRepository`,
   `GearConfigRepository`) that writes locally first, enqueues an outbox mutation and returns
   immediately (UI is always optimistic). Repositories are slice-private; other slices use the
   slice's `api` sub-package (query interfaces, and a write only where two slices change something in one transaction:
@@ -557,6 +557,9 @@ them, only the web app has addresses for its screens, as `/app/#item/<id>`;
 Material 3 adaptive layouts (list-detail on wide screens, single pane on phone) from the
 design system in `client.core`.
 
+The main pages (items and kits, later the dashboard) are entries of a navigation bar at the bottom. It is only shown on
+these pages, and going back from any of them leads to the start page.
+
 Screens (v1), grouped by owning slice:
 
 1. **Login / account** (`account`) – Keycloak login (password or Google, chosen on Keycloak's page), sync status, logout; export button
@@ -573,7 +576,11 @@ Screens (v1), grouped by owning slice:
    brand, model, name, attributes and the item's own check interval and lifetime). An archived material has to be
    replaced. Everything that belongs to the single piece starts as for any new item: tag ID, dates, condition,
    retirement and notes. Inspections are not copied.
-5. **Kits** (`inventory`) – list, editor (multi-select items), kit detail.
+5. **Kits** (`inventory`) – list, editor (multi-select items, with search and "select all shown"), kit detail. List and
+   detail show the most urgent status of the items. Retired items only count if there are no others, and can only be added
+   while they are not retired. Changes that
+   arrive from another device while the editor is open are kept. If two devices change the items without having
+   synchronised in between, the later list wins (§6.2).
 6. **Inspection session** (`inspections`) – choose scope (all / kit / filter / due items),
    then item-by-item wizard: category questions, outcome (auto from answers, editable),
    resulting condition, notes; "apply same answers to next identical item" shortcut; progress

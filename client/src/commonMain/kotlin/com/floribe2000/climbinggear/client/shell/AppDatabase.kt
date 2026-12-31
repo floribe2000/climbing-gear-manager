@@ -1,5 +1,6 @@
 package com.floribe2000.climbinggear.client.shell
 
+import androidx.room3.AutoMigration
 import androidx.room3.ColumnTypeConverters
 import androidx.room3.ConstructedBy
 import androidx.room3.Database
@@ -20,8 +21,15 @@ import com.floribe2000.climbinggear.client.inspections.InspectionDao
 import com.floribe2000.climbinggear.client.inspections.InspectionEntity
 import com.floribe2000.climbinggear.client.inventory.GearItemDao
 import com.floribe2000.climbinggear.client.inventory.GearItemEntity
+import com.floribe2000.climbinggear.client.inventory.KitDao
+import com.floribe2000.climbinggear.client.inventory.KitEntity
 
-/** The local database. Every slice adds its entities and DAOs here. */
+/**
+ * The local database. Every slice adds its entities and DAOs here.
+ *
+ * A change needs a higher version and a migration, otherwise installed apps cannot open their database any more. The
+ * tables may contain changes that were not sent yet, so no migration may drop the outbox.
+ */
 @Database(
     entities = [
         SyncStateEntity::class,
@@ -30,8 +38,13 @@ import com.floribe2000.climbinggear.client.inventory.GearItemEntity
         MaterialEntity::class,
         GearItemEntity::class,
         InspectionEntity::class,
+        KitEntity::class,
     ],
-    version = 1,
+    version = 2,
+    autoMigrations = [
+        // inventory: kits
+        AutoMigration(from = 1, to = 2),
+    ],
 )
 @ColumnTypeConverters(Converters::class, InspectionConverters::class)
 @ConstructedBy(AppDatabaseConstructor::class)
@@ -45,6 +58,8 @@ abstract class AppDatabase :
     abstract fun gearItemDao(): GearItemDao
 
     abstract fun inspectionDao(): InspectionDao
+
+    abstract fun kitDao(): KitDao
 
     override suspend fun <T> write(block: suspend () -> T): T = withWriteTransaction { block() }
 }
