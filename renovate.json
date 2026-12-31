@@ -18,6 +18,11 @@
       "groupName": "Kotlin and Compose"
     },
     {
+      "description": "The server stays on Java 21 (docs/PLAN.md)",
+      "matchPackageNames": ["eclipse-temurin"],
+      "allowedVersions": "/^21-/"
+    },
+    {
       "matchPackageNames": ["org.jetbrains.kotlin:**", "org.jetbrains.compose:**", "org.jetbrains.compose.**", "com.google.devtools.ksp:**"],
       "groupName": "Kotlin and Compose"
     },
