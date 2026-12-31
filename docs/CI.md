@@ -116,6 +116,7 @@ jobs:
     permissions: { contents: read, packages: write }
     # tags: ghcr.io/${{ github.repository }}/server:main-${{ github.sha }}, and :edge if this is still the newest
     # commit on main, so that a second run of an older one does not move edge back
+    # attached: SBOM (packages of the base image and the server's libraries, not the web app's) and provenance
 
   roll-staging:
     needs: publish-image
@@ -227,9 +228,8 @@ Jobs, in order:
    `climbing-gear-1.2.0.apk` (attached to the GitHub Release) and the AAB, which is uploaded to
    the Play internal track with release name `1.2.0`; promotion to production in Play is a
    manual console step for now. Release candidates (`-rc`) upload to internal as well.
-4. **`sbom-and-sign`** – `anchore/sbom-action` generates an SPDX SBOM for the image;
-   `cosign sign` (keyless, GitHub OIDC) signs the image and attaches the SBOM as an
-   attestation. Optional but cheap; the k8s overlays can later enforce signatures with
+4. **`sign`** – `cosign sign` (keyless, GitHub OIDC) signs the image, including the SBOM and provenance that the
+   publish job attaches to it (§3). Optional but cheap; the k8s overlays can later enforce signatures with
    Kyverno/policy-controller if the cluster gets one.
 5. **`github-release`** – `softprops/action-gh-release` creates the release from the
    `CHANGELOG.md` section, attaches the APK, `SHA256SUMS`, and the web distribution as a
@@ -302,7 +302,7 @@ repository is **public** (open source). Everything below is free for public repo
 | Actions artifacts + cache | APKs, distributions, Gradle/Docker cache | Free for public repos; cache capped at 10 GB per repo (eviction, not billing) | storage quota |
 | `gradle/actions` v6 caching | Gradle cache | Free for public repos (closed-source component; `cache-provider: basic` is the open-source option) | Free preview; `basic` stays free |
 | Sigstore / cosign keyless | image signing | Free | free |
-| anchore sbom-action (syft) | SBOM | Free | free |
+| BuildKit's SBOM scanner (syft) | SBOM | Free | free |
 | Renovate (Mend GitHub app) or Dependabot | dependency PRs | Free for open source | Renovate free; Dependabot free |
 | GitHub dependency submission + Dependabot alerts, CodeQL | vulnerability alerts | Free for public repos | CodeQL requires GHAS (paid) |
 | Testcontainers | Postgres in server tests | Free (Docker on the runner) | free |
