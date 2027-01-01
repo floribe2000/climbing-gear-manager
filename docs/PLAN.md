@@ -80,7 +80,7 @@ values for `gradle/libs.versions.toml` and the image tags; Renovate keeps them c
 |---|---|---|
 | Ktor | 3.6.3 | Server (Netty) + multiplatform client; typed auth and OIDC plugin new in 3.6 |
 | Room | 3.0.3 | KMP targets Android/JVM/iOS/JS/WasmJS; `androidx.sqlite:sqlite-web` 2.7.1 Web-Worker driver, used with an in-memory database on the web (no OPFS file, §6.1); all DAO functions are `suspend` or return `Flow`. 3.1.0 is at rc01 |
-| Navigation Compose, Lifecycle (JetBrains builds) | 2.10.0, 2.11.0 | Multiplatform navigation and view models |
+| Navigation 3, Lifecycle (JetBrains builds) | 1.2.0, 2.11.0 | Multiplatform navigation and view models. Navigation 2 only receives critical fixes. Navigation 3 has no support for the address bar and history of the browser yet (CMP-8924), so the web app has its own (§6.4) |
 | CameraX | 1.7.0 | Android scanner preview and `ImageAnalysis` |
 | WorkManager | 2.12.0 | The daily job for reminders on Android (§11, M5a) |
 | ML Kit Text Recognition | 16.0.1 (`com.google.mlkit:text-recognition`) | Bundled Latin model, on-device |
@@ -140,7 +140,7 @@ and screens on the client, and routes plus persistence on the server. Layers onl
 KMP forces one horizontal cut: the server must depend on a slice's models/rules/DTOs but must
 not pull in Compose or Room. Each slice therefore has a **contract** half (pure Kotlin) and a
 **client** half (Room + Compose). Room also needs one `@Database` class that lists all
-entities, and the navigation graph must be assembled somewhere; a thin **app shell** does
+entities, and the pages must be assembled somewhere; a thin **app shell** does
 both. Slices are packages inside a small number of Gradle modules; an ArchUnit test enforces
 the boundaries (see §10).
 
@@ -172,9 +172,9 @@ climbing-gear/
     …client.dashboard           #   due-items home screen (reads inventory via its public API)
     …client.reminders           #   daily notification about due items, androidMain: WorkManager job, switch, notification
     …client.core                #   drivers, HttpClient, SyncEngine + registry,
-                                #   navigation contracts, design system/theme, string resources
+                                #   `Navigator` and `Addresses`, design system/theme, string resources
     …client.shell               #   composition root, exempt from the slice rules: AppDatabase (@Database listing
-                                #   all slices' entities), Koin root, navigation graph assembly
+                                #   all slices' entities), Koin root, assembly of pages and routes
   client/sqlite-worker/         # own web worker around @sqlite.org/sqlite-wasm, the script the Room web driver talks to
   server/                       # Ktor 3.6, JVM 21. One package per slice + core:
     …server.inventory           #   Exposed tables, routes, sync handlers, seed data for this slice
@@ -207,9 +207,9 @@ Slice rules (enforced by ArchUnit on the JVM target of `client`, `contract` and 
   register themselves (sync handlers, navigation entries, Koin modules, routes) through
   registries defined in core and wired in the app shell / server `Application.module()`.
 - Adding a slice = new package in `contract`, `client`, `server` + one line each in the
-  Koin root, `AppDatabase` entity list, navigation graph and server routing. Nothing else.
+  Koin root, `AppDatabase` entity list, pages, `allRoutes` and server routing. Nothing else.
 - Composition roots are the only code that may import every slice, and only the entry points
-  import them: `client.shell` (`AppDatabase`, Koin root, navigation graph) and `server.shell`
+  import them: `client.shell` (`AppDatabase`, Koin root, pages) and `server.shell`
   (`Application.module()`). Both are excluded from the ArchUnit slice rules. Room foreign keys
   never cross a slice, because that would mean importing another slice's entity.
 
@@ -220,7 +220,7 @@ and, for `contract`/`core`, `noClasses().should().dependOnClassesThat().resideIn
 Classes are imported from the module's own JVM `build/classes` so common code is covered.
 
 Tests live inside the slice they test (`commonTest`/`jvmTest` mirror the slice package);
-cross-slice flows are tested in `client.core` and `server.core`.
+cross-slice flows are tested in `client.shell` and `server.core`.
 
 ## 4. Domain model (slice contracts)
 
@@ -650,8 +650,11 @@ other slice and `client.core` only see this interface.
 
 Architecture: screen `ViewModel` (androidx lifecycle multiplatform) with `StateFlow<UiState>`
 + one-shot events; Koin for DI (one Koin module per slice, aggregated in `client.core`);
-Navigation Compose (multiplatform) with type-safe routes, each slice exposing its route
-objects in `api` and a `NavGraphBuilder.<slice>Graph()` extension that the app shell calls;
+Navigation 3 with type-safe routes: each slice exposes its route objects in `api` as a sealed interface
+`<Slice>Routes : NavKey`, which the app shell registers in `allRoutes`, and an `EntryProviderScope<NavKey>.<slice>Pages()`
+extension that the app shell calls. The open pages are a plain list in `client.core.navigation.Navigator`, which also keeps
+the state of main pages that the user has left. `Addresses` translates routes into web addresses, and `BrowserHistory` (web only)
+connects the list with the address bar and the history of the browser until Navigation 3 can do that;
 every route has a stable deep link (`https://gear.floribe2000.com/app/items/<id>`,
 `/app/dashboard?status=CHECK_OVERDUE`, Android intent filter for the same paths plus
 `climbinggear://…`) so future notifications and shared links can open a screen directly. Today the web app has addresses for its screens, as
@@ -662,7 +665,9 @@ itself. An intent filter for links from elsewhere is still missing: the login li
 
 The main pages (dashboard, items, kits and checks) are entries of a navigation bar at the bottom, or at the side if the window is
 at least 600 dp wide. It is only shown on these pages. Changing between them keeps their filters and their position.
-Going back from any of them leads to the dashboard, the start page, and closes the other page.
+Going back from any of them leads to the dashboard, the start page, and closes the other page. Only the back button of a browser leads to whatever was shown before.
+Loading the web app again keeps all open pages, but never those of another user. An address that is typed in opens above the
+open page, because that can be an editor with unsaved changes.
 
 If the window is at least 840 dp wide, which includes many phones in landscape, a touched item, kit or session appears next to the
 list of the main page (`ListWithDetails` in `client.core`). Otherwise it opens its own page, and it moves there if the
@@ -1019,12 +1024,13 @@ existing Grafana ◀── datasources: Prometheus/Mimir, Tempo, Loki (provision
 |---|---|---|
 | `contract.<slice>` | Kotest `FunSpec` + `withData` tables + `kotest-property`, run on JVM + wasmJs | Table-driven tests for `CheckRules`, `InspectionRules`, `TagIds` (natural sort, normalisation, OCR candidate matching), attribute validation per category; property tests (normalise is idempotent, natural order is a total order, OCR fuzzing); DTO round-trips |
 | `client.<slice>` | Kotest + Room on JVM (`BundledSQLiteDriver`, in-memory), kotlinx-coroutines-test, Turbine, Compose UI Test (v2) on the JVM target with fakes for other slices' `api` | Per slice: DAO queries, repository behaviour, sync handler upsert/tombstone, view models, screens (item editor validation, bulk-create ID generation, inspection wizard flow, admin gating) |
-| `client.core` | same + Ktor `MockEngine`, real server in `testApplication`, `eventually` for async sync states | Migrations (`MigrationTestHelper` + exported schemas), outbox ordering, `SyncEngine` end-to-end with all registered handlers, navigation graph assembles, EN/DE string completeness |
+| `client.core` | same + Ktor `MockEngine`, real server in `testApplication`, `eventually` for async sync states | Migrations (`MigrationTestHelper` + exported schemas), outbox ordering, `SyncEngine` end-to-end with all registered handlers, EN/DE string completeness |
 | Architecture | ArchUnit inside a Kotest spec (`jvmTest` in `contract`, `client`, `server`; common code is analysed through the JVM target) | Slice boundary rules from §3: no cross-slice imports except via `api`, core never imports a slice, contract/core are Compose- and Room-free |
 | `server.<slice>` / `server.core` | Kotest + Ktor `testApplication`, Testcontainers Postgres via `kotest-extensions-testcontainers` (one container per test run), JWT test issuer (RSA key pair, in-test JWKS endpoint) | Per slice: routes, tables, sync handler. Core: auth/role gating, CSRF content-type guard (415), sync push/pull semantics (idempotency, tombstones, pagination, OVERWROTE_NEWER), cross-user isolation, Flyway migrations from empty DB |
 | `deploy` | Compose-based integration job (Traefik + Keycloak + oauth2-proxy + Valkey + Postgres + server + otel-lgtm) run in CI on `main` and release tags; `kustomize build` + `kubeconform` for every overlay and the observability kustomization on each PR | Browser-style session through the forwardAuth middleware: login redirect, `/api/*` returns 401 without session, bearer token passes through, sign-out clears the session; after one authenticated `/sync/pull`, Tempo's API returns a trace for `gear-server` and Loki returns a log line carrying the same `trace_id`; manifests are valid |
 | Logging/telemetry (server) | Kotest with an in-memory OTel SDK (`opentelemetry-sdk-testing`) and a Logback `ListAppender` | `Slf4jLogWriter` maps every Kermit severity to the right SLF4J level, honours `isXxxEnabled` (lambda not evaluated when off) and forwards throwables; sync handlers emit the documented spans/metrics with the right attributes; `traced` keeps a child span's parent across `delay()` and a `withContext(Dispatchers.IO)` switch (regression test for coroutine context loss); log lines for a request contain `callId` and `userId` but never e-mail, notes or payload; MDC is cleared after the call |
 | `app/android` | Instrumented smoke test (app launches, list renders), reminders (job, notification, page that opens); scanner `candidatesFromOcr` is pure and tested in `contract.inventory` | |
+| `client.shell` | Compose tests of the whole app, on the JVM | Flows across slices, `Navigator`, addresses of all pages, open pages after the end of the process, and the browser history (`wasmJsTest`) |
 | `app/web` | wasmJs unit tests for the web `AuthSession` (401 → SignedOut, redirect URL building) live in `client.account`; manual smoke checklist in `docs/testing.md` (Compose canvas is not Playwright-friendly) | |
 | CI | GitHub Actions, fully specified in `docs/CI.md`: `quick` profile (lint + all unit tests) on branch pushes, `full` profile (plus Android/web/server builds, Docker image, compose integration with Tempo/Loki checks, emulator tests when Android code changed) on PRs and `main`; `main` publishes `edge`, rolls staging via the overlay and uploads the signed AAB to the Play internal testing track via Gradle Play Publisher authenticated through GCP workload identity (OIDC, no key); `release.yml` on `v*` tags publishes versioned image + signed APK, uploads to Play internal, GitHub Release, rolls staging and opens the prod promotion PR; `nightly.yml` runs the slow suite and dependency audits | |
 

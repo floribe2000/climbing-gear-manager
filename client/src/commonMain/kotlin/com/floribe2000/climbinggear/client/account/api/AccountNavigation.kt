@@ -1,30 +1,33 @@
 package com.floribe2000.climbinggear.client.account.api
 
-import androidx.navigation.NavController
-import androidx.navigation.NavGraphBuilder
-import androidx.navigation.compose.composable
+import androidx.navigation3.runtime.EntryProviderScope
+import androidx.navigation3.runtime.NavKey
 import com.floribe2000.climbinggear.client.account.AccountScreen
 import com.floribe2000.climbinggear.client.clubs.api.ClubAdminRoute
+import com.floribe2000.climbinggear.client.core.navigation.Navigator
 import com.floribe2000.climbinggear.client.gearconfig.api.MaterialsRoute
 import com.floribe2000.climbinggear.client.gearconfig.api.QuestionCategoriesRoute
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
-@SerialName("account")
-data object AccountRoute
+sealed interface AccountRoutes : NavKey
 
-fun NavGraphBuilder.accountGraph(
-    navigation: NavController,
+@Serializable
+@SerialName("account")
+data object AccountRoute : AccountRoutes
+
+fun EntryProviderScope<NavKey>.accountPages(
+    navigation: Navigator,
     appVersion: String,
 ) {
-    composable<AccountRoute> {
+    entry<AccountRoute> {
         AccountScreen(
             appVersion,
-            onBack = { navigation.popBackStack<AccountRoute>(inclusive = true) },
-            onManageClubs = { navigation.navigate(ClubAdminRoute) },
-            onManageMaterials = { navigation.navigate(MaterialsRoute) },
-            onManageQuestions = { navigation.navigate(QuestionCategoriesRoute) },
+            onBack = { navigation.close<AccountRoute>() },
+            onManageClubs = { navigation.open(ClubAdminRoute) },
+            onManageMaterials = { navigation.open(MaterialsRoute) },
+            onManageQuestions = { navigation.open(QuestionCategoriesRoute) },
         )
     }
 }

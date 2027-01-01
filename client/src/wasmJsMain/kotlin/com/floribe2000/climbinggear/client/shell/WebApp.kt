@@ -1,17 +1,14 @@
 package com.floribe2000.climbinggear.client.shell
 
 import androidx.compose.runtime.Composable
-import androidx.navigation.ExperimentalBrowserHistoryApi
-import androidx.navigation.NavHostController
-import androidx.navigation.bindToBrowserNavigation
 import co.touchlab.kermit.Logger
 import co.touchlab.kermit.Severity
 import com.floribe2000.climbinggear.client.account.ProxyAuthSession
 import com.floribe2000.climbinggear.client.account.WindowLocation
+import com.floribe2000.climbinggear.client.core.navigation.Addresses
 import com.floribe2000.climbinggear.client.core.net.ApiClient
 import com.floribe2000.climbinggear.client.core.net.networkAvailable
 import com.floribe2000.climbinggear.client.core.sync.SyncPolicy
-import com.floribe2000.climbinggear.client.dashboard.api.DashboardRoute
 import com.floribe2000.climbinggear.client.export.BrowserDownload
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.js.Js
@@ -22,12 +19,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import org.w3c.dom.BeforeUnloadEvent
-import kotlin.js.JsException
-
-private val log = Logger.withTag("navigation")
 
 /** Puts the app together for the browser. */
-@OptIn(ExperimentalBrowserHistoryApi::class)
 class WebApp(
     config: AppConfig,
     versionName: String,
@@ -61,30 +54,9 @@ class WebApp(
             container,
             onNavigationReady = { navigation ->
                 document.getElementById("loading")?.remove()
-                navigation.openRouteFromAddress()
-                navigation.bindToBrowserNavigation()
+                container.userSession.value?.let { navigation.bindToBrowser(Addresses(allRoutes), it.user.id) }
             },
         )
-
-    /** Opens the page that the user had bookmarked or loaded again. */
-    private fun NavHostController.openRouteFromAddress() {
-        val hash = window.location.hash.removePrefix("#")
-        try {
-            val route = decodeURIComponent(hash)
-            val startPage = currentDestination?.route?.substringBefore('?')
-            // The start page is already open. With a status it is replaced, so that it is not there twice.
-            val isOtherStartPage = route.startsWith("$startPage?")
-            if (route.isNotEmpty() && route != startPage) {
-                navigate(route) { if (isOtherStartPage) popUpTo<DashboardRoute> { inclusive = true } }
-            }
-        } catch (malformed: JsException) {
-            log.i { "The address is malformed: ${malformed::class.simpleName}" }
-        } catch (unknown: IllegalArgumentException) {
-            log.i { "The address leads nowhere: ${unknown::class.simpleName}" }
-        }
-        // Otherwise bindToBrowserNavigation opens the page a second time. It writes the address again right away.
-        window.history.replaceState(null, "", window.location.pathname)
-    }
 
     init {
         Logger.setMinSeverity(Severity.Warn)
@@ -108,5 +80,3 @@ class WebApp(
         }
     }
 }
-
-private external fun decodeURIComponent(text: String): String

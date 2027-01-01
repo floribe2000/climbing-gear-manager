@@ -1,9 +1,8 @@
 package com.floribe2000.climbinggear.client.gearconfig.api
 
-import androidx.navigation.NavController
-import androidx.navigation.NavGraphBuilder
-import androidx.navigation.compose.composable
-import androidx.navigation.toRoute
+import androidx.navigation3.runtime.EntryProviderScope
+import androidx.navigation3.runtime.NavKey
+import com.floribe2000.climbinggear.client.core.navigation.Navigator
 import com.floribe2000.climbinggear.client.gearconfig.MaterialEditorScreen
 import com.floribe2000.climbinggear.client.gearconfig.MaterialListScreen
 import com.floribe2000.climbinggear.client.gearconfig.QuestionCategoriesScreen
@@ -13,28 +12,31 @@ import com.floribe2000.climbinggear.contract.inventory.Category
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
+@Serializable
+sealed interface GearConfigRoutes : NavKey
+
 /** Where an admin maintains the materials. */
 @Serializable
 @SerialName("materials")
-data object MaterialsRoute
+data object MaterialsRoute : GearConfigRoutes
 
 /** @property id null to create a new material */
 @Serializable
 @SerialName("edit-material")
 data class MaterialEditorRoute(
     val id: String? = null,
-)
+) : GearConfigRoutes
 
 /** Where an admin chooses the category whose questions to maintain. */
 @Serializable
 @SerialName("questions")
-data object QuestionCategoriesRoute
+data object QuestionCategoriesRoute : GearConfigRoutes
 
 @Serializable
 @SerialName("category-questions")
 data class QuestionsRoute(
     val category: String,
-)
+) : GearConfigRoutes
 
 /**
  * @property category the one that a new question belongs to
@@ -45,7 +47,7 @@ data class QuestionsRoute(
 data class QuestionEditorRoute(
     val category: String,
     val id: String? = null,
-) {
+) : GearConfigRoutes {
     /** Somebody can write anything into the address of a page. */
     internal val checkedCategory get() = categoryOf(category)
 }
@@ -53,43 +55,43 @@ data class QuestionEditorRoute(
 private fun categoryOf(name: String) = Category.selectable.find { it.name == name } ?: Category.OTHER
 
 /** Pages for admins. The server refuses changes of everybody else. */
-fun NavGraphBuilder.gearConfigGraph(navigation: NavController) {
-    composable<MaterialsRoute> {
+fun EntryProviderScope<NavKey>.gearConfigPages(navigation: Navigator) {
+    entry<MaterialsRoute> {
         MaterialListScreen(
-            onBack = { navigation.popBackStack<MaterialsRoute>(inclusive = true) },
-            onAdd = { navigation.navigate(MaterialEditorRoute()) },
-            onEdit = { navigation.navigate(MaterialEditorRoute(it)) },
+            onBack = { navigation.close<MaterialsRoute>() },
+            onAdd = { navigation.open(MaterialEditorRoute()) },
+            onEdit = { navigation.open(MaterialEditorRoute(it)) },
         )
     }
-    composable<MaterialEditorRoute> { entry ->
+    entry<MaterialEditorRoute> { route ->
         MaterialEditorScreen(
-            materialId = entry.toRoute<MaterialEditorRoute>().id,
-            onClose = { navigation.popBackStack<MaterialEditorRoute>(inclusive = true) },
+            materialId = route.id,
+            onClose = { navigation.close<MaterialEditorRoute>() },
         )
     }
-    questionGraph(navigation)
+    questionPages(navigation)
 }
 
-private fun NavGraphBuilder.questionGraph(navigation: NavController) {
-    composable<QuestionCategoriesRoute> {
+private fun EntryProviderScope<NavKey>.questionPages(navigation: Navigator) {
+    entry<QuestionCategoriesRoute> {
         QuestionCategoriesScreen(
-            onBack = { navigation.popBackStack<QuestionCategoriesRoute>(inclusive = true) },
-            onOpen = { navigation.navigate(QuestionsRoute(it.name)) },
+            onBack = { navigation.close<QuestionCategoriesRoute>() },
+            onOpen = { navigation.open(QuestionsRoute(it.name)) },
         )
     }
-    composable<QuestionsRoute> { entry ->
-        val category = entry.toRoute<QuestionsRoute>().category
+    entry<QuestionsRoute> { route ->
+        val category = route.category
         QuestionListScreen(
             category = categoryOf(category),
-            onBack = { navigation.popBackStack<QuestionsRoute>(inclusive = true) },
-            onAdd = { navigation.navigate(QuestionEditorRoute(category)) },
-            onEdit = { navigation.navigate(QuestionEditorRoute(category, it)) },
+            onBack = { navigation.close<QuestionsRoute>() },
+            onAdd = { navigation.open(QuestionEditorRoute(category)) },
+            onEdit = { navigation.open(QuestionEditorRoute(category, it)) },
         )
     }
-    composable<QuestionEditorRoute> { entry ->
+    entry<QuestionEditorRoute> { route ->
         QuestionEditorScreen(
-            route = entry.toRoute<QuestionEditorRoute>(),
-            onClose = { navigation.popBackStack<QuestionEditorRoute>(inclusive = true) },
+            route = route,
+            onClose = { navigation.close<QuestionEditorRoute>() },
         )
     }
 }
