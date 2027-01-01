@@ -11,17 +11,17 @@ event and how a release is cut and promoted. All workflows live in `.github/work
 
 | Event | Workflow | Purpose | Typical duration |
 |---|---|---|---|
-| Push to `feature/**`, `fix/**` (no PR yet) | `ci.yml` (`quick` profile) | Fast feedback: lint + all unit tests, no Docker, no emulator | ~6–8 min |
-| Pull request → `main` | `ci.yml` (`full` profile) | Everything that must be green before merge (required checks) | ~15–20 min |
+| Push to `feature/**`, `fix/**` (no PR yet) | `quick.yml` (`quick` profile) | Fast feedback: lint + all unit tests, no Docker, no emulator | ~6–8 min |
+| Pull request, whatever its base branch | `ci.yml` (`full` profile) | Everything that must be green before merge (required checks) | ~15–20 min |
 | Push to `main` (merge) | `ci.yml` (`full`) + `roll-staging` | Full validation, then publish `edge` image and roll staging | ~22 min |
 | Push to `main` that touches the app | `android-alpha.yml` | Full validation with emulator tests, then the signed APK and Play bundle (AAB) as artifacts, and upload of the AAB to the Play **internal testing** track | ~20 min |
 | Tag `v*.*.*` | `release.yml` | Versioned image + APK, GitHub Release, staging rollout, prod promotion PR | ~25 min |
 | Nightly 03:00 UTC | `nightly.yml` | Slow/flaky-prone jobs: Android emulator suite, full compose integration, dependency audit | ~30 min |
-| Manual | `workflow_dispatch` on any of the above | Re-run with chosen profile | |
+| Manual | `workflow_dispatch` on any of the above | Run that workflow again | |
 
 Principles:
 
-- One reusable workflow `_build.yml` (`workflow_call`) contains all build/test jobs; `ci.yml`,
+- One reusable workflow `_build.yml` (`workflow_call`) contains all build/test jobs; `ci.yml`, `quick.yml`,
   `release.yml` and `nightly.yml` only decide *which* jobs run and what happens afterwards.
 - Least-privilege `permissions:` per job; `GITHUB_TOKEN` only, except the Android signing
   keystore and a bot token for opening the prod promotion PR.
@@ -70,44 +70,25 @@ Jobs are added with the code they test: `lint` and the test jobs in M0, the `bui
 the modules build, `image` and `integration-compose` in M2, `play-internal` and `roll-staging`
 once the Play app and the staging environment exist. A job becomes a required check when it is added.
 
-## 3. `ci.yml`
+## 3. `ci.yml` and `quick.yml`
 
 ```yaml
 name: CI
 on:
   push:
-    branches: [main, 'feature/**', 'fix/**']
-    paths-ignore: ['docs/**', '*.md', 'deploy/k8s/overlays/**']   # overlay bumps by CI must not retrigger
-  pull_request:
     branches: [main]
+    paths-ignore: ['docs/**', '*.md', 'deploy/k8s/overlays/**']   # overlay bumps by CI must not retrigger
+  pull_request:          # every base branch: the base can change to main later without starting a new run
   workflow_dispatch:
-    inputs: { profile: { type: choice, options: [quick, full], default: full } }
 
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
-  gate:
-    # A branch push that already has an open PR is covered by the pull_request run; skip the
-    # duplicate quick run. main and workflow_dispatch always proceed.
-    runs-on: ubuntu-latest
-    outputs: { run: ${{ steps.check.outputs.run }} }
-    steps:
-      - id: check
-        env: { GH_TOKEN: ${{ github.token }} }
-        run: |
-          if [ "${{ github.event_name }}" != "push" ] || [ "${{ github.ref }}" = "refs/heads/main" ]; then
-            echo run=true >> "$GITHUB_OUTPUT"; exit 0; fi
-          n=$(gh pr list --repo "$GITHUB_REPOSITORY" --head "${GITHUB_REF_NAME}" --state open --json number --jq length)
-          [ "$n" = "0" ] && echo run=true >> "$GITHUB_OUTPUT" || echo run=false >> "$GITHUB_OUTPUT"
-
-  build:
-    needs: gate
-    if: needs.gate.outputs.run == 'true'
+  build:                 # only a full run may report the required checks, which are named "build / ..."
     uses: $/.github/workflows/_build.yml
-    with:
-      profile: ${{ inputs.profile || ((github.event_name == 'pull_request' || github.ref == 'refs/heads/main') && 'full') || 'quick' }}
+    with: { profile: full }
     permissions: { contents: read }
 
   publish-image:                       # docker/build-push-action packs the same build results for amd64 and arm64 and pushes them
@@ -186,11 +167,12 @@ jobs:
 
 Behaviour per event:
 
-- **Push to a `feature/**` or `fix/**` branch without an open PR**: `quick` profile. Lint and
+- **Push to a `feature/**` or `fix/**` branch without an open PR**: `quick.yml`, `quick` profile. Lint and
   every unit-test target, roughly 6–8 minutes. No image, no emulator, no compose. A second push
   cancels the running one. Once a PR is open, the `gate` job skips the push run so each commit
-  is tested exactly once (by the PR run).
-- **Pull request to `main`**: `full` profile. Everything in §2. The image is built and
+  is tested exactly once (by the PR run). The checks are named `quick / ...`, never `build / ...`: this profile skips
+  the `build-*` and `image` jobs, and a skipped job would satisfy the required check of the same name.
+- **Pull request**: `full` profile, also if its base is not `main`. Everything in §2. The image is built and
   tested but not pushed; the compose job will build it again from the same artifacts. The debug APK and web distribution are
   attached as artifacts so a reviewer can install/try the branch. Emulator tests only when
   Android code changed.
