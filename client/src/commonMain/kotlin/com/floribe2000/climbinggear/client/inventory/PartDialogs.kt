@@ -84,15 +84,24 @@ internal fun ReplacePartDialog(
     onConfirm: (Replacement) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var replacement by rememberSaveableForm(Replacement(firstUseDate = today, notes = part.notes.orEmpty()))
+    var replacement by rememberSaveableForm(
+        Replacement(part.tagId.orEmpty(), firstUseDate = today, notes = part.notes.orEmpty()),
+    )
     FormDialog(
         title = "${stringResource(Res.string.inventory_part_replace)}: ${part.name}",
         hint = stringResource(Res.string.inventory_part_replace_hint),
         confirmLabel = stringResource(Res.string.core_save),
-        canConfirm = canConfirm,
+        canConfirm = canConfirm && !replacement.isTagTooLong,
         onConfirm = { onConfirm(replacement) },
         onDismiss = onDismiss,
     ) {
+        PartMarkFields(
+            tagId = replacement.tagId,
+            serial = replacement.manufacturerSerial,
+            isTagTooLong = replacement.isTagTooLong,
+            onTagChange = { replacement = replacement.copy(tagId = it) },
+            onSerialChange = { replacement = replacement.copy(manufacturerSerial = it) },
+        )
         DateField(
             label = stringResource(Res.string.inventory_manufacture_date),
             value = replacement.manufactureDate,

@@ -14,6 +14,7 @@ import com.floribe2000.climbinggear.client.gearconfig.api.MaterialQueries
 import com.floribe2000.climbinggear.client.inventory.api.ItemEditorRoute
 import com.floribe2000.climbinggear.contract.account.UserInfo
 import com.floribe2000.climbinggear.contract.gearconfig.Material
+import com.floribe2000.climbinggear.contract.inventory.allTagIds
 import com.floribe2000.climbinggear.core.GearJson
 import com.floribe2000.climbinggear.core.ownership.OwnerRef
 import kotlinx.coroutines.CoroutineScope
@@ -33,6 +34,7 @@ import kotlin.time.Clock
  * @property tagIds of the item, or of all items that will be created
  * @property duplicateTags those of [tagIds] that another item of the same owner already has. Allowed, but usually a
  * mistake.
+ * @property partsWithDuplicateTag the ids of the parts whose tag is used more than once, like [duplicateTags]
  * @property isDeleted the item cannot be saved, because it was deleted on another device
  * @property materials those that can be chosen, null while loading
  */
@@ -44,6 +46,7 @@ data class ItemEditorState(
     val partErrors: Map<String, Set<PartFormError>>,
     val tagIds: List<String>,
     val duplicateTags: List<String>,
+    val partsWithDuplicateTag: Set<String>,
     val isChanged: Boolean,
     val materials: List<Material>?,
     val canSave: Boolean,
@@ -106,6 +109,7 @@ class ItemEditorViewModel(
         get() =
             editing?.let { editing ->
                 val tagIds = editing.form.tagIds().orEmpty()
+                val otherTags = surroundings.otherTags[editing.owner].orEmpty()
                 val materialsBefore = editing.initial.parts.map { it.materialId } + editing.initial.materialId
                 ItemEditorState(
                     owner = editing.owner,
@@ -115,7 +119,8 @@ class ItemEditorViewModel(
                         if (editing.showErrors) editing.form.invalidAttributes(editing.accepted) else emptySet(),
                     partErrors = if (editing.showErrors) editing.form.partErrors(editing.accepted) else emptyMap(),
                     tagIds = tagIds,
-                    duplicateTags = tagIds.filter { it in surroundings.otherTags[editing.owner].orEmpty() },
+                    duplicateTags = tagIds.filter { it in otherTags },
+                    partsWithDuplicateTag = editing.form.partsWithTagOf(otherTags),
                     isChanged = editing.form != editing.initial && !editing.isSaving,
                     materials = surroundings.materials?.filter { !it.archived || it.id in materialsBefore },
                     canSave = surroundings.canEdit && !editing.isSaving,
@@ -127,7 +132,12 @@ class ItemEditorViewModel(
     init {
         val otherTags =
             repository.allItems().map { items ->
-                items.filter { it.id != itemId }.groupBy({ it.owner }, { it.tagId }).mapValues { it.value.toSet() }
+                items
+                    .filter { it.id != itemId }
+                    .groupBy(
+                        { it.owner },
+                        { it.allTagIds },
+                    ).mapValues { it.value.flatten().toSet() }
             }
         viewModelScope.launch {
             combine(otherTags, materials.materials(), engine.canEdit, ::Surroundings).collect { surroundings = it }

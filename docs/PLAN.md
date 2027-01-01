@@ -335,6 +335,7 @@ data class GearItem(
 
 data class GearPart(                              // embedded in the item, no record of its own
   id, name: String /* "Sling" */, category: Category /* which checklist questions apply */, materialId,
+  tagId: String?, manufacturerSerial: String?,             // only if the part has one of its own
   manufactureDate: LocalDate?, firstUseDate: LocalDate?,   // null = unknown; the item's dates are never used instead
   maxLifetimeFromManufactureDaysOverride: Int?, notes: String?)
 
@@ -370,9 +371,12 @@ assisted-braking device with a metal body, a textile sling and a carabiner that 
 
 - The item's own material, dates and lifetime describe the main body and **always count**. Parts are what else belongs
   to it. An item without parts works as before.
-- A part has no tag, condition, checks or owner of its own. A piece that is also used elsewhere, or that has to be
-  tagged and checked separately, is an item and belongs into a kit. Which part carries the tag can be written in the
-  notes.
+- What decides is independence, not the tag: a piece that is ever used, checked or retired apart from the rest is an
+  item (and belongs into a kit), everything else is a part. A part never gets a condition, checks, a history or an owner of
+  its own. Otherwise it would become a second, incomplete kind of item.
+- A part can have a tag ID and a serial number of its own, for example the carabiner that stays with a belay device. The
+  search finds the item by them, and the warning about a tag that is used twice looks at them as well. They have to be
+  in the first release, because fields of `GearPart` are hard to add later (see below).
 - Simple mixed gear, such as a quickdraw, does not need parts: the item's own lifetime is enough, and the questions of
   its category already cover the sling and both carabiners.
 - Replacing a part means entering the new part's dates. The item keeps its tag and its history. The condition does not
@@ -704,7 +708,7 @@ Screens (v1), grouped by owning slice:
    the section also offers "Turn the current entry into a part", because an entry made before parts existed usually
    describes its fastest-ageing part. This creates a part with the item's material, dates and lifetime, lets the user
    name it, and asks for the material, manufacture date and lifetime of the main body. Bulk create gives every new item
-   the same parts. Copy takes over the parts without their dates and notes.
+   the same parts. Copy takes over the parts without their tags, serial numbers, dates and notes.
    The item detail lists the parts with their retire-by dates and offers "Replace part", which asks for the new dates and
    shows the notes, because they may only be true for the old part. The new part gets an id of its own.
 5. **Kits** (`inventory`) – list, editor (multi-select items, with search and "select all shown"), kit detail. List and
@@ -1236,7 +1240,8 @@ Needs only the item editor of M4, so it can be moved forward.
 - Inspection wizard: ask the questions for the parts as well (§4.3). M5 asks only those of the item itself. The
   answers of an identical item are then only offered if both have the same parts by name and category. Answers are
   remembered per part, and forgotten when the part is replaced.
-- Not included: a history of replaced parts, a separate condition or check per part.
+- Not included: a history of replaced parts. A condition or checks per part are ruled out (§4.3). Turning an existing
+  item into a part is left out as well, because it would cut the item off from its checks.
 - Tests: an item without parts gets the same dates as before; the earliest component wins; a part with a limited
   lifetime and no manufacture date → missing data; a replaced sling moves the date; worn gear with several materials;
   unknown material of a part → missing data; turning the current entry into a part keeps the retire-by date; migrations
@@ -1252,6 +1257,7 @@ Needs only the item editor of M4, so it can be moved forward.
   Scanning (on-device, supports both) runs next to the OCR in the `TagScanner` Android actual. Scanning a known serial
   opens the item (if several items have it, the user picks one), an unknown one offers to create an item with the serial prefilled. In the item editor, a button next to
   the serial number reads the code into the field. The field itself (`GearItem.manufacturerSerial`, §4.3) exists already.
+  A tag or a serial number of a part opens the item that the part belongs to.
   Check during implementation what the manufacturers encode: some codes may contain a link or more than the serial
   number, and only the serial number should be stored. *(Proposed by Claude: this was under "Later" before and can move
   back there or into a milestone of its own if M6 gets too large. It does not depend on the OCR part.)*
@@ -1290,19 +1296,23 @@ Needs only the item editor of M4, so it can be moved forward.
 - **Moving gear between inventories**, for example to hand own gear over to a club. The owner of a record is fixed
   (§7), because a record that changes streams would have to be removed from the old one. This needs its own operation
   on the server that also moves the inspections. Until then, enter the item again in the other inventory and retire the old one.
-- **Bundles of independent items** (idea 2026-12-30 and 2027-01-01, left out of M5b on purpose): several items that are
-  always used together but stay items of their own, for example a dogbone with two carabiners that each have a tag.
-  - A bundle has no tag, dates or checks of its own. The gear list shows it as one entry with its items nested below
-    it, hides them as single entries by default, and finds it by the tag ids and serial numbers of all its items.
-  - Taking a bundle apart changes nothing about its items. If the sling is retired, the carabiners go into another one.
-  - How it differs from a part (§4.3): a piece with its own tag is an item, a piece without one is a part. Parts already
-    cover gear in which only one piece has a tag, and a replaced sling in the same quickdraw.
-  - Starting point: a flag on `Kit`, which already has an owner, an ordered list of items, sync and a combined status.
-    Nothing would have to be converted, and older apps would show a bundle as an ordinary kit.
-  - Needs a rule for items in several lists: an item may be in any number of kits, but only in one bundle, and two
-    devices can add it to different bundles while offline. Retired and deleted items need one as well.
-  - To decide then: whether a bundle is checked as a whole, with a result for every item (sessions can already be
-    started for a kit), and whether its items may lack a tag, which every item needs today.
+- **Bundles of independent items** (idea of 2027-01-01, left out of M5b on purpose): a synthetic entry for items that
+  are always used together but stay items of their own, for example a dogbone and its two carabiners.
+  - The gear list shows the bundle as one entry with its items nested below it and hides them as single entries by
+    default. It is found by the tag IDs and serial numbers of all its items. If the sling is retired, the carabiners are
+    free again and keep their history.
+  - How it differs from a part (§4.3): the pieces are used, checked or retired separately.
+  - To decide then:
+    - Where the link is stored. On the item ("belongs to bundle X"), an item is in one bundle at most, also if two
+      devices change it while offline. A list on the bundle, like that of a kit, cannot guarantee this.
+    - What a bundle is: a kit with a flag, which already has an owner, a list of items, sync and a combined status, or
+      an entry of its own. It needs a name and a category either way, and it has to appear where items do: in the gear
+      list, in kits, in check sessions, on the dashboard, in reminders and in the export.
+    - Whether it has questions of its own, and how it is checked. Presumably in one pass with one check per item.
+    - What happens to its items when it is taken apart. All of them have the same owner.
+    - Whether its items may lack a tag, which every item needs today.
+  - Nothing stored has to be converted for it. A quickdraw that was entered as one item stays one until somebody splits
+    it. Older apps would probably show the items one by one, so they need no forced update.
 - **Attachments/photos**: `Attachment` entity, server disk/S3 storage, upload in outbox.
 - **CSV import** with column mapping and preview.
 - **Trip planning (multi-user)**: `Trip`, `TripMember`, `Team`, `GearRequirement(scope:

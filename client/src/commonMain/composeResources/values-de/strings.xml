@@ -249,6 +249,9 @@
     <string name="inventory_part_remove">Entfernen: %1$s</string>
     <string name="inventory_part_replace">Teil ersetzen</string>
     <string name="inventory_part_replace_hint">Gib die Daten des neuen Teils ein. Der Zustand des Gegenstands bleibt gleich, prüfe ihn also danach.</string>
+    <string name="inventory_part_serial">Seriennummer des Teils</string>
+    <string name="inventory_part_tag">ID des Teils</string>
+    <string name="inventory_part_tag_hint">Nur wenn dieses Teil eine eigene ID hat</string>
     <string name="inventory_parts_hint">Nur für Ausrüstung, deren Teile unterschiedlich schnell altern, zum Beispiel ein Sicherungsgerät mit Schlinge. Die Angaben oben beschreiben den Gegenstand ohne seine Teile.</string>
     <string name="inventory_parts_title">Teile</string>
     <string name="inventory_purchase_date">Gekauft am</string>

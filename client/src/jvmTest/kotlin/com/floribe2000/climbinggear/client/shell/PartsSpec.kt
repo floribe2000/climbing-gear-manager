@@ -36,11 +36,13 @@ import com.floribe2000.climbinggear.client.resources.inventory_part_add
 import com.floribe2000.climbinggear.client.resources.inventory_part_name
 import com.floribe2000.climbinggear.client.resources.inventory_part_remove
 import com.floribe2000.climbinggear.client.resources.inventory_part_replace
+import com.floribe2000.climbinggear.client.resources.inventory_part_tag
 import com.floribe2000.climbinggear.client.resources.inventory_parts_title
 import com.floribe2000.climbinggear.client.resources.inventory_replace_part
 import com.floribe2000.climbinggear.client.resources.inventory_replace_part_row
 import com.floribe2000.climbinggear.client.resources.inventory_split_action
 import com.floribe2000.climbinggear.client.resources.inventory_split_confirm
+import com.floribe2000.climbinggear.client.resources.inventory_tag_duplicate
 import com.floribe2000.climbinggear.client.resources.inventory_tag_id
 import com.floribe2000.climbinggear.client.textile
 import com.floribe2000.climbinggear.contract.gearconfig.Material
@@ -84,6 +86,17 @@ class PartsSpec :
             }
         }
 
+        test("a tag that a part of another item carries is pointed out") {
+            val server = server()
+            server.put(gearItem("i1", tagId = "A1").copy(parts = listOf(gearPart("Loop").copy(tagId = "K7"))))
+            server.put(gearItem("i2", tagId = "K7"))
+            appTest(server) {
+                click(hasText("A1"))
+                waitUntilAtLeastOneExists(hasText(text(Res.string.inventory_tag_duplicate)), TIMEOUT)
+                onNodeWithText("Loop").assertExists()
+            }
+        }
+
         test("a date is not certain while the age of another part is unknown") {
             val server = server()
             val parts = listOf(gearPart("Sling", LocalDate(2016, 6, 1)), gearPart("Loop", manufactureDate = null))
@@ -107,6 +120,8 @@ class PartsSpec :
                 waitUntilAtLeastOneExists(hasText(text(Res.string.inventory_errors)), TIMEOUT)
 
                 type(field(Res.string.inventory_part_name), "Loop")
+                type(field(Res.string.inventory_part_tag), "a1")
+                waitUntilAtLeastOneExists(hasText(text(Res.string.inventory_tag_duplicate)), TIMEOUT)
                 chooseLast(Res.string.inventory_category, text(Res.string.inventory_category_sling))
                 chooseLast(Res.string.inventory_material, textile().name)
                 click(button(Res.string.core_save))
@@ -142,10 +157,12 @@ class PartsSpec :
                 old.parts.single().manufactureDate shouldBe LocalDate(2016, 6, 1)
 
                 click(hasContentDescription(text(Res.string.inventory_part_replace), substring = true))
+                type(field(Res.string.inventory_part_tag), "s1")
                 click(button(Res.string.core_save) and hasAnyAncestor(isDialog()))
 
                 val new = server.pushedItem { it.parts.single().manufactureDate == null }
                 new.parts.single().firstUseDate shouldNotBe null
+                new.parts.single().tagId shouldBe "S1"
             }
         }
 

@@ -32,6 +32,7 @@ import com.floribe2000.climbinggear.client.resources.Res
 import com.floribe2000.climbinggear.client.resources.ic_delete
 import com.floribe2000.climbinggear.client.resources.inventory_category
 import com.floribe2000.climbinggear.client.resources.inventory_error_required
+import com.floribe2000.climbinggear.client.resources.inventory_error_tag_length
 import com.floribe2000.climbinggear.client.resources.inventory_first_use_date
 import com.floribe2000.climbinggear.client.resources.inventory_manufacture_date
 import com.floribe2000.climbinggear.client.resources.inventory_material
@@ -41,9 +42,13 @@ import com.floribe2000.climbinggear.client.resources.inventory_part_name
 import com.floribe2000.climbinggear.client.resources.inventory_part_name_hint
 import com.floribe2000.climbinggear.client.resources.inventory_part_number
 import com.floribe2000.climbinggear.client.resources.inventory_part_remove
+import com.floribe2000.climbinggear.client.resources.inventory_part_serial
+import com.floribe2000.climbinggear.client.resources.inventory_part_tag
+import com.floribe2000.climbinggear.client.resources.inventory_part_tag_hint
 import com.floribe2000.climbinggear.client.resources.inventory_parts_hint
 import com.floribe2000.climbinggear.client.resources.inventory_parts_title
 import com.floribe2000.climbinggear.client.resources.inventory_split_action
+import com.floribe2000.climbinggear.client.resources.inventory_tag_duplicate
 import com.floribe2000.climbinggear.contract.gearconfig.Material
 import com.floribe2000.climbinggear.contract.inventory.Category
 import com.floribe2000.climbinggear.contract.inventory.GearItemRules
@@ -137,6 +142,17 @@ private fun PartCard(
                 isMissing = PartFormError.MATERIAL_MISSING in errors,
                 onValueChange = { value -> onChange { it.copy(materialId = value.id) } },
             )
+            // Every piece has its own ones, so there is no place for them while several items are created.
+            if (!state.form.isForSeveralItems) {
+                PartMarkFields(
+                    tagId = part.tagId,
+                    serial = part.manufacturerSerial,
+                    isTagTooLong = PartFormError.TAG_TOO_LONG in errors,
+                    isDuplicate = part.id in state.partsWithDuplicateTag,
+                    onTagChange = { value -> onChange { it.copy(tagId = value) } },
+                    onSerialChange = { value -> onChange { it.copy(manufacturerSerial = value) } },
+                )
+            }
             DateField(
                 label = stringResource(Res.string.inventory_manufacture_date),
                 value = part.manufactureDate,
@@ -186,6 +202,35 @@ internal fun PartIdentityFields(
         optionLabel = { categoryLabel(it) },
         onValueChange = onCategoryChange,
         error = required.takeIf { PartFormError.CATEGORY_MISSING in errors },
+    )
+}
+
+/** What is printed on a part. Most parts have neither of it. */
+@Composable
+internal fun PartMarkFields(
+    tagId: String,
+    serial: String,
+    isTagTooLong: Boolean,
+    onTagChange: (String) -> Unit,
+    onSerialChange: (String) -> Unit,
+    isDuplicate: Boolean = false,
+) {
+    FormTextField(
+        label = stringResource(Res.string.inventory_part_tag),
+        value = tagId,
+        onValueChange = onTagChange,
+        maxLength = GearItemRules.MAX_TAG_ID_LENGTH,
+        error = stringResource(Res.string.inventory_error_tag_length).takeIf { isTagTooLong },
+        hint =
+            stringResource(
+                if (isDuplicate) Res.string.inventory_tag_duplicate else Res.string.inventory_part_tag_hint,
+            ),
+    )
+    FormTextField(
+        label = stringResource(Res.string.inventory_part_serial),
+        value = serial,
+        onValueChange = onSerialChange,
+        maxLength = GearItemRules.MAX_SHORT_TEXT_LENGTH,
     )
 }
 

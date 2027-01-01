@@ -7,6 +7,7 @@ import com.floribe2000.climbinggear.client.core.ui.Today
 import com.floribe2000.climbinggear.client.inventory.api.ItemStatuses
 import com.floribe2000.climbinggear.client.inventory.api.ItemWithStatus
 import com.floribe2000.climbinggear.contract.inventory.Kit
+import com.floribe2000.climbinggear.contract.inventory.allTagIds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -18,7 +19,7 @@ import kotlinx.datetime.LocalDate
 /**
  * @property isLoading as long as this is true, a missing item does not mean that it does not exist
  * @property kits those that contain the item
- * @property hasDuplicateTag another item of the same owner carries the same tag id
+ * @property hasDuplicateTag another item of the same owner, or a part of it, carries the same tag id
  */
 data class ItemDetailState(
     val isLoading: Boolean = true,
@@ -55,7 +56,7 @@ class ItemDetailViewModel(
         }.stateIn(viewModelScope, SharingStarted.Eagerly, ItemDetailState())
 
     private fun ItemWithStatus.hasSameTag(other: ItemWithStatus) =
-        item.id != other.item.id && item.owner == other.item.owner && item.tagId == other.item.tagId
+        item.id != other.item.id && item.owner == other.item.owner && item.allTagIds.any { it in other.item.allTagIds }
 
     val latestDate: LocalDate get() = today.value
 

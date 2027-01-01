@@ -3,18 +3,26 @@ package com.floribe2000.climbinggear.client.inventory
 import com.floribe2000.climbinggear.contract.gearconfig.Material
 import com.floribe2000.climbinggear.contract.inventory.Category
 import com.floribe2000.climbinggear.contract.inventory.GearItem
+import com.floribe2000.climbinggear.contract.inventory.GearItemRules
 import com.floribe2000.climbinggear.contract.inventory.GearPart
+import com.floribe2000.climbinggear.contract.inventory.TagIds
 import com.floribe2000.climbinggear.core.Ids
 import kotlinx.datetime.LocalDate
 import kotlinx.serialization.Serializable
 
-/** What the user has entered for one part of an item, valid or not. */
+/**
+ * What the user has entered for one part of an item, valid or not.
+ *
+ * @property tagId empty if the part has no tag of its own, like most parts
+ */
 @Serializable
 data class PartForm(
     val id: String,
     val name: String = "",
     val category: Category? = null,
     val materialId: String? = null,
+    val tagId: String = "",
+    val manufacturerSerial: String = "",
     val manufactureDate: LocalDate? = null,
     val firstUseDate: LocalDate? = null,
     val lifetimeDays: String = "",
@@ -28,6 +36,8 @@ data class PartForm(
                 // The server refuses a changed list with a category that this app version does not know.
                 if (category == null || category == Category.UNKNOWN) add(PartFormError.CATEGORY_MISSING)
                 if (materialId == null) add(PartFormError.MATERIAL_MISSING)
+                // Capital letters can need more places than small ones.
+                if (TagIds.normalise(tagId).length > GearItemRules.MAX_TAG_ID_LENGTH) add(PartFormError.TAG_TOO_LONG)
                 if (!isValidDays(lifetimeDays)) add(PartFormError.LIFETIME_INVALID)
             }
 
@@ -38,6 +48,8 @@ data class PartForm(
             name = name.trim(),
             category = requireNotNull(category),
             materialId = requireNotNull(materialId),
+            tagId = TagIds.normalise(tagId).ifEmpty { null },
+            manufacturerSerial = manufacturerSerial.trim().ifEmpty { null },
             manufactureDate = manufactureDate,
             firstUseDate = firstUseDate,
             maxLifetimeFromManufactureDaysOverride = lifetimeDays.trim().toIntOrNull(),
@@ -49,6 +61,7 @@ enum class PartFormError {
     NAME_MISSING,
     CATEGORY_MISSING,
     MATERIAL_MISSING,
+    TAG_TOO_LONG,
     LIFETIME_INVALID,
 }
 
@@ -58,13 +71,15 @@ internal fun GearPart.toForm() =
         name = name,
         category = category,
         materialId = materialId,
+        tagId = tagId.orEmpty(),
+        manufacturerSerial = manufacturerSerial.orEmpty(),
         manufactureDate = manufactureDate,
         firstUseDate = firstUseDate,
         lifetimeDays = maxLifetimeFromManufactureDaysOverride?.toString().orEmpty(),
         notes = notes.orEmpty(),
     )
 
-/** For another item of the same kind. Dates and notes are left out, like those of the item. */
+/** For another item of the same kind. What differs from piece to piece is left out, like that of the item. */
 internal fun GearPart.toFormOfCopy() =
     PartForm(
         id = Ids.new(),
@@ -91,6 +106,13 @@ internal fun ItemForm.withMovedPart(
     val index = parts.indexOfFirst { it.id == id }
     if (index < 0 || index + distance !in parts.indices) return this
     return copy(parts = parts.toMutableList().apply { add(index + distance, removeAt(index)) })
+}
+
+/** The ids of the parts whose tag is one of the [otherTags], or occurs twice within the item. */
+internal fun ItemForm.partsWithTagOf(otherTags: Set<String>): Set<String> {
+    val partTags = parts.associate { it.id to TagIds.normalise(it.tagId) }.filterValues { it.isNotEmpty() }
+    val own = partTags.values + TagIds.normalise(tagId)
+    return partTags.filterValues { tag -> tag in otherTags || own.count { it == tag } > 1 }.keys
 }
 
 /** Whether the entry ages. Then it may describe a part, see [EntryAsPart]. */
@@ -137,13 +159,21 @@ internal data class EntryAsPart(
     }
 }
 
-/** What has to be known about a new part that takes the place of an old one. */
+/**
+ * What has to be known about a new part that takes the place of an old one.
+ *
+ * @property tagId often moves to the new part, the serial number never does
+ */
 @Serializable
 data class Replacement(
+    val tagId: String = "",
+    val manufacturerSerial: String = "",
     val manufactureDate: LocalDate? = null,
     val firstUseDate: LocalDate?,
     val notes: String,
-)
+) {
+    val isTagTooLong: Boolean get() = TagIds.normalise(tagId).length > GearItemRules.MAX_TAG_ID_LENGTH
+}
 
 /**
  * Puts a new piece in the place of the part with [partId].
@@ -160,6 +190,8 @@ internal fun GearItem.withReplacedPart(
                 if (it.id == partId) {
                     it.copy(
                         id = Ids.new(),
+                        tagId = TagIds.normalise(replacement.tagId).ifEmpty { null },
+                        manufacturerSerial = replacement.manufacturerSerial.trim().ifEmpty { null },
                         manufactureDate = replacement.manufactureDate,
                         firstUseDate = replacement.firstUseDate,
                         notes = replacement.notes.trim().ifEmpty { null },
