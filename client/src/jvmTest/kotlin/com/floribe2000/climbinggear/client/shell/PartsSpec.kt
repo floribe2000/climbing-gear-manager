@@ -55,7 +55,10 @@ class PartsSpec :
         test("the list and the details name the part that has to be replaced first") {
             val server = server()
             val (sling, loop) = gearPart("Sling", LocalDate(2016, 6, 1)) to gearPart("Loop", LocalDate(2020, 6, 1))
-            server.put(gearItem("i1", tagId = "A1").copy(parts = listOf(loop, sling)))
+            val item = gearItem("i1", tagId = "A1").copy(parts = listOf(loop, sling))
+            server.put(
+                item.copy(manufactureDate = LocalDate(2020, 1, 1), maxLifetimeFromManufactureDaysOverride = 3652),
+            )
             val date = formatDate(LocalDate(2026, 5, 30))
             appTest(server) {
                 val row = text(Res.string.inventory_replace_part_row, "Sling", date)
@@ -66,6 +69,8 @@ class PartsSpec :
                 onNodeWithText(text(Res.string.inventory_replace_part, "Sling")).assertExists()
                 onNodeWithText("Loop").assertExists()
                 onNodeWithText(formatDate(LocalDate(2030, 5, 30))).assertExists()
+                // The item itself has a limit as well.
+                onNodeWithText(formatDate(LocalDate(2029, 12, 31))).assertExists()
             }
         }
 

@@ -4,20 +4,30 @@ import com.floribe2000.climbinggear.contract.inventory.Category
 import com.floribe2000.climbinggear.contract.inventory.Condition
 import com.floribe2000.climbinggear.contract.inventory.GearItem
 import com.floribe2000.climbinggear.contract.inventory.GearPart
+import com.floribe2000.climbinggear.core.GearJson
 import com.floribe2000.climbinggear.core.Ids
+import com.floribe2000.climbinggear.core.ownership.OwnerRef
 import com.floribe2000.climbinggear.core.sync.MutationStatus.APPLIED
 import com.floribe2000.climbinggear.core.sync.RejectionReason
 import com.floribe2000.climbinggear.server.ALUMINIUM
 import com.floribe2000.climbinggear.server.NYLON
+import com.floribe2000.climbinggear.server.TestDatabase
+import com.floribe2000.climbinggear.server.core.database.GearDatabase
+import com.floribe2000.climbinggear.server.core.sync.SyncService
 import com.floribe2000.climbinggear.server.create
+import com.floribe2000.climbinggear.server.gearconfig.MaterialSync
 import com.floribe2000.climbinggear.server.newUser
+import com.floribe2000.climbinggear.server.records
 import com.floribe2000.climbinggear.server.update
 import com.floribe2000.climbinggear.server.withServer
 import io.kotest.core.spec.style.FunSpec
+import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
 import kotlinx.datetime.LocalDate
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.encodeToJsonElement
+import org.flywaydb.core.Flyway
 import kotlin.time.Instant
 
 class GearItemSyncSpec :
@@ -80,6 +90,56 @@ class GearItemSyncSpec :
                 stored.brand shouldBe "Petzl"
                 stored.manufacturerSerial shouldBe "21K 0034567"
                 stored.parts shouldContainExactly listOf(sling)
+            }
+        }
+
+        test("an edit replaces the whole list of parts, and can empty it") {
+            withServer {
+                val user = newUser()
+                val (sling, loop) = List(2) { GearPart(Ids.new(), "Sling $it", Category.SLING, NYLON) }
+                val item = user.newItem().copy(parts = listOf(sling))
+
+                suspend fun edit(parts: List<GearPart>) =
+                    user
+                        .push(update(GearItem.ENTITY, item.id, null, "parts" to GearJson.encodeToJsonElement(parts)))
+                        .single()
+                        .result
+                user.push(create(item))
+
+                edit(listOf(loop, sling)) shouldBe APPLIED
+                user.items().single().parts shouldContainExactly listOf(loop, sling)
+
+                edit(emptyList()) shouldBe APPLIED
+                user
+                    .items()
+                    .single()
+                    .parts
+                    .shouldBeEmpty()
+            }
+        }
+
+        test("items from before have no parts when the server is updated") {
+            val url = TestDatabase.create("without_parts")
+            Flyway
+                .configure()
+                .dataSource(url, null, null)
+                .target("11")
+                .load()
+                .migrate()
+            val (id, owner) = Ids.new() to OwnerRef.user(Ids.new())
+            TestDatabase.execute(
+                url,
+                "INSERT INTO gear_items (id, owner_type, owner_id, tag_id, category, material_id, attributes, " +
+                    "condition, created_at, updated_at, server_seq) VALUES ('$id', 'USER', '${owner.id}', 'A1', " +
+                    "'SLING', '$NYLON', '{}', 'GOOD', now(), now(), 1)",
+            )
+            GearDatabase.open(url).use { database ->
+                val sync = SyncService(database, listOf(GearItemSync(MaterialSync())), { emptySet() })
+                val items = sync.pull(owner, since = 0, limit = 10).changes
+                items.records(GearItem.ENTITY, GearItem.serializer()).single().run {
+                    tagId shouldBe "A1"
+                    parts.shouldBeEmpty()
+                }
             }
         }
 

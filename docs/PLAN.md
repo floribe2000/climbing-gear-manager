@@ -373,7 +373,8 @@ assisted-braking device with a metal body, a textile sling and a carabiner that 
 - A part has no tag, condition, checks or owner of its own. A piece that is also used elsewhere, or that has to be
   tagged and checked separately, is an item and belongs into a kit. Which part carries the tag can be written in the
   notes.
-- Simple mixed gear, such as a quickdraw, does not need parts: the item's own lifetime is enough.
+- Simple mixed gear, such as a quickdraw, does not need parts: the item's own lifetime is enough, and the questions of
+  its category already cover the sling and both carabiners.
 - Replacing a part means entering the new part's dates. The item keeps its tag and its history. The condition does not
   change by itself: after a repair a new check decides, as for any other item.
 - `parts` is one field of the item (server: `JSONB`, client: JSON column), so the last change of the list wins as a
@@ -1289,6 +1290,19 @@ Needs only the item editor of M4, so it can be moved forward.
 - **Moving gear between inventories**, for example to hand own gear over to a club. The owner of a record is fixed
   (§7), because a record that changes streams would have to be removed from the old one. This needs its own operation
   on the server that also moves the inspections. Until then, enter the item again in the other inventory and retire the old one.
+- **Bundles of independent items** (idea 2026-12-30 and 2027-01-01, left out of M5b on purpose): several items that are
+  always used together but stay items of their own, for example a dogbone with two carabiners that each have a tag.
+  - A bundle has no tag, dates or checks of its own. The gear list shows it as one entry with its items nested below
+    it, hides them as single entries by default, and finds it by the tag ids and serial numbers of all its items.
+  - Taking a bundle apart changes nothing about its items. If the sling is retired, the carabiners go into another one.
+  - How it differs from a part (§4.3): a piece with its own tag is an item, a piece without one is a part. Parts already
+    cover gear in which only one piece has a tag, and a replaced sling in the same quickdraw.
+  - Starting point: a flag on `Kit`, which already has an owner, an ordered list of items, sync and a combined status.
+    Nothing would have to be converted, and older apps would show a bundle as an ordinary kit.
+  - Needs a rule for items in several lists: an item may be in any number of kits, but only in one bundle, and two
+    devices can add it to different bundles while offline. Retired and deleted items need one as well.
+  - To decide then: whether a bundle is checked as a whole, with a result for every item (sessions can already be
+    started for a kit), and whether its items may lack a tag, which every item needs today.
 - **Attachments/photos**: `Attachment` entity, server disk/S3 storage, upload in outbox.
 - **CSV import** with column mapping and preview.
 - **Trip planning (multi-user)**: `Trip`, `TripMember`, `Team`, `GearRequirement(scope:

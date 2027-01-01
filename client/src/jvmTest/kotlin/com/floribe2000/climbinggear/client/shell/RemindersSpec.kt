@@ -10,6 +10,7 @@ import androidx.compose.ui.test.waitUntilDoesNotExist
 import com.floribe2000.climbinggear.client.FakeServer
 import com.floribe2000.climbinggear.client.account.api.AuthState
 import com.floribe2000.climbinggear.client.core.navigation.Navigator
+import com.floribe2000.climbinggear.client.core.ui.formatDate
 import com.floribe2000.climbinggear.client.gearItem
 import com.floribe2000.climbinggear.client.gearPart
 import com.floribe2000.climbinggear.client.inspection
@@ -221,6 +222,19 @@ class RemindersSpec :
                 server.put(itemDueIn(100, "A2"))
                 reminders.run(container)
                 reminders.updated.last().text shouldStartWith "Sling: Too old since "
+            }
+        }
+
+        test("a reminder does not claim a date that could be earlier") {
+            val server = FakeServer()
+            val reminders = FakeReminders()
+            server.put(Material.ENTITY, Material.serializer(), textile())
+            val parts = listOf(gearPart("Sling", LocalDate(2016, 6, 1)), gearPart("Loop", manufactureDate = null))
+            server.put(itemDueIn(100, "A1").copy(parts = parts))
+            inBackground(server, reminders) { container, _ ->
+                val date = formatDate(LocalDate(2026, 5, 30))
+                reminders.run(container).single().text shouldBe
+                    "Sling: Too old since $date or earlier. Please replace it."
             }
         }
 
