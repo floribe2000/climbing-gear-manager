@@ -23,7 +23,13 @@ import kotlinx.datetime.LocalDate
 class PartFormSpec :
     FunSpec({
         val made = LocalDate(2024, 1, 1)
-        val sling = gearPart("Sling", made).copy(maxLifetimeFromManufactureDaysOverride = 3000, notes = "Short")
+        val sling =
+            gearPart("Sling", made).copy(
+                tagId = "S1",
+                manufacturerSerial = "22B",
+                maxLifetimeFromManufactureDaysOverride = 3000,
+                notes = "Short",
+            )
         val item = gearItem(Ids.new()).copy(parts = listOf(sling, gearPart("Loop")))
 
         test("a part needs a name, a category and a material") {
@@ -92,9 +98,44 @@ class PartFormSpec :
 
             items.forEach { copy ->
                 copy.parts.map { it.copy(id = "") } shouldBe
-                    item.parts.map { it.copy(id = "", manufactureDate = null, notes = null) }
+                    item.parts.map {
+                        it.copy(
+                            id = "",
+                            tagId = null,
+                            manufacturerSerial = null,
+                            manufactureDate = null,
+                            notes = null,
+                        )
+                    }
             }
             (items + item).flatMap { it.parts }.map { it.id }.distinct() shouldHaveSize 6
+        }
+
+        test("several new items do not share the tag and the serial number of a part") {
+            val form = item.toForm().copy(tagId = "A1")
+
+            fun marks(count: String) =
+                form.copy(count = count).toNewItems(item.owner, testTime, testDay).map { new ->
+                    new.parts.first().run { tagId to manufacturerSerial }
+                }
+
+            marks("1") shouldBe listOf("S1" to "22B")
+            marks("2") shouldBe List(2) { null to null }
+        }
+
+        test("a tag that is used more than once is pointed out, also within the item") {
+            val (first, second) = item.toForm().parts
+            val form = item.toForm().copy(tagId = "G1", parts = listOf(first, second.copy(tagId = " k7 ")))
+
+            form.partsWithTagOf(emptySet()).shouldBeEmpty()
+            form.partsWithTagOf(setOf("K7")) shouldBe setOf(second.id)
+            form.copy(tagId = "s1").partsWithTagOf(emptySet()) shouldBe setOf(first.id)
+            form
+                .toNewItems(item.owner, testTime, testDay)
+                .single()
+                .parts
+                .last()
+                .tagId shouldBe "K7"
         }
 
         test("turning the entry into a part keeps the date by which it has to be replaced") {
@@ -117,7 +158,11 @@ class PartFormSpec :
         }
 
         test("a replaced part is a new piece in the same place") {
-            val replaced = item.withReplacedPart(sling.id, Replacement(testDay, firstUseDate = null, notes = " "))
+            val replaced =
+                item.withReplacedPart(
+                    sling.id,
+                    Replacement("s2", " ", testDay, firstUseDate = null, notes = " "),
+                )
 
             replaced.parts.first().id shouldNotBe sling.id
             replaced shouldBe
@@ -126,6 +171,8 @@ class PartFormSpec :
                         listOf(
                             sling.copy(
                                 id = replaced.parts.first().id,
+                                tagId = "S2",
+                                manufacturerSerial = null,
                                 manufactureDate = testDay,
                                 firstUseDate = null,
                                 notes = null,

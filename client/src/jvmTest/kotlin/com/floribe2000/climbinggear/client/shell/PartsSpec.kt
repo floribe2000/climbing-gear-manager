@@ -36,6 +36,7 @@ import com.floribe2000.climbinggear.client.resources.inventory_part_add
 import com.floribe2000.climbinggear.client.resources.inventory_part_name
 import com.floribe2000.climbinggear.client.resources.inventory_part_remove
 import com.floribe2000.climbinggear.client.resources.inventory_part_replace
+import com.floribe2000.climbinggear.client.resources.inventory_part_tag
 import com.floribe2000.climbinggear.client.resources.inventory_parts_title
 import com.floribe2000.climbinggear.client.resources.inventory_replace_part
 import com.floribe2000.climbinggear.client.resources.inventory_replace_part_row
@@ -53,9 +54,9 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
-import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.StringResource
+import kotlin.time.Duration.Companion.milliseconds
 
 /** Gear that is made of several parts. */
 @OptIn(ExperimentalTestApi::class)
@@ -119,6 +120,8 @@ class PartsSpec :
                 waitUntilAtLeastOneExists(hasText(text(Res.string.inventory_errors)), TIMEOUT)
 
                 type(field(Res.string.inventory_part_name), "Loop")
+                type(field(Res.string.inventory_part_tag), "a1")
+                waitUntilAtLeastOneExists(hasText(text(Res.string.inventory_tag_duplicate)), TIMEOUT)
                 chooseLast(Res.string.inventory_category, text(Res.string.inventory_category_sling))
                 chooseLast(Res.string.inventory_material, textile().name)
                 click(button(Res.string.core_save))
@@ -154,10 +157,12 @@ class PartsSpec :
                 old.parts.single().manufactureDate shouldBe LocalDate(2016, 6, 1)
 
                 click(hasContentDescription(text(Res.string.inventory_part_replace), substring = true))
+                type(field(Res.string.inventory_part_tag), "s1")
                 click(button(Res.string.core_save) and hasAnyAncestor(isDialog()))
 
                 val new = server.pushedItem { it.parts.single().manufactureDate == null }
                 new.parts.single().firstUseDate shouldNotBe null
+                new.parts.single().tagId shouldBe "S1"
             }
         }
 

@@ -142,7 +142,11 @@ data class ItemForm(
                 id = Ids.new(),
                 tagId = it,
                 manufacturerSerial = serial,
-                parts = prototype.parts.map { part -> part.copy(id = Ids.new()) },
+                parts =
+                    prototype.parts.map { part ->
+                        val own = if (isForSeveralItems) part.copy(tagId = null, manufacturerSerial = null) else part
+                        own.copy(id = Ids.new())
+                    },
             )
         }
     }
