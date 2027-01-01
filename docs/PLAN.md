@@ -187,7 +187,7 @@ climbing-gear/
     keycloak/realm-export.json  # shared by compose and k8s (ConfigMap)
     k8s/base/, k8s/overlays/{staging,prod}/
     k8s/observability/          # optional kustomization: OTel Collector, Tempo, Loki (monolithic), Grafana datasources + dashboards ConfigMaps
-  .github/workflows/_build.yml, ci.yml, release.yml, nightly.yml   # see docs/CI.md
+  .github/workflows/_build.yml, ci.yml, quick.yml, release.yml, nightly.yml   # see docs/CI.md
   renovate.json
 ```
 
@@ -1048,8 +1048,8 @@ Each milestone is shippable and ends with green CI. Estimated sizes are relative
 - Root `.editorconfig`, ktlint + detekt Gradle plugins wired into `check` (see §10); Kotest
   plugin and dependencies per §9; ArchUnit boundary spec in place from day one (it passes
   trivially on empty packages).
-- GitHub Actions per `docs/CI.md`: `_build.yml` (reusable), `ci.yml` with the `quick`/`full`
-  profiles and the PR-duplicate gate, `nightly.yml`; `release.yml` can be added in M7 but its
+- GitHub Actions per `docs/CI.md`: `_build.yml` (reusable), `ci.yml` with the `full` and `quick.yml` with the
+  `quick` profile and the PR-duplicate gate, `nightly.yml`; `release.yml` can be added in M7 but its
   version plumbing (`-Pversion`, `versionCode` derivation + test) is set up now. Branch
   protection on `main` with the required checks listed there. `renovate.json`.
   CI jobs are phased in with the code they test (`docs/CI.md` §2), so the image, Compose, staging
