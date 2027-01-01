@@ -6,8 +6,8 @@ import com.floribe2000.climbinggear.contract.account.Roles
 import com.floribe2000.climbinggear.contract.account.UserInfo
 import com.floribe2000.climbinggear.contract.account.UserList
 import com.floribe2000.climbinggear.core.ownership.AccessPolicy
+import com.floribe2000.climbinggear.server.core.auth.asPermittedUser
 import com.floribe2000.climbinggear.server.core.auth.asSignedInUser
-import io.ktor.http.HttpStatusCode
 import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
@@ -31,12 +31,6 @@ fun Route.accountRoutes(accounts: Accounts) {
         }
     }
     get(AccountApi.ADMIN_USERS_PATH) {
-        call.asSignedInUser { user ->
-            if (AccessPolicy.canManageClubs(user.principal)) {
-                call.respond(UserList(accounts.all()))
-            } else {
-                call.respond(HttpStatusCode.Forbidden)
-            }
-        }
+        call.asPermittedUser(AccessPolicy::canManageClubs) { call.respond(UserList(accounts.all())) }
     }
 }

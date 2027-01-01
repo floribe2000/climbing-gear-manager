@@ -1,7 +1,6 @@
 package com.floribe2000.climbinggear.contract.gearconfig
 
 import com.floribe2000.climbinggear.core.sync.SyncEntity
-import com.floribe2000.climbinggear.core.sync.SyncRecord
 import kotlinx.serialization.Serializable
 import kotlin.time.Instant
 
@@ -22,11 +21,11 @@ data class Material(
     val wornCheckIntervalDays: Int? = null,
     val maxLifetimeFromManufactureDays: Int? = null,
     val maxLifetimeFromFirstUseDays: Int? = null,
-    val sortOrder: Int = 0,
-    val archived: Boolean = false,
+    override val sortOrder: Int = 0,
+    override val archived: Boolean = false,
     override val updatedAt: Instant,
     override val deletedAt: Instant? = null,
-) : SyncRecord {
+) : ConfigRecord {
     companion object {
         const val DEFAULT_CHECK_INTERVAL_DAYS = 365
         val ENTITY = SyncEntity("material")

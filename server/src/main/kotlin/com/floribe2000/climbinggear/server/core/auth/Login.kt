@@ -3,6 +3,7 @@ package com.floribe2000.climbinggear.server.core.auth
 import com.auth0.jwt.interfaces.Payload
 import com.floribe2000.climbinggear.core.ownership.Principal
 import com.floribe2000.climbinggear.server.core.logging.USER_ID_FIELD
+import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.Application
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.application.install
@@ -10,6 +11,7 @@ import io.ktor.server.auth.Authentication
 import io.ktor.server.auth.authenticate
 import io.ktor.server.auth.jwt.jwt
 import io.ktor.server.auth.principal
+import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
 import io.ktor.util.AttributeKey
 import kotlinx.coroutines.slf4j.MDCContext
@@ -91,6 +93,14 @@ suspend fun ApplicationCall.asSignedInUser(block: suspend (SignedInUser) -> Unit
     attributes[userKey] = user
     val logFields = MDC.getCopyOfContextMap().orEmpty() + (USER_ID_FIELD to user.principal.userId)
     withContext(MDCContext(logFields)) { block(user) }
+}
+
+/** Like [asSignedInUser], but answers with status 403 if the user [may] not do this. */
+suspend fun ApplicationCall.asPermittedUser(
+    may: (Principal) -> Boolean,
+    block: suspend (Principal) -> Unit,
+) = asSignedInUser { user ->
+    if (may(user.principal)) block(user.principal) else respond(HttpStatusCode.Forbidden)
 }
 
 val ApplicationCall.signedInUserId: String?

@@ -39,6 +39,7 @@
     <string name="account_logout_pending">Einige Änderungen sind noch nicht beim Server angekommen. Sie bleiben auf diesem Gerät und werden gesendet, sobald du dich wieder mit demselben Konto anmeldest.</string>
     <string name="account_logout_pending_web">Einige Änderungen sind noch nicht beim Server angekommen. Sie gehen verloren, wenn du dich jetzt abmeldest.</string>
     <string name="account_manage_clubs">Vereine verwalten</string>
+    <string name="account_manage_materials">Materialien verwalten</string>
     <string name="account_never_synced">Noch nicht synchronisiert</string>
     <string name="account_pending_changes">Noch nicht gesendete Änderungen: %1$d</string>
     <string name="account_problem_expired">Deine Sitzung ist abgelaufen. Bitte melde dich erneut an.</string>
@@ -221,4 +222,29 @@
     <string name="export_explanation_club">Packe die Ausrüstung, Sets und Prüfungen des Vereins „%1$s“ in eine Datei, die auch andere Programme lesen können (JSON). Um deine eigene Ausrüstung zu exportieren, wechsle zuerst zu ihr.</string>
     <string name="export_failed">Die Datei konnte nicht erstellt werden. Bitte versuche es noch einmal.</string>
     <string name="export_title">Deine Daten</string>
+
+    <string name="gearconfig_archived">Archiviert</string>
+    <string name="gearconfig_archived_title">Archiviert</string>
+    <string name="gearconfig_check_interval">Prüfen alle … Tage</string>
+    <string name="gearconfig_check_interval_row">Prüfen alle %1$d Tage</string>
+    <string name="gearconfig_first_use">Lebensdauer in Tagen ab erster Benutzung</string>
+    <string name="gearconfig_first_use_row">Lebensdauer ab erster Benutzung: %1$d Tage</string>
+    <string name="gearconfig_lifetime">Lebensdauer in Tagen ab Herstellung</string>
+    <string name="gearconfig_lifetime_row">Lebensdauer ab Herstellung: %1$d Tage</string>
+    <string name="gearconfig_material_add">Material hinzufügen</string>
+    <string name="gearconfig_material_archived_hint">Kann für neue Gegenstände nicht mehr gewählt werden. Gegenstände, die es haben, behalten es.</string>
+    <string name="gearconfig_material_description">Beschreibung</string>
+    <string name="gearconfig_material_description_hint">Wofür es verwendet wird, zum Beispiel Seile und Schlingen</string>
+    <string name="gearconfig_material_edit">Material bearbeiten</string>
+    <string name="gearconfig_material_missing">Dieses Material gibt es nicht.</string>
+    <string name="gearconfig_material_name">Name</string>
+    <string name="gearconfig_materials_hint">Materialien sind für alle gleich. Eine Änderung verschiebt die Termine aller Gegenstände aus diesem Material, außer ein Gegenstand hat eigene Regeln.</string>
+    <string name="gearconfig_materials_title">Materialien</string>
+    <string name="gearconfig_move_down">Nach unten</string>
+    <string name="gearconfig_move_up">Nach oben</string>
+    <string name="gearconfig_no_limit">Leer bedeutet, dass es keine Grenze gibt.</string>
+    <string name="gearconfig_save_failed">Das wurde nicht gespeichert. Du brauchst eine Verbindung zum Server, und nur Admins können es ändern.</string>
+    <string name="gearconfig_worn_interval">Abgenutztes prüfen alle … Tage</string>
+    <string name="gearconfig_worn_interval_hint">Leer bedeutet die Hälfte des normalen Abstands.</string>
+    <string name="gearconfig_years">Etwa %1$d Jahre</string>
 </resources>

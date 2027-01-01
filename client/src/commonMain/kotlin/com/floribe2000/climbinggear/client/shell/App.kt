@@ -49,6 +49,7 @@ import com.floribe2000.climbinggear.client.core.ui.GearTheme
 import com.floribe2000.climbinggear.client.core.ui.systemInsets
 import com.floribe2000.climbinggear.client.dashboard.api.DashboardRoute
 import com.floribe2000.climbinggear.client.dashboard.api.dashboardGraph
+import com.floribe2000.climbinggear.client.gearconfig.api.gearConfigGraph
 import com.floribe2000.climbinggear.client.inventory.api.inventoryGraph
 import com.floribe2000.climbinggear.client.resources.Res
 import com.floribe2000.climbinggear.client.resources.account_title
@@ -139,6 +140,7 @@ private fun SignedInApp(
                         inventoryGraph(navigation, listActions = accountButton)
                         accountGraph(navigation, container.platform.versionName)
                         clubGraph(navigation)
+                        gearConfigGraph(navigation)
                     }
                     SnackbarHost(snackbars, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
                 }

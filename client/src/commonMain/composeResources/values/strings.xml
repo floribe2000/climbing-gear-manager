@@ -39,6 +39,7 @@
     <string name="account_logout_pending">Some changes have not reached the server yet. They stay on this device and are sent when you sign in again with the same account.</string>
     <string name="account_logout_pending_web">Some changes have not reached the server yet. They are lost if you sign out now.</string>
     <string name="account_manage_clubs">Manage clubs</string>
+    <string name="account_manage_materials">Manage materials</string>
     <string name="account_never_synced">Not synchronised yet</string>
     <string name="account_pending_changes">Changes waiting to be sent: %1$d</string>
     <string name="account_problem_expired">Your session has expired. Please sign in again.</string>
@@ -221,4 +222,29 @@
     <string name="export_explanation_club">Put all gear, kits and checks of the club “%1$s” into a file that other programs can read as well (JSON). To export your own gear, switch to it first.</string>
     <string name="export_failed">The file could not be created. Please try again.</string>
     <string name="export_title">Your data</string>
+
+    <string name="gearconfig_archived">Archived</string>
+    <string name="gearconfig_archived_title">Archived</string>
+    <string name="gearconfig_check_interval">Check every … days</string>
+    <string name="gearconfig_check_interval_row">Check every %1$d days</string>
+    <string name="gearconfig_first_use">Lifetime in days from first use</string>
+    <string name="gearconfig_first_use_row">Lifetime from first use: %1$d days</string>
+    <string name="gearconfig_lifetime">Lifetime in days from manufacture</string>
+    <string name="gearconfig_lifetime_row">Lifetime from manufacture: %1$d days</string>
+    <string name="gearconfig_material_add">Add material</string>
+    <string name="gearconfig_material_archived_hint">Cannot be chosen for new items any more. Items that have it keep it.</string>
+    <string name="gearconfig_material_description">Description</string>
+    <string name="gearconfig_material_description_hint">What it is used for, for example ropes and slings</string>
+    <string name="gearconfig_material_edit">Edit material</string>
+    <string name="gearconfig_material_missing">This material does not exist.</string>
+    <string name="gearconfig_material_name">Name</string>
+    <string name="gearconfig_materials_hint">Materials are the same for everybody. A change moves the dates of all items made of the material, unless an item has rules of its own.</string>
+    <string name="gearconfig_materials_title">Materials</string>
+    <string name="gearconfig_move_down">Move down</string>
+    <string name="gearconfig_move_up">Move up</string>
+    <string name="gearconfig_no_limit">Empty means that there is no limit.</string>
+    <string name="gearconfig_save_failed">This was not saved. You need a connection to the server, and only admins can change it.</string>
+    <string name="gearconfig_worn_interval">Check worn items every … days</string>
+    <string name="gearconfig_worn_interval_hint">Empty means half of the regular interval.</string>
+    <string name="gearconfig_years">About %1$d years</string>
 </resources>
