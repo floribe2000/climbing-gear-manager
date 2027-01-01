@@ -201,6 +201,7 @@ private fun PartSummary(part: GearPart) {
     HorizontalDivider()
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(part.name, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
+        part.tagId?.let { Text(it, style = MaterialTheme.typography.titleSmall) }
         part.notes?.let { Notes(it) }
     }
 }
