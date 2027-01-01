@@ -46,7 +46,7 @@ implemented so far.
 | Export | JSON export of own data in v1; CSV import later |
 | Commits | Imperative mood, short summary line, optional brief body separated by a blank line |
 | Lint | ktlint (`ktlint_official`) driven by a shared `.editorconfig` so IntelliJ and the linter agree; detekt for static analysis without its formatting rules |
-| Architecture | Vertical Slice Architecture: slices as packages (`inventory`, `inspections`, `gearconfig`, `account`, `clubs`, `scanning`, `export`, `dashboard`) inside `core` / `contract` / `client` / `server` modules, boundaries enforced by ArchUnit rules in a Kotest spec; tests live inside the slice |
+| Architecture | Vertical Slice Architecture: slices as packages (`inventory`, `inspections`, `gearconfig`, `account`, `clubs`, `scanning`, `export`, `dashboard`, from M5a on `reminders`) inside `core` / `contract` / `client` / `server` modules, boundaries enforced by ArchUnit rules in a Kotest spec; tests live inside the slice |
 | Package | `com.floribe2000.climbinggear` |
 | Logging | Kermit everywhere. Clients: one logger per slice with Logcat/console writers. Server: Kermit with a custom `Slf4jLogWriter` so records flow through SLF4J → Logback (JSON, MDC, OTel bridge). No PII in logs (no tag notes, no e-mail addresses) |
 | Observability | Server instrumented by the OpenTelemetry Java agent; traces, metrics **and logs** exported over OTLP to an OpenTelemetry Collector that fans out to the existing Prometheus/Mimir and to Tempo + Loki (deployed by an optional kustomization, since the cluster has neither yet). Existing Grafana consumes all three. No client-side telemetry in v1 beyond a `traceparent` header |
@@ -693,8 +693,8 @@ Screens (v1), grouped by owning slice:
     saved immediately and applies to all statuses in the app, also to those of clubs. `timezone` and `locale` are synced
     as well, but not shown: the app follows the device, and only messages of the server will need them (§11, R2). They
     get their fields together with these messages. Until then every user has `UTC` and `en`, so the app can then replace
-    these with the values of the device. The server accepts 0 to 365 days, so that the choices can change. Options for a
-    single device are not planned at the moment. The account page also names the version of the app.
+    these with the values of the device. The server accepts 0 to 365 days, so that the choices can change. The only
+    option for a single device will be the switch for reminders (§11, M5a). The account page also names the version of the app.
 11. **Clubs** (`clubs`) – the title of the main pages becomes a menu ("My gear", then the clubs) as soon as the user
     belongs to a club. The choice applies to all screens with gear (dashboard, list, kits, export);
     everything below works the same in either inventory. Search, filters and position start anew after switching.
@@ -1126,6 +1126,24 @@ Can be built in parallel to kits, dashboard and export; needs the item list and 
   (for YES_NO questions the admin picks the failing answer: yes, no or none).
 - Tests: wizard flow UI tests, `InspectionRules.apply` integration via repository, admin gating.
 
+### M5a – Reminders on the phone (S)
+Moved up from "Later" (decided 2026-12-31), because being told when a check is due is a big part of the app's use. This is
+phase R1 of the reminders; the messages of the server (phase R2) stay under "Later". It needs no server and no change of the
+synchronised data.
+- New slice `reminders` with `client.reminders`. Android only, because the browser cannot schedule anything itself. The web
+  app gets no banner of its own: its first page is the dashboard, which already shows what is due.
+- It reminds of checks and of the day on which an item has to be replaced, both when they come close and when they have
+  passed.
+- A daily `WorkManager` job asks `ItemStatuses` for the local replica, which respects the due-soon window, and posts one
+  grouped notification ("3 items due for inspection, 1 overdue"). It opens the dashboard filtered by status, or the item
+  when it is a single one. Works offline. This needs a status in the route of the dashboard, and addresses that Android can
+  open (§6.4).
+- The notification permission of Android 13 and later is asked for when the user switches reminders on, not at the first
+  start.
+- The switch, and what the user was reminded of last, are only stored on the device, not in `UserSettings`.
+- Tests: which items lead to a reminder, and that the same state does not remind every day, as pure functions; the job with
+  `WorkManagerTestInitHelper`.
+
 ### M5b – Gear made of several parts (S)
 Needs only the item editor of M4, so it can be moved forward.
 - `contract.inventory`: `GearPart`, validation, `CheckRules` per component (§4.3, §4.4). `server.inventory` and
@@ -1203,16 +1221,8 @@ Needs only the item editor of M4, so it can be moved forward.
   is a member of, and per-record ACL on the server. Item visibility to other members limited to
   category/attributes/condition, never notes.
 - Web JS fallback build if analytics/users show non-WasmGC browsers.
-- **Reminders and push notifications** (planned, high priority after v1): notify users of
-  inspections that are due soon, overdue, and items approaching their retire-by date.
-  Designed as a new slice `reminders` (`contract.reminders`, `client.reminders`,
-  `server.reminders`) in two phases:
-  - **Phase R1 – local reminders on Android (no server involvement).** A daily `WorkManager`
-    job asks `ItemStatuses` for the local replica, which respects the due-soon window, and posts a grouped notification
-    ("3 items due for inspection, 1 overdue") that deep-links to the dashboard filtered by
-    status, or to the item when it is a single one. Works offline, needs no new backend, and
-    covers the primary use case (phone in the pocket). Web gets an in-app banner only, since a
-    service worker cannot schedule anything itself.
+- **Push notifications and e-mail** (planned, high priority after v1): extends the slice `reminders` of M5a, whose local
+  reminders are phase R1, by `contract.reminders` and `server.reminders`:
   - **Phase R2 – server-sent push + e-mail digest.** A scheduler in `server.reminders` runs
     once per day per user at their local morning (user timezone from `UserSettings`), computes
     due/overdue/retire-soon items with the same contract rules, de-duplicates against a
@@ -1230,16 +1240,16 @@ Needs only the item editor of M4, so it can be moved forward.
       (no PII through third-party push services). Tapping opens the deep link.
     - Preferences per user (`NotificationPreference`: enabled channels, lead time in days,
       digest vs immediate, quiet hours) editable in Settings and synced like any entity.
-  - **Prepared in v1** so R1/R2 are additive: `UserSettings` is a synced entity with
+  - **Prepared in v1** so M5a and R2 are additive: `UserSettings` is a synced entity with
     `dueSoonWindowDays`, `timezone` and `locale` (server needs them for R2); every screen has a
     stable deep-link route (`/app/items/<id>`, `/app/dashboard?status=OVERDUE`, Android
     `climbinggear://…`); the due computation is a reusable `api` query
     (`ItemStatuses` in `inventory.api`: every item with its status and dates, for the day and the due-soon window of
     the user) rather than screen-local code.
   - Cost stays zero: FCM, Web Push and self-hosted ntfy are free; e-mail uses the existing SMTP.
-  - Tests: due-transition logic and de-duplication are pure functions in `contract.reminders`
-    (property-tested with fake clocks); senders are tested against fake transports; the
-    Android WorkManager job with `WorkManagerTestInitHelper`.
+  - Tests: due-transition logic and de-duplication are pure functions, which move from `client.reminders` to
+    `contract.reminders` with R2
+    (property-tested with fake clocks); senders are tested against fake transports.
 
 ## 12. Verification (end-to-end, after M7)
 
@@ -1292,6 +1302,5 @@ Needs only the item editor of M4, so it can be moved forward.
   uses them); deploy a hello-world server with login to staging at the end of M2 instead of first
   in M7; one CloudNativePG cluster with two databases instead of two clusters; lifetimes in months
   or years instead of days; stable keys with localised labels for `choices`; apply the realm
-  declaratively (keycloak-config-cli) instead of a one-time import; local Android reminders
-  (phase R1) in v1.
+  declaratively (keycloak-config-cli) instead of a one-time import.
 - To confirm: an inspection also asks the checklist questions for the parts of an item (§4.3, proposed by Claude).
