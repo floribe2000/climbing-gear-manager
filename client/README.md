@@ -8,7 +8,7 @@ Everything the Android and the web app have in common, in `com.floribe2000.climb
 | `shell` | Puts the slices together: database, dependency injection, navigation |
 | `inventory` | Items and kits |
 | `inspections` | Inspection sessions, wizard and history |
-| `gearconfig` | Materials and checklist questions |
+| `gearconfig` | Materials and checklist questions, with the pages on which admins maintain them |
 | `account` | Login, account and settings |
 | `clubs` | Clubs of the user, the choice whose gear is shown, and the page on which an admin manages clubs |
 | `scanning` | Reads tag ids with the camera (Android only) |
@@ -24,6 +24,8 @@ of them the user looks at.
 
 - `items()` and `kits()` return only the chosen inventory. Lists and everything that counts or exports gear use these.
 - `allItems()` and `allKits()` return everything. They are for finding a single record, whoever it belongs to.
+- `Inspections.inspections()` and `Sessions.sessions()` return everything as well. Filter sessions by their owner, and
+  inspections by their item.
 - `itemsWithStatus()` and `allItemsWithStatus()` do the same for items with their status. Always get a status from there,
   because it depends on the settings of the user.
 - A new record gets the owner that was chosen when its editor was opened, a copy the owner of the original. It never

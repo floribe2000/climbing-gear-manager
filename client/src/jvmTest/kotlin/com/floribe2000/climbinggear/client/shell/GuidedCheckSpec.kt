@@ -31,6 +31,7 @@ import com.floribe2000.climbinggear.client.resources.core_discard_title
 import com.floribe2000.climbinggear.client.resources.core_no
 import com.floribe2000.climbinggear.client.resources.core_yes
 import com.floribe2000.climbinggear.client.resources.inspections_answer
+import com.floribe2000.climbinggear.client.resources.inspections_answer_failed
 import com.floribe2000.climbinggear.client.resources.inspections_answer_fails
 import com.floribe2000.climbinggear.client.resources.inspections_check_action
 import com.floribe2000.climbinggear.client.resources.inspections_check_answer_like
@@ -42,7 +43,12 @@ import com.floribe2000.climbinggear.client.resources.inspections_check_title
 import com.floribe2000.climbinggear.client.resources.inspections_check_with_questions
 import com.floribe2000.climbinggear.client.resources.inspections_confirm_action
 import com.floribe2000.climbinggear.client.resources.inspections_confirm_title
+import com.floribe2000.climbinggear.client.resources.inspections_delete_title
+import com.floribe2000.climbinggear.client.resources.inspections_history_empty
+import com.floribe2000.climbinggear.client.resources.inspections_open_item
 import com.floribe2000.climbinggear.client.resources.inspections_outcome
+import com.floribe2000.climbinggear.client.resources.inspections_outcome_count
+import com.floribe2000.climbinggear.client.resources.inspections_outcome_fail
 import com.floribe2000.climbinggear.client.resources.inspections_outcome_pass_with_wear
 import com.floribe2000.climbinggear.client.resources.inspections_outcome_retire
 import com.floribe2000.climbinggear.client.resources.inspections_questions_not_loaded
@@ -173,6 +179,36 @@ class GuidedCheckSpec :
                 waitUntil(timeoutMillis = TIMEOUT) { server.sessions().isEmpty() }
             }
             server.inspections().size shouldBe 1
+        }
+
+        test("the history shows the answers as they were given") {
+            val server = server()
+            server.put(session("s1", "i1", "i2"))
+            server.put(
+                inspection("n1", "i1", sessionId = "s1", outcome = InspectionOutcome.FAIL).copy(
+                    answers =
+                        listOf(
+                            InspectionAnswer("q1", "Did the gate close?", valueBool = false, failed = true),
+                            InspectionAnswer("q9", "How wide is it?", valueNumber = 2.5),
+                        ),
+                ),
+            )
+            appTest(server, openedRoute = SessionRoute("s1")) {
+                val failed = text(Res.string.inspections_outcome_fail)
+                waitUntilAtLeastOneExists(hasText(text(Res.string.inspections_outcome_count, failed, 1)), TIMEOUT)
+                click(hasText("A1"))
+                waitUntilAtLeastOneExists(hasText("Did the gate close?"), TIMEOUT)
+                onNode(hasText(text(Res.string.inspections_answer_failed, text(Res.string.core_no)))).assertExists()
+                onNode(hasText("2.5")).assertExists()
+                onNode(hasText("Annual check")).assertExists()
+
+                click(button(Res.string.inspections_open_item))
+                click(hasText(failed, substring = true) and hasClickAction())
+                click(hasContentDescription(text(Res.string.inspections_delete_title)))
+                click(button(Res.string.core_delete))
+                waitUntilAtLeastOneExists(hasText(text(Res.string.inspections_history_empty)), TIMEOUT)
+                waitUntil(timeoutMillis = TIMEOUT) { server.inspections().isEmpty() }
+            }
         }
 
         test("one item is checked on its own, and forgotten questions are pointed out") {

@@ -1,10 +1,12 @@
 package com.floribe2000.climbinggear.client.inspections.api
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -12,7 +14,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -20,33 +21,27 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.floribe2000.climbinggear.client.core.ui.ConfirmDialog
 import com.floribe2000.climbinggear.client.core.ui.DateField
 import com.floribe2000.climbinggear.client.core.ui.FormTextField
 import com.floribe2000.climbinggear.client.core.ui.formatDate
 import com.floribe2000.climbinggear.client.inspections.InspectionsViewModel
 import com.floribe2000.climbinggear.client.inspections.canBeChecked
+import com.floribe2000.climbinggear.client.inspections.isBad
 import com.floribe2000.climbinggear.client.inspections.outcomeLabel
 import com.floribe2000.climbinggear.client.resources.Res
 import com.floribe2000.climbinggear.client.resources.core_cancel
-import com.floribe2000.climbinggear.client.resources.core_delete
 import com.floribe2000.climbinggear.client.resources.ic_check
-import com.floribe2000.climbinggear.client.resources.ic_delete
 import com.floribe2000.climbinggear.client.resources.inspections_check_action
 import com.floribe2000.climbinggear.client.resources.inspections_check_damaged
 import com.floribe2000.climbinggear.client.resources.inspections_check_date
 import com.floribe2000.climbinggear.client.resources.inspections_check_explanation
 import com.floribe2000.climbinggear.client.resources.inspections_check_notes
 import com.floribe2000.climbinggear.client.resources.inspections_check_with_questions
-import com.floribe2000.climbinggear.client.resources.inspections_delete_explanation
-import com.floribe2000.climbinggear.client.resources.inspections_delete_title
 import com.floribe2000.climbinggear.client.resources.inspections_history_empty
 import com.floribe2000.climbinggear.client.resources.inspections_history_title
 import com.floribe2000.climbinggear.contract.inspections.Inspection
@@ -68,6 +63,7 @@ import org.koin.core.parameter.parametersOf
 fun ItemInspections(
     item: GearItem,
     onCheck: () -> Unit,
+    onOpenInspection: (inspectionId: String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val viewModel = koinViewModel<InspectionsViewModel>(key = item.id) { parametersOf(item.id) }
@@ -75,7 +71,6 @@ fun ItemInspections(
     val canEdit by viewModel.canEdit.collectAsStateWithLifecycle()
     val today by viewModel.today.collectAsStateWithLifecycle()
     var checking by rememberSaveable { mutableStateOf(false) }
-    var deleting by remember { mutableStateOf<Inspection?>(null) }
 
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Button(
@@ -97,7 +92,7 @@ fun ItemInspections(
         Text(stringResource(Res.string.inspections_history_title), style = MaterialTheme.typography.titleMedium)
         inspections?.let { all ->
             if (all.isEmpty()) Text(stringResource(Res.string.inspections_history_empty))
-            all.forEach { InspectionRow(it, canDelete = canEdit, onDelete = { deleting = it }) }
+            all.forEach { InspectionRow(it, onOpen = { onOpenInspection(it.id) }) }
         }
     }
     if (checking) {
@@ -112,34 +107,26 @@ fun ItemInspections(
             },
         )
     }
-    deleting?.let { inspection ->
-        ConfirmDialog(
-            title = stringResource(Res.string.inspections_delete_title),
-            text = stringResource(Res.string.inspections_delete_explanation, formatDate(inspection.inspectedAt)),
-            confirmLabel = stringResource(Res.string.core_delete),
-            onConfirm = { viewModel.delete(inspection) },
-            onDismiss = { deleting = null },
-            canConfirm = canEdit,
-        )
-    }
 }
 
 @Composable
 private fun InspectionRow(
     inspection: Inspection,
-    canDelete: Boolean,
-    onDelete: () -> Unit,
+    onOpen: () -> Unit,
+) = Column(
+    Modifier
+        .fillMaxWidth()
+        .clickable(onClick = onOpen)
+        .heightIn(min = 48.dp)
+        .padding(vertical = 8.dp),
+    verticalArrangement = Arrangement.Center,
 ) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text(formatDate(inspection.inspectedAt) + " · " + outcomeLabel(inspection.outcome))
-            inspection.notes?.let {
-                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-        IconButton(onClick = onDelete, enabled = canDelete) {
-            Icon(painterResource(Res.drawable.ic_delete), stringResource(Res.string.inspections_delete_title))
-        }
+    Text(
+        formatDate(inspection.inspectedAt) + " · " + outcomeLabel(inspection.outcome),
+        color = if (inspection.outcome.isBad) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+    )
+    inspection.notes?.let {
+        Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

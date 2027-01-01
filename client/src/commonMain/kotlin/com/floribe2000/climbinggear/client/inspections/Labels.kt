@@ -21,3 +21,6 @@ internal fun outcomeLabel(outcome: InspectionOutcome): String =
             InspectionOutcome.UNKNOWN -> Res.string.inspections_outcome_unknown
         },
     )
+
+/** Whether the item must not be used any longer. */
+internal val InspectionOutcome.isBad get() = this == InspectionOutcome.FAIL || this == InspectionOutcome.RETIRE

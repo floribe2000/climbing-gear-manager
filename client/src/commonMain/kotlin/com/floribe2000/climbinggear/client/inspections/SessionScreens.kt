@@ -48,6 +48,7 @@ import com.floribe2000.climbinggear.client.resources.core_delete
 import com.floribe2000.climbinggear.client.resources.ic_check
 import com.floribe2000.climbinggear.client.resources.ic_close
 import com.floribe2000.climbinggear.client.resources.ic_delete
+import com.floribe2000.climbinggear.client.resources.inspections_outcome_count
 import com.floribe2000.climbinggear.client.resources.inspections_session_continue
 import com.floribe2000.climbinggear.client.resources.inspections_session_delete_explanation
 import com.floribe2000.climbinggear.client.resources.inspections_session_delete_title
@@ -158,6 +159,7 @@ internal fun SessionDetailScreen(
     onDeleted: () -> Unit,
     onCheck: (itemId: String) -> Unit,
     onOpenItem: (itemId: String) -> Unit,
+    onOpenInspection: (inspectionId: String) -> Unit,
 ) {
     val viewModel = koinViewModel<SessionDetailViewModel> { parametersOf(sessionId) }
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -197,12 +199,7 @@ internal fun SessionDetailScreen(
                             onReopen = viewModel::reopen,
                         )
                     }
-                    items(progress.items, key = { it.row.item.id }) { item ->
-                        val id = item.row.item.id
-                        val canCheck = item.isOpen && state.canEdit && progress.session.finishedAt == null
-                        SessionItemRow(item) { if (canCheck) onCheck(id) else onOpenItem(id) }
-                        HorizontalDivider()
-                    }
+                    sessionItems(progress, state.canEdit, onCheck, onOpenItem, onOpenInspection)
                 }
 
                 state.isLoading -> {
@@ -227,6 +224,25 @@ internal fun SessionDetailScreen(
             onDismiss = { dialog = null },
         )
     }
+}
+
+/** Touching an item leads to its check, or to the item if there is none and it cannot be checked now. */
+private fun LazyListScope.sessionItems(
+    progress: SessionProgress,
+    canEdit: Boolean,
+    onCheck: (itemId: String) -> Unit,
+    onOpenItem: (itemId: String) -> Unit,
+    onOpenInspection: (inspectionId: String) -> Unit,
+) = items(progress.items, key = { it.row.item.id }) { item ->
+    val id = item.row.item.id
+    SessionItemRow(item) {
+        when {
+            item.inspection != null -> onOpenInspection(item.inspection.id)
+            item.isOpen && canEdit && progress.session.finishedAt == null -> onCheck(id)
+            else -> onOpenItem(id)
+        }
+    }
+    HorizontalDivider()
 }
 
 private enum class SessionDialog { DELETE, FINISH }
@@ -293,6 +309,7 @@ private fun SessionSummary(
                 modifier = Modifier.fillMaxWidth(),
             )
         }
+        ResultCounts(progress.outcomes)
         if (session.finishedAt != null) {
             OutlinedButton(onClick = onReopen, enabled = canEdit, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(Res.string.inspections_session_reopen))
@@ -314,7 +331,15 @@ private fun SessionSummary(
     }
 }
 
-private val badOutcomes = setOf(InspectionOutcome.FAIL, InspectionOutcome.RETIRE)
+/** How many items passed, failed and so on. */
+@Composable
+private fun ResultCounts(outcomes: Map<InspectionOutcome, Int>) =
+    outcomes.forEach { (outcome, count) ->
+        Text(
+            stringResource(Res.string.inspections_outcome_count, outcomeLabel(outcome), count),
+            color = if (outcome.isBad) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+        )
+    }
 
 @Composable
 private fun SessionItemRow(
@@ -334,7 +359,7 @@ private fun SessionItemRow(
                     else -> conditionLabel(item.row.item.condition)
                 },
                 color =
-                    if (outcome in badOutcomes) {
+                    if (outcome?.isBad == true) {
                         MaterialTheme.colorScheme.error
                     } else {
                         MaterialTheme.colorScheme.onSurfaceVariant

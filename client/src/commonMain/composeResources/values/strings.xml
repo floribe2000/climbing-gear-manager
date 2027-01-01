@@ -84,6 +84,7 @@
     <string name="clubs_title">Clubs</string>
 
     <string name="inspections_answer">Answer</string>
+    <string name="inspections_answer_failed">%1$s (speaks against using it)</string>
     <string name="inspections_answer_fails">This speaks against using the item.</string>
     <string name="inspections_answer_not_a_number">Please enter a number.</string>
     <string name="inspections_check_action">Mark as checked</string>
@@ -106,7 +107,11 @@
     <string name="inspections_delete_title">Remove check</string>
     <string name="inspections_history_empty">Not checked yet</string>
     <string name="inspections_history_title">Checks</string>
+    <string name="inspections_not_answered">Not answered</string>
+    <string name="inspections_not_found">This check no longer exists.</string>
+    <string name="inspections_open_item">Show item</string>
     <string name="inspections_outcome">Outcome</string>
+    <string name="inspections_outcome_count">%1$s: %2$d</string>
     <string name="inspections_outcome_fail">Failed</string>
     <string name="inspections_outcome_pass">Passed</string>
     <string name="inspections_outcome_pass_with_wear">Passed with wear</string>
@@ -115,6 +120,7 @@
     <string name="inspections_passes_anyway">An answer speaks against using this item. Are you sure that it passes?</string>
     <string name="inspections_questions_not_loaded">The questions have not been loaded yet. Connect to the internet once, or mark the item as checked without questions.</string>
     <string name="inspections_result_title">Result</string>
+    <string name="inspections_session">Part of</string>
     <string name="inspections_session_choose">Choose a check to see it here.</string>
     <string name="inspections_session_continue">Continue</string>
     <string name="inspections_session_delete_explanation">Delete %1$s? The results stay in the history of the items.</string>
@@ -144,6 +150,7 @@
     <string name="inspections_sessions_open">In progress</string>
     <string name="inspections_sessions_title">Checks</string>
     <string name="inspections_unanswered">Questions without an answer: %1$d</string>
+    <string name="inspections_without_questions">Checked without questions.</string>
 
     <string name="inventory_add">Add item</string>
     <string name="inventory_attribute_gate_type">Gate</string>

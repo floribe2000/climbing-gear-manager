@@ -189,5 +189,8 @@ private fun ChecklistQuestion.choice(text: String?): QuestionChoice? =
 /** With a comma or a point, because both are common. */
 private fun String.toNumber(): Double? = trim().replace(',', '.').takeIf { numberFormat.matches(it) }?.toDoubleOrNull()
 
-/** Kotlin also reads numbers like "1e5" and "NaN". */
+/** Kotlin also reads numbers like "1e5" and "NaN", and writes very large or small ones like that. */
 private val numberFormat = Regex("""-?\d{1,6}(\.\d{1,3})?""")
+
+/** 2 instead of 2.0. */
+internal val Double.plainText: String get() = toString().removeSuffix(".0")
