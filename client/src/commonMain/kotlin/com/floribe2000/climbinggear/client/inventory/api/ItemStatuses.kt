@@ -23,6 +23,14 @@ data class ItemWithStatus(
     /** An overdue check, for example, must not hide that the age is unknown as well. */
     val shownStatuses: Set<DerivedStatus>
         get() = if (isMissingData) setOf(status, DerivedStatus.MISSING_DATA) else setOf(status)
+
+    /** The day that leads to this status, or null if it does not follow from a date. */
+    fun dateOf(status: DerivedStatus): LocalDate? =
+        when (status) {
+            DerivedStatus.RETIRE_DUE, DerivedStatus.RETIRE_DUE_SOON -> retireBy
+            DerivedStatus.CHECK_OVERDUE, DerivedStatus.CHECK_DUE_SOON -> nextCheck
+            else -> null
+        }
 }
 
 /** Which items need something, for example because a check is overdue. */

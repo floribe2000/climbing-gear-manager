@@ -24,10 +24,5 @@ internal fun List<ItemWithStatus>.dueSections(): List<DueSection> =
     }
 
 private fun orderIn(status: DerivedStatus): Comparator<ItemWithStatus> =
-    compareBy<ItemWithStatus, LocalDate?>(nullsLast()) {
-        when (status) {
-            DerivedStatus.RETIRE_DUE, DerivedStatus.RETIRE_DUE_SOON -> it.retireBy
-            DerivedStatus.CHECK_OVERDUE, DerivedStatus.CHECK_DUE_SOON -> it.nextCheck
-            else -> null
-        }
-    }.thenBy(TagIds.naturalOrder) { it.item.tagId }
+    compareBy<ItemWithStatus, LocalDate?>(nullsLast()) { it.dateOf(status) }
+        .thenBy(TagIds.naturalOrder) { it.item.tagId }

@@ -17,6 +17,9 @@ interface Inventories {
     /** The user or one of [clubs]. Goes back to the user as soon as the chosen club is gone. */
     val chosen: StateFlow<OwnerRef>
 
+    /** Like [clubs], which are empty until they are loaded from the database. */
+    suspend fun loadClubs(): List<ClubInventory>
+
     /** @param clubId null for the user's own gear */
     fun choose(clubId: String?)
 }

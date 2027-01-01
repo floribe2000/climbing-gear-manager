@@ -14,6 +14,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
+import androidx.navigation.NavController
 import com.floribe2000.climbinggear.client.FakeServer
 import com.floribe2000.climbinggear.client.account.UserUpdates
 import com.floribe2000.climbinggear.client.account.api.AuthSession
@@ -23,6 +24,7 @@ import com.floribe2000.climbinggear.client.export.FileSharing
 import com.floribe2000.climbinggear.client.gearItem
 import com.floribe2000.climbinggear.client.inventory.api.ItemsRoute
 import com.floribe2000.climbinggear.client.material
+import com.floribe2000.climbinggear.client.reminders.ReminderPlatform
 import com.floribe2000.climbinggear.client.testUser
 import com.floribe2000.climbinggear.contract.account.UserInfo
 import com.floribe2000.climbinggear.contract.gearconfig.Material
@@ -61,6 +63,7 @@ internal fun platform(
     session: FakeAuthSession,
     onlineOnly: Boolean = true,
     files: FileSharing = FileSharing { },
+    reminders: ReminderPlatform? = null,
 ) = AppPlatform(
     session = session,
     userUpdates = session,
@@ -70,6 +73,7 @@ internal fun platform(
     versionName = "1.0.0",
     versionCode = 1,
     files = files,
+    reminders = reminders,
     openDatabase = { openDatabase() },
 )
 
@@ -83,15 +87,27 @@ internal fun appTest(
     user: UserInfo = testUser,
     files: FileSharing = FileSharing { },
     windowWidth: Int = PHONE_WIDTH,
+    reminders: ReminderPlatform? = null,
+    onCreated: (AppContainer) -> Unit = {},
+    onNavigation: (NavController) -> Unit = {},
     test: suspend ComposeUiTest.(FakeAuthSession) -> Unit,
 ) {
     server.put(Material.ENTITY, Material.serializer(), material())
     val scope = CoroutineScope(Job() + Dispatchers.Main)
     val session = FakeAuthSession(signedIn, user)
-    val container = AppContainer(platform(server, session, onlineOnly, files), scope)
+    val container = AppContainer(platform(server, session, onlineOnly, files, reminders), scope)
+    onCreated(container)
     try {
         runDesktopComposeUiTest(windowWidth, WINDOW_HEIGHT) {
-            setContent { App(container, onNavigationReady = { openedRoute?.let(it::navigate) }) }
+            setContent {
+                App(
+                    container,
+                    onNavigationReady = {
+                        onNavigation(it)
+                        openedRoute?.let(it::navigate)
+                    },
+                )
+            }
             test(session)
         }
     } finally {

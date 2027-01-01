@@ -14,8 +14,19 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         app.attach(this)
+        // Not after a rotation, and not if the user opens the app again from the list of recent ones.
+        val isFromHistory = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        if (savedInstanceState == null && !isFromHistory) openPage(intent)
         setContent { App(app.container) }
     }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        openPage(intent)
+    }
+
+    /** A reminder stores the address of the page that it leads to. */
+    private fun openPage(intent: Intent) = intent.dataString?.let(app.container::open)
 
     // Only the login library waits for results, and it uses the new way to get them, which ends up here.
     @Deprecated("Deprecated in Java")

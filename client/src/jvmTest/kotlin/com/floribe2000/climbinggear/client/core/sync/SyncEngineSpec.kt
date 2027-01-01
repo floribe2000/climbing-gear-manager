@@ -15,6 +15,7 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -54,6 +55,24 @@ class SyncEngineSpec :
                     server.item("i1") shouldNotBe null
                     engine.state.value.pendingChanges shouldBe 0
                 }
+            }
+        }
+
+        test("waiting for a synchronisation ends after the next attempt, also if it fails") {
+            withEngine(policy) { engine, device, server ->
+                engine.sync()
+                device.syncDao
+                    .observeState()
+                    .first()
+                    ?.syncedAt shouldNotBe null
+
+                server.isOnline = false
+                engine.sync()
+                engine.sync()
+                server.isOnline = true
+                server.put(gearItem("i1"))
+                engine.sync()
+                device.items().size shouldBe 1
             }
         }
 

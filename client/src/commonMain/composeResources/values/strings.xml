@@ -337,4 +337,30 @@
     <string name="gearconfig_worn_interval">Check worn items every … days</string>
     <string name="gearconfig_worn_interval_hint">Empty means half of the regular interval.</string>
     <string name="gearconfig_years">About %1$d years</string>
+    <string name="reminders_blocked">Notifications of this app are turned off, so you will not see any reminders.</string>
+    <string name="reminders_channel">Reminders</string>
+    <string name="reminders_check_due_soon_on">The next check is due on %1$s.</string>
+    <string name="reminders_check_overdue_on">The check was due on %1$s.</string>
+    <string name="reminders_hint">In the morning, when a check or a replacement comes close and when it is overdue. Applies only to this device.</string>
+    <string name="reminders_notice_title">Gear needs attention</string>
+    <string name="reminders_open_settings">Open system settings</string>
+    <string name="reminders_retire_due_on">Too old since %1$s. Please replace it.</string>
+    <string name="reminders_retire_due_soon_on">Has to be replaced by %1$s.</string>
+    <string name="reminders_switch">Remind me</string>
+    <plurals name="reminders_check_due_soon">
+        <item quantity="one">%1$d check due soon</item>
+        <item quantity="other">%1$d checks due soon</item>
+    </plurals>
+    <plurals name="reminders_check_overdue">
+        <item quantity="one">%1$d check overdue</item>
+        <item quantity="other">%1$d checks overdue</item>
+    </plurals>
+    <plurals name="reminders_retire_due">
+        <item quantity="one">%1$d item too old</item>
+        <item quantity="other">%1$d items too old</item>
+    </plurals>
+    <plurals name="reminders_retire_due_soon">
+        <item quantity="one">%1$d item to replace soon</item>
+        <item quantity="other">%1$d items to replace soon</item>
+    </plurals>
 </resources>

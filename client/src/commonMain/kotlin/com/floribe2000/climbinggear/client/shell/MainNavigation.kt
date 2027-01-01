@@ -11,10 +11,13 @@ import androidx.compose.runtime.Composable
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
 import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.toRoute
 import com.floribe2000.climbinggear.client.dashboard.api.DashboardRoute
 import com.floribe2000.climbinggear.client.inspections.api.SessionsRoute
+import com.floribe2000.climbinggear.client.inventory.api.ItemRoute
 import com.floribe2000.climbinggear.client.inventory.api.ItemsRoute
 import com.floribe2000.climbinggear.client.inventory.api.KitsRoute
+import com.floribe2000.climbinggear.client.reminders.api.ReminderTarget
 import com.floribe2000.climbinggear.client.resources.Res
 import com.floribe2000.climbinggear.client.resources.dashboard_title
 import com.floribe2000.climbinggear.client.resources.ic_checklist
@@ -43,9 +46,8 @@ internal class MainPage(
      * going back closes it.
      */
     fun open(navigation: NavController) {
-        if (route == DashboardRoute) {
-            // Not navigate, because that would restore the page that was above the start page.
-            navigation.popBackStack(route, inclusive = false, saveState = true)
+        if (route is DashboardRoute) {
+            navigation.returnToDashboard()
         } else {
             navigation.navigate(route) {
                 popUpTo<DashboardRoute> { saveState = true }
@@ -56,9 +58,36 @@ internal class MainPage(
     }
 }
 
+/** Not navigate, because that would restore the page that was above the start page. */
+private fun NavController.returnToDashboard() = popBackStack<DashboardRoute>(inclusive = false, saveState = true)
+
+/**
+ * Opens the page that a reminder leads to. If another page than a main page is open, it stays below, because it can be
+ * an editor with changes that were not saved.
+ */
+internal fun NavController.open(target: ReminderTarget) {
+    val current = currentBackStackEntry
+    when (target) {
+        is ReminderTarget.Item -> {
+            val isOpen =
+                current?.destination?.hasRoute<ItemRoute>() == true && current.toRoute<ItemRoute>().id == target.id
+            if (!isOpen) navigate(ItemRoute(target.id))
+        }
+
+        is ReminderTarget.Dashboard -> {
+            val replacesStartPage = mainPages.any { it.isShown(current) }
+            if (replacesStartPage) returnToDashboard()
+            // A new page, because the open one keeps the filter that the user has chosen there.
+            navigate(DashboardRoute(target.status?.name)) {
+                if (replacesStartPage) popUpTo<DashboardRoute> { inclusive = true }
+            }
+        }
+    }
+}
+
 internal val mainPages =
     listOf(
-        MainPage(DashboardRoute, Res.string.dashboard_title, Res.drawable.ic_dashboard),
+        MainPage(DashboardRoute(), Res.string.dashboard_title, Res.drawable.ic_dashboard),
         MainPage(ItemsRoute, Res.string.inventory_items_title, Res.drawable.ic_items),
         MainPage(KitsRoute, Res.string.inventory_kits_title, Res.drawable.ic_kit),
         MainPage(SessionsRoute, Res.string.inspections_sessions_title, Res.drawable.ic_checklist),

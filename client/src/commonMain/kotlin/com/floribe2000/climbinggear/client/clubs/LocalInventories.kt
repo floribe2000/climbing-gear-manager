@@ -9,11 +9,12 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 
 /** Every session starts with the user's own gear. */
 class LocalInventories(
-    dao: ClubDao,
+    private val dao: ClubDao,
     user: UserInfo,
     scope: CoroutineScope,
 ) : Inventories {
@@ -27,6 +28,8 @@ class LocalInventories(
         combine(choice, clubs) { choice, clubs ->
             clubs.find { it.id == choice }?.let { OwnerRef.club(it.id) } ?: own
         }.stateIn(scope, SharingStarted.Eagerly, own)
+
+    override suspend fun loadClubs(): List<ClubInventory> = dao.clubs().first()
 
     override fun choose(clubId: String?) {
         choice.value = clubId

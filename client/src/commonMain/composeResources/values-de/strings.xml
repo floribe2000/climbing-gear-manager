@@ -337,4 +337,30 @@
     <string name="gearconfig_worn_interval">Abgenutztes prüfen alle … Tage</string>
     <string name="gearconfig_worn_interval_hint">Leer bedeutet die Hälfte des normalen Abstands.</string>
     <string name="gearconfig_years">Etwa %1$d Jahre</string>
+    <string name="reminders_blocked">Die Benachrichtigungen dieser App sind ausgeschaltet. Du siehst deshalb keine Erinnerungen.</string>
+    <string name="reminders_channel">Erinnerungen</string>
+    <string name="reminders_check_due_soon_on">Die nächste Prüfung steht am %1$s an.</string>
+    <string name="reminders_check_overdue_on">Die Prüfung war am %1$s fällig.</string>
+    <string name="reminders_hint">Morgens, wenn eine Prüfung oder ein Austausch näher rückt und wenn etwas überfällig ist. Gilt nur für dieses Gerät.</string>
+    <string name="reminders_notice_title">Ausrüstung braucht Aufmerksamkeit</string>
+    <string name="reminders_open_settings">Systemeinstellungen öffnen</string>
+    <string name="reminders_retire_due_on">Zu alt seit %1$s. Bitte ersetzen.</string>
+    <string name="reminders_retire_due_soon_on">Muss bis %1$s ersetzt werden.</string>
+    <string name="reminders_switch">Erinnere mich</string>
+    <plurals name="reminders_check_due_soon">
+        <item quantity="one">%1$d Prüfung bald fällig</item>
+        <item quantity="other">%1$d Prüfungen bald fällig</item>
+    </plurals>
+    <plurals name="reminders_check_overdue">
+        <item quantity="one">%1$d Prüfung überfällig</item>
+        <item quantity="other">%1$d Prüfungen überfällig</item>
+    </plurals>
+    <plurals name="reminders_retire_due">
+        <item quantity="one">%1$d Gegenstand zu alt</item>
+        <item quantity="other">%1$d Gegenstände zu alt</item>
+    </plurals>
+    <plurals name="reminders_retire_due_soon">
+        <item quantity="one">%1$d Gegenstand bald zu ersetzen</item>
+        <item quantity="other">%1$d Gegenstände bald zu ersetzen</item>
+    </plurals>
 </resources>

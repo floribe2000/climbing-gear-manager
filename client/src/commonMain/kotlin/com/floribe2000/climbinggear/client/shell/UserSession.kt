@@ -19,6 +19,7 @@ import com.floribe2000.climbinggear.client.export.exportModule
 import com.floribe2000.climbinggear.client.gearconfig.gearConfigModule
 import com.floribe2000.climbinggear.client.inspections.inspectionsModule
 import com.floribe2000.climbinggear.client.inventory.inventoryModule
+import com.floribe2000.climbinggear.client.reminders.remindersModule
 import com.floribe2000.climbinggear.contract.account.AccountApi
 import com.floribe2000.climbinggear.contract.account.MeResponse
 import com.floribe2000.climbinggear.contract.account.UserInfo
@@ -62,6 +63,7 @@ class UserSession(
                 inventoryModule(),
                 dashboardModule(),
                 exportModule(),
+                remindersModule(platform.reminders),
             )
         }
 

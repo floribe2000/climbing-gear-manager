@@ -24,6 +24,7 @@ import com.floribe2000.climbinggear.client.core.ui.ConfirmDialog
 import com.floribe2000.climbinggear.client.core.ui.Screen
 import com.floribe2000.climbinggear.client.core.ui.formatInstant
 import com.floribe2000.climbinggear.client.export.api.ExportSection
+import com.floribe2000.climbinggear.client.reminders.api.ReminderSection
 import com.floribe2000.climbinggear.client.resources.Res
 import com.floribe2000.climbinggear.client.resources.account_app_version
 import com.floribe2000.climbinggear.client.resources.account_dismiss_rejected
@@ -88,6 +89,7 @@ internal fun AccountScreen(
             if (rejected.isNotEmpty()) RejectedChanges(rejected, onDismiss = viewModel::dismissRejectedChanges)
             HorizontalDivider()
             SettingsSection()
+            ReminderSection()
             HorizontalDivider()
             ExportSection()
             HorizontalDivider()

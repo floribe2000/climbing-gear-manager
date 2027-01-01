@@ -58,6 +58,7 @@ private const val PREVIEW_SIZE = 5
 @Composable
 internal fun DashboardScreen(
     selectedId: String?,
+    initialStatus: DerivedStatus?,
     onOpenItem: (id: String) -> Unit,
     onAddItem: (clubId: String?) -> Unit,
     actions: @Composable () -> Unit,
@@ -67,7 +68,12 @@ internal fun DashboardScreen(
     val owner by viewModel.owner.collectAsStateWithLifecycle()
     // Another inventory starts from the top and with everything that is urgent.
     val list = key(owner) { rememberLazyListState() }
-    var selected by rememberSaveable(owner) { mutableStateOf<DerivedStatus?>(null) }
+    var selected by rememberSaveable { mutableStateOf(initialStatus) }
+    var ownerOfSelection by rememberSaveable { mutableStateOf(owner.id) }
+    if (ownerOfSelection != owner.id) {
+        ownerOfSelection = owner.id
+        selected = null
+    }
     val open = state.sections.find { it.status == selected }
     LaunchedEffect(state.isLoading, open) {
         // The last item of the chosen section was checked, for example.
