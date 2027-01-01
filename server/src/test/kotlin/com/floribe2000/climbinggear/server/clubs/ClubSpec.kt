@@ -9,6 +9,7 @@ import com.floribe2000.climbinggear.contract.clubs.ClubDetails
 import com.floribe2000.climbinggear.contract.clubs.ClubList
 import com.floribe2000.climbinggear.contract.clubs.ClubMembership
 import com.floribe2000.climbinggear.contract.clubs.ClubsApi
+import com.floribe2000.climbinggear.contract.gearconfig.ChecklistQuestion
 import com.floribe2000.climbinggear.contract.gearconfig.Material
 import com.floribe2000.climbinggear.contract.inspections.Inspection
 import com.floribe2000.climbinggear.contract.inventory.GearItem
@@ -109,9 +110,13 @@ class ClubSpec :
                 personal.records(GearItem.ENTITY, GearItem.serializer()).map { it.id } shouldContainExactly
                     listOf(own.id)
                 personal.map { it.entity }.toSet() shouldBe
-                    setOf(Material.ENTITY, UserSettings.ENTITY, GearItem.ENTITY, ClubMembership.ENTITY)
-                        .map { it.name }
-                        .toSet()
+                    setOf(
+                        Material.ENTITY,
+                        ChecklistQuestion.ENTITY,
+                        UserSettings.ENTITY,
+                        GearItem.ENTITY,
+                        ClubMembership.ENTITY,
+                    ).map { it.name }.toSet()
                 anna
                     .pull(club = club)
                     .changes

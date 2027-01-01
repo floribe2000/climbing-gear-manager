@@ -9,6 +9,7 @@ import com.floribe2000.climbinggear.contract.clubs.ClubMembership
 import com.floribe2000.climbinggear.contract.gearconfig.ChecklistQuestion
 import com.floribe2000.climbinggear.contract.gearconfig.LocalizedText
 import com.floribe2000.climbinggear.contract.gearconfig.Material
+import com.floribe2000.climbinggear.contract.gearconfig.QuestionChoice
 import com.floribe2000.climbinggear.contract.gearconfig.QuestionType
 import com.floribe2000.climbinggear.contract.inspections.Inspection
 import com.floribe2000.climbinggear.contract.inspections.InspectionAnswer
@@ -45,8 +46,12 @@ class RecordFormatSpec :
                 category = Category.ROPE,
                 text = LocalizedText("Sheath damage?", "Mantel beschädigt?"),
                 type = QuestionType.CHOICE,
-                choices = listOf("none", "deep"),
-                failChoices = listOf("deep"),
+                choices =
+                    listOf(
+                        QuestionChoice(LocalizedText("none", "keine")),
+                        QuestionChoice(LocalizedText("no sheath", "kein Mantel"), remembered = true),
+                        QuestionChoice(LocalizedText("deep", "tief"), fails = true),
+                    ),
                 updatedAt = timestamp,
             )
         val inspection =

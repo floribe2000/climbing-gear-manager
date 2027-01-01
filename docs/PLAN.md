@@ -274,15 +274,28 @@ data class Material(
 
 data class ChecklistQuestion(
   id, category: Category, text: LocalizedText /* en, de */, helpText: LocalizedText?,
-  type: QuestionType, choices: List<String>?,
+  type: QuestionType, choices: List<QuestionChoice>,       // CHOICE only, 2 to 20
   failAnswer: Boolean?,                                    // YES_NO only: the answer that implies FAIL (true = "yes", false = "no"); null = informational, never fails
-  failChoices: List<String>?, sortOrder: Int, archived: Boolean)
+  sortOrder: Int, archived: Boolean)
+
+data class QuestionChoice(text: LocalizedText,
+  fails: Boolean,                                          // this answer implies FAIL
+  remembered: Boolean)                                     // the next inspection of the item starts with this answer
 ```
 
 Seeded defaults (Flyway migration on server): materials above; ~5-8 questions per category
 (rope: sheath damage, core feel, length measured, fall history; carabiner: gate action, burrs,
 corrosion, wear grooves; harness: stitching, buckles, tie-in wear; helmet: shell cracks, foam
 dents, straps; etc.). Questions are data, so adding one is an admin action, not a release.
+The first questions were written by Claude in English and German. They are a starting point
+that the admin reviews and changes in the app.
+
+Every text exists in both languages, so the server refuses a question with a missing one. An answer to a choice stores the
+text that the user saw, not a key, for the same reason as the text of the question (§4.3): old inspections stay readable
+whatever happens to the question.
+
+`remembered` is for answers such as "It has no loop": a belay device does not grow one between two inspections. The first
+questions set it for all answers of this kind. Nothing that has to be looked at again may be remembered.
 
 Which answer to a yes/no question is the bad one depends on the question, so it is set per
 question through `failAnswer`. Questions are worded naturally and never negated just to make
@@ -409,7 +422,7 @@ object CheckRules {
                                              // firstUseDate, or the condition is UNKNOWN. Shown as a marker next to the status, never hidden by it
 }
 object InspectionRules {
-  fun outcomeFromAnswers(questions, answers): InspectionOutcome   // any failing answer (YES_NO: value == failAnswer; CHOICE: value in failChoices) → FAIL, else PASS (user can override to PASS_WITH_WEAR / RETIRE)
+  fun outcomeFromAnswers(questions, answers): InspectionOutcome   // any failing answer (YES_NO: value == failAnswer; CHOICE: the chosen text belongs to a choice that fails) → FAIL, else PASS (user can override to PASS_WITH_WEAR / RETIRE)
   fun conditionAfter(outcome, previous, used): Condition?             // PASS keeps the previous condition (WORN stays WORN, wear does not heal; NEW→GOOD once used; DAMAGED→GOOD after a repair), RETIRED stays RETIRED for every outcome, UNKNOWN → null (the user has to choose), PASS_WITH_WEAR→WORN, FAIL→DAMAGED, RETIRE→RETIRED
   fun apply(item, inspection, others): GearItem                            // sets condition and retiredAt; only the newest inspection (by inspectedAt, then createdAt) decides, so a late offline check cannot replace a newer result. Also sets lastInspectionDate
 }
@@ -487,8 +500,9 @@ slices in `Application.module()`.
     name is empty, longer than 100 characters or has spaces around it, or if a member does not exist. If two admins save
     the same club, the later one wins as a whole
   - Admin only: `PUT /admin/materials` `{ materials: [ … ] }` creates or changes these materials, all or none, and answers
-    with them as they are stored. Several at once, because a new order changes more than one. 400 if one is not valid. If two
-    admins save the same material, the later one wins as a whole
+    with them as they are stored. Several at once, because a new order changes more than one. 400 if one is not valid. 409 if
+    another admin has changed one of them since this one has loaded it, so that an outdated copy never undoes a change
+  - Admin only: `PUT /admin/questions` `{ questions: [ … ] }` does the same for checklist questions
   - Plain REST for non-sync clients and admin tooling: `GET/POST/PUT/DELETE /items`, `/kits`, `/inspections`, `/sessions`. The global configuration needs none: reading it is part of the pull, and admins change it as described above.
   - `GET /export` → JSON of all the user's own gear, without that of clubs (`GearExport` in `contract.export`, the same format as the export of the apps): items with their materials and inspections, and kits. Sessions and questions join when they exist. `UserSettings` are left out, because the file is about the gear.
   - `DELETE /me` → account deletion: hard-deletes the user's records (with memberships), tombstones and `users` row. Club gear stays. The Keycloak account is removed by the admin.
@@ -1306,6 +1320,6 @@ Needs only the item editor of M4, so it can be moved forward.
   whole site; drop the REST CRUD routes for items, kits, inspections and sessions in v1 (no client
   uses them); deploy a hello-world server with login to staging at the end of M2 instead of first
   in M7; one CloudNativePG cluster with two databases instead of two clusters; lifetimes in months
-  or years instead of days; stable keys with localised labels for `choices`; apply the realm
+  or years instead of days; apply the realm
   declaratively (keycloak-config-cli) instead of a one-time import.
 - To confirm: an inspection also asks the checklist questions for the parts of an item (§4.3, proposed by Claude).

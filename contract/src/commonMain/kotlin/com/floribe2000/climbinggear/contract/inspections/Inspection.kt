@@ -62,6 +62,7 @@ data class Inspection(
  * One answered question. At most one value is set, matching the type of the question.
  *
  * @property questionTextSnapshot the wording the user saw. Keeps old inspections readable after the question changed.
+ * @property valueChoice the text of the choice as the user saw it, for the same reason
  */
 @Serializable
 data class InspectionAnswer(

@@ -32,12 +32,26 @@ internal object QuestionTypeSerializer :
     FallbackEnumSerializer<QuestionType>("QuestionType", QuestionType.entries, QuestionType.UNKNOWN)
 
 /**
+ * One possible answer to a question of type [QuestionType.CHOICE].
+ *
+ * @property fails whether this answer makes the inspection fail
+ * @property remembered whether the next inspection of the same item starts with this answer. For what an item does not
+ * have, because that hardly ever changes. Never for what has to be looked at again.
+ */
+@Serializable
+data class QuestionChoice(
+    val text: LocalizedText,
+    val fails: Boolean = false,
+    val remembered: Boolean = false,
+)
+
+/**
  * A question asked when an item of [category] is inspected. Global, like [Material].
  *
  * @property choices possible answers, only for [QuestionType.CHOICE]
  * @property failAnswer only for [QuestionType.YES_NO]: the answer that makes the inspection fail (true for "yes").
  * Null means that the answer is only recorded. Neither answer is the "good" one by itself.
- * @property failChoices only for [QuestionType.CHOICE]: those of [choices] that make the inspection fail
+ * @property archived is not asked any more, but can be used again later
  */
 @Serializable
 data class ChecklistQuestion(
@@ -46,9 +60,8 @@ data class ChecklistQuestion(
     val text: LocalizedText,
     val helpText: LocalizedText? = null,
     val type: QuestionType,
-    val choices: List<String>? = null,
+    val choices: List<QuestionChoice> = emptyList(),
     val failAnswer: Boolean? = null,
-    val failChoices: List<String>? = null,
     val sortOrder: Int = 0,
     val archived: Boolean = false,
     override val updatedAt: Instant,

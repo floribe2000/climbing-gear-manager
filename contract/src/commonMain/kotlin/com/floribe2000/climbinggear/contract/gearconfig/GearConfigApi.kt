@@ -10,11 +10,23 @@ object GearConfigApi {
      * in the list stay as they are. If two admins change the same material, the later change wins as a whole.
      */
     const val ADMIN_MATERIALS_PATH = "/api/v1/admin/materials"
+
+    /** The same with a [QuestionList] and [QuestionRules.problems]. */
+    const val ADMIN_QUESTIONS_PATH = "/api/v1/admin/questions"
 }
 
 @Serializable
 data class MaterialList(
     val materials: List<Material>,
+) {
+    companion object {
+        const val MAX_SIZE = 500
+    }
+}
+
+@Serializable
+data class QuestionList(
+    val questions: List<ChecklistQuestion>,
 ) {
     companion object {
         const val MAX_SIZE = 500
