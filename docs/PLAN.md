@@ -278,7 +278,9 @@ data class ChecklistQuestion(
   failAnswer: Boolean?,                                    // YES_NO only: the answer that implies FAIL (true = "yes", false = "no"); null = informational, never fails
   sortOrder: Int, archived: Boolean)
 
-data class QuestionChoice(text: LocalizedText, fails: Boolean)   // fails = this answer implies FAIL
+data class QuestionChoice(text: LocalizedText,
+  fails: Boolean,                                          // this answer implies FAIL
+  remembered: Boolean)                                     // the next inspection of the item starts with this answer
 ```
 
 Seeded defaults (Flyway migration on server): materials above; ~5-8 questions per category
@@ -291,6 +293,9 @@ that the admin reviews and changes in the app.
 Every text exists in both languages, so the server refuses a question with a missing one. An answer to a choice stores the
 text that the user saw, not a key, for the same reason as the text of the question (§4.3): old inspections stay readable
 whatever happens to the question.
+
+`remembered` is for answers such as "It has no loop": a belay device does not grow one between two inspections. The first
+questions set it for all answers of this kind. Nothing that has to be looked at again may be remembered.
 
 Which answer to a yes/no question is the bad one depends on the question, so it is set per
 question through `failAnswer`. Questions are worded naturally and never negated just to make

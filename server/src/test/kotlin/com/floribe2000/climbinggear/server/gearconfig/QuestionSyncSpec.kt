@@ -20,6 +20,7 @@ import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
+import io.kotest.matchers.collections.shouldNotBeEmpty
 import io.kotest.matchers.ints.shouldBeInRange
 import io.kotest.matchers.shouldBe
 import io.ktor.client.statement.bodyAsText
@@ -42,6 +43,7 @@ class QuestionSyncSpec :
                 choices =
                     listOf(
                         QuestionChoice(LocalizedText("none", "keine")),
+                        QuestionChoice(LocalizedText("no sheath", "kein Mantel"), remembered = true),
                         QuestionChoice(LocalizedText("deep", "tief"), fails = true),
                     ),
                 sortOrder = 100,
@@ -60,6 +62,17 @@ class QuestionSyncSpec :
                     ofCategory.map { it.sortOrder }.distinct().size shouldBe ofCategory.size
                     ofCategory.any { it.failAnswer != null || it.choices.any(QuestionChoice::fails) } shouldBe true
                 }
+            }
+        }
+
+        test("only what an item does not have is remembered at first") {
+            withServer {
+                val choices = newUser().questions().flatMap { it.choices }
+
+                val remembered = choices.filter { it.remembered }
+                remembered.shouldNotBeEmpty()
+                remembered shouldContainExactly choices.filter { it.text.en.startsWith("It has no ") }
+                remembered.none { it.fails } shouldBe true
             }
         }
 

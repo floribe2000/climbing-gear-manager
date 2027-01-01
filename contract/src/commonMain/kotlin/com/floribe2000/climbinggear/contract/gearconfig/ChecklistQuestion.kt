@@ -35,11 +35,14 @@ internal object QuestionTypeSerializer :
  * One possible answer to a question of type [QuestionType.CHOICE].
  *
  * @property fails whether this answer makes the inspection fail
+ * @property remembered whether the next inspection of the same item starts with this answer. For what an item does not
+ * have, because that hardly ever changes. Never for what has to be looked at again.
  */
 @Serializable
 data class QuestionChoice(
     val text: LocalizedText,
     val fails: Boolean = false,
+    val remembered: Boolean = false,
 )
 
 /**

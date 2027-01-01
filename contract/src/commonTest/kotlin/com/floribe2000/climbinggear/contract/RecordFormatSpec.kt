@@ -49,6 +49,7 @@ class RecordFormatSpec :
                 choices =
                     listOf(
                         QuestionChoice(LocalizedText("none", "keine")),
+                        QuestionChoice(LocalizedText("no sheath", "kein Mantel"), remembered = true),
                         QuestionChoice(LocalizedText("deep", "tief"), fails = true),
                     ),
                 updatedAt = timestamp,
