@@ -36,7 +36,7 @@ object GearItemRules {
     ): Set<GearItemProblem> =
         buildSet {
             if (!hasValidIds(item)) add(GearItemProblem.INVALID_ID)
-            if (!isValidTagId(item.tagId)) add(GearItemProblem.INVALID_TAG_ID)
+            if (!item.allTagIds.all(::isValidTagId)) add(GearItemProblem.INVALID_TAG_ID)
             if (hasUnknownCategory(item)) add(GearItemProblem.UNKNOWN_CATEGORY)
             if (item.condition == Condition.UNKNOWN) add(GearItemProblem.UNKNOWN_CONDITION)
             if (!isValidDays(item.checkIntervalDaysOverride)) add(GearItemProblem.INVALID_CHECK_INTERVAL)
@@ -78,7 +78,7 @@ object GearItemRules {
     private fun hasTooLongText(item: GearItem) =
         (
             listOfNotNull(item.brand, item.model, item.name, item.manufacturerSerial, item.retiredReason) +
-                item.parts.map { it.name }
+                item.parts.flatMap { listOfNotNull(it.name, it.manufacturerSerial) }
         ).any { it.length > MAX_SHORT_TEXT_LENGTH } ||
             item.notes.orEmpty().length > MAX_NOTES_LENGTH ||
             item.parts.any { it.notes.orEmpty().length > MAX_PART_NOTES_LENGTH }
@@ -89,6 +89,9 @@ val GearItem.dates: List<LocalDate>
     get() =
         listOfNotNull(purchaseDate, manufactureDate, firstUseDate, retiredAt) +
             parts.flatMap { listOfNotNull(it.manufactureDate, it.firstUseDate) }
+
+/** The id of the item itself, followed by those of the parts that have one. */
+val GearItem.allTagIds: List<String> get() = listOf(tagId) + parts.mapNotNull { it.tagId }
 
 /** What the item and its parts are made of, each material once. */
 val GearItem.materialIds: Set<String> get() = setOf(materialId) + parts.map { it.materialId }
