@@ -30,7 +30,13 @@ class ExportSpec :
                 val (item, deleted) = user.newItem("A1") to user.newItem("A2")
                 val kit = user.newKit(item.id)
                 val inspection = user.newInspection(item.id)
-                user.push(create(item), create(deleted), create(kit), create(inspection))
+                user.push(
+                    create(item),
+                    create(deleted),
+                    create(kit),
+                    create(inspection),
+                    create(user.newSession(item.id)),
+                )
                 user.push(delete(GearItem.ENTITY, deleted.id))
                 other.push(create(other.newItem()))
 
@@ -40,6 +46,8 @@ class ExportSpec :
                 export.items.single().lastInspectionDate shouldBe inspection.inspectedAt
                 export.kits shouldBe user.kits()
                 export.inspections shouldBe user.inspections()
+                export.sessions shouldBe user.sessions()
+                export.sessions shouldHaveSize 1
                 export.materials.map { it.id } shouldBe listOf(ALUMINIUM)
             }
         }

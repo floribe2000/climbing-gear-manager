@@ -10,16 +10,14 @@ import kotlinx.datetime.LocalDate
 
 /** What an inspection means for the inspected item. */
 object InspectionRules {
-    /** The outcome to suggest. The user can change it, for example to retire an item that passed. */
-    fun outcomeFromAnswers(
-        questions: List<ChecklistQuestion>,
-        answers: List<InspectionAnswer>,
-    ): InspectionOutcome {
-        val questionsById = questions.associateBy { it.id }
-        val failed = answers.any { answer -> questionsById[answer.questionId]?.let { isFailing(it, answer) } ?: false }
-        return if (failed) InspectionOutcome.FAIL else InspectionOutcome.PASS
-    }
+    const val MAX_ANSWERS = 200
+    const val MAX_ANSWER_LENGTH = 500
 
+    /** The outcome to suggest. The user can change it, for example to retire an item that passed. */
+    fun outcomeFromAnswers(answers: List<InspectionAnswer>): InspectionOutcome =
+        if (answers.any { it.failed }) InspectionOutcome.FAIL else InspectionOutcome.PASS
+
+    /** Whether [answer] speaks against using the item any longer. The app stores it as [InspectionAnswer.failed]. */
     fun isFailing(
         question: ChecklistQuestion,
         answer: InspectionAnswer,
@@ -124,9 +122,27 @@ object InspectionRules {
             if (inspection.outcome == InspectionOutcome.UNKNOWN) add(InspectionProblem.UNKNOWN_OUTCOME)
             if (inspection.resultingCondition == Condition.UNKNOWN) add(InspectionProblem.UNKNOWN_CONDITION)
             if (inspection.notes.orEmpty().length > GearItemRules.MAX_NOTES_LENGTH) add(InspectionProblem.TEXT_TOO_LONG)
-            // JSON cannot express NaN and infinity.
-            if (inspection.answers.any { it.valueNumber?.isFinite() == false }) add(InspectionProblem.INVALID_ANSWER)
+            if (inspection.answers.size > MAX_ANSWERS || !inspection.answers.all(::isValid)) {
+                add(InspectionProblem.INVALID_ANSWER)
+            }
         }
+
+    private fun isValid(answer: InspectionAnswer): Boolean {
+        val values = listOfNotNull(answer.valueBool, answer.valueNumber, answer.valueText, answer.valueChoice)
+        val texts =
+            listOfNotNull(
+                answer.questionTextSnapshot,
+                answer.valueText,
+                answer.valueChoice,
+                answer.partNameSnapshot,
+            )
+        return Ids.isValid(answer.questionId) &&
+            answer.partId?.let(Ids::isValid) != false &&
+            values.size <= 1 &&
+            // JSON cannot express NaN and infinity.
+            answer.valueNumber?.isFinite() != false &&
+            texts.all { it.length <= MAX_ANSWER_LENGTH }
+    }
 }
 
 enum class InspectionProblem {
@@ -137,5 +153,7 @@ enum class InspectionProblem {
     UNKNOWN_OUTCOME,
     UNKNOWN_CONDITION,
     TEXT_TOO_LONG,
+
+    /** Too many answers, or one with a malformed id, two values, or a text that is too long. */
     INVALID_ANSWER,
 }

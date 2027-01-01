@@ -339,21 +339,26 @@ data class Kit(id, owner: OwnerRef, name, description?, sortOrder, itemIds: List
   createdAt, updatedAt, deletedAt?)                       // no separate KitItem entity: it would need its own sync envelope
 
 data class InspectionSession(                              // one "annual check" run
-  id, owner: OwnerRef, title, startedAt, finishedAt?, itemIds: List<String> /* scope snapshot */, notes?)
+  id, owner: OwnerRef, title, startedAt, finishedAt?, itemIds: List<String> /* scope snapshot, 1 to 1000 */, notes?)
 
 data class Inspection(                                     // one item checked once
   id, owner: OwnerRef /* same as the item's owner */, itemId, sessionId?, inspectedAt: LocalDate, inspectorId,
   outcome: InspectionOutcome, resultingCondition: Condition, notes?,
   answers: List<InspectionAnswer>)
 data class InspectionAnswer(questionId, questionTextSnapshot, valueBool?, valueNumber?, valueText?, valueChoice?,
-  partId?, partNameSnapshot?)                              // null = the item itself; added in M5, before the first answer is stored
+  failed: Boolean,                                         // this answer made the check fail, as it was judged on that day
+  partId?, partNameSnapshot?)                              // null = the item itself; used from M5b on
 
 data class UserSettings(                                   // contract.account; one per user, synced
   id /* = userId */, owner: OwnerRef, dueSoonWindowDays: Int = 30, timezone: String /* IANA */,
   locale: String /* "en" | "de" */, createdAt, updatedAt)
 ```
 
-Answers snapshot the question text so old inspections stay readable after admins edit questions.
+Answers snapshot the question text and whether the answer failed, so old inspections stay readable after admins edit
+questions. The server limits their number and length (`InspectionRules.problems`). The progress of a session is not
+stored: an item is done as soon as there is an inspection with this `sessionId`. The server checks sessions like kits: no
+items of other owners, but items it does not know are accepted, because the
+server may have refused one that was created offline.
 `Attachment` (itemId/inspectionId, url, mime) is reserved for a later milestone; do not build
 storage now, just don't design against it.
 
@@ -422,7 +427,8 @@ object CheckRules {
                                              // firstUseDate, or the condition is UNKNOWN. Shown as a marker next to the status, never hidden by it
 }
 object InspectionRules {
-  fun outcomeFromAnswers(questions, answers): InspectionOutcome   // any failing answer (YES_NO: value == failAnswer; CHOICE: the chosen text belongs to a choice that fails) → FAIL, else PASS (user can override to PASS_WITH_WEAR / RETIRE)
+  fun isFailing(question, answer): Boolean                         // stored with the answer as `failed` (YES_NO: value == failAnswer; CHOICE: the chosen text belongs to a choice that fails)
+  fun outcomeFromAnswers(answers): InspectionOutcome              // any failed answer → FAIL, else PASS (user can override to PASS_WITH_WEAR / RETIRE)
   fun conditionAfter(outcome, previous, used): Condition?             // PASS keeps the previous condition (WORN stays WORN, wear does not heal; NEW→GOOD once used; DAMAGED→GOOD after a repair), RETIRED stays RETIRED for every outcome, UNKNOWN → null (the user has to choose), PASS_WITH_WEAR→WORN, FAIL→DAMAGED, RETIRE→RETIRED
   fun apply(item, inspection, others): GearItem                            // sets condition and retiredAt; only the newest inspection (by inspectedAt, then createdAt) decides, so a late offline check cannot replace a newer result. Also sets lastInspectionDate
 }
@@ -504,7 +510,7 @@ slices in `Application.module()`.
     another admin has changed one of them since this one has loaded it, so that an outdated copy never undoes a change
   - Admin only: `PUT /admin/questions` `{ questions: [ … ] }` does the same for checklist questions
   - Plain REST for non-sync clients and admin tooling: `GET/POST/PUT/DELETE /items`, `/kits`, `/inspections`, `/sessions`. The global configuration needs none: reading it is part of the pull, and admins change it as described above.
-  - `GET /export` → JSON of all the user's own gear, without that of clubs (`GearExport` in `contract.export`, the same format as the export of the apps): items with their materials and inspections, and kits. Sessions and questions join when they exist. `UserSettings` are left out, because the file is about the gear.
+  - `GET /export` → JSON of all the user's own gear, without that of clubs (`GearExport` in `contract.export`, the same format as the export of the apps): items with their materials and inspections, kits, and sessions. Questions are not in it on their own, because every answer contains its question. `UserSettings` are left out, because the file is about the gear.
   - `DELETE /me` → account deletion: hard-deletes the user's records (with memberships), tombstones and `users` row. Club gear stays. The Keycloak account is removed by the admin.
   - `GET /healthz`, `GET /readyz`.
 - Serves the `app/web` distribution from the directory in `WEB_ROOT` as static files under `/app/` (single container), with `/`

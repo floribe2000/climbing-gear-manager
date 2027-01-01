@@ -2,6 +2,7 @@ package com.floribe2000.climbinggear.server.core.sync
 
 import com.floribe2000.climbinggear.contract.gearconfig.Material
 import com.floribe2000.climbinggear.contract.inspections.InspectionAnswer
+import com.floribe2000.climbinggear.contract.inspections.InspectionRules
 import com.floribe2000.climbinggear.contract.inventory.GearItem
 import com.floribe2000.climbinggear.core.ApiError
 import com.floribe2000.climbinggear.core.GearJson
@@ -351,7 +352,10 @@ class SyncSpec :
             withServer {
                 val user = newUser()
                 val item = user.newItem()
-                val answers = List(200) { InspectionAnswer(Ids.new(), "x".repeat(1000)) }
+                val answers =
+                    List(
+                        InspectionRules.MAX_ANSWERS,
+                    ) { InspectionAnswer(Ids.new(), "x".repeat(InspectionRules.MAX_ANSWER_LENGTH)) }
 
                 user
                     .push(

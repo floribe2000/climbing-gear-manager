@@ -34,7 +34,17 @@ class InspectionSyncSpec :
                 val inspection =
                     user.newInspection(item.id).copy(
                         notes = "fine",
-                        answers = listOf(InspectionAnswer(Ids.new(), "Any cracks?", valueBool = false)),
+                        answers =
+                            listOf(
+                                InspectionAnswer(Ids.new(), "Any cracks?", valueBool = true, failed = true),
+                                InspectionAnswer(
+                                    questionId = Ids.new(),
+                                    questionTextSnapshot = "How worn is it?",
+                                    valueChoice = "Not worn",
+                                    partId = Ids.new(),
+                                    partNameSnapshot = "Sling",
+                                ),
+                            ),
                     )
 
                 user.push(create(inspection)).single().result shouldBe APPLIED
@@ -211,6 +221,7 @@ class InspectionSyncSpec :
                         create(valid.copy(outcome = InspectionOutcome.UNKNOWN)),
                         create(valid.copy(resultingCondition = Condition.UNKNOWN)),
                         create(valid.copy(notes = "x".repeat(10_001))),
+                        create(valid.copy(answers = listOf(InspectionAnswer("cracks", "Any cracks?")))),
                         create(valid.copy(inspectedAt = LocalDate(2999, 1, 1))),
                     ).map { it.reason }
                     .distinct() shouldContainExactly listOf(RejectionReason.INVALID_PAYLOAD)
