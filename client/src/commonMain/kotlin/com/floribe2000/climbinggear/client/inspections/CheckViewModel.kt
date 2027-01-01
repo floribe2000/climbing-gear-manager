@@ -12,8 +12,6 @@ import com.floribe2000.climbinggear.client.gearconfig.api.QuestionQueries
 import com.floribe2000.climbinggear.client.inspections.api.CheckRoute
 import com.floribe2000.climbinggear.client.inventory.api.ItemStatuses
 import com.floribe2000.climbinggear.client.inventory.api.modelKey
-import com.floribe2000.climbinggear.contract.gearconfig.ChecklistQuestion
-import com.floribe2000.climbinggear.contract.gearconfig.QuestionType
 import com.floribe2000.climbinggear.contract.inspections.InspectionRules
 import com.floribe2000.climbinggear.contract.inventory.GearItem
 import com.floribe2000.climbinggear.core.GearJson
@@ -39,7 +37,7 @@ internal data class CheckState(
     val canSave: Boolean,
 )
 
-/** Checks one item with the questions of its category, on its own or as a part of a session. */
+/** Checks one item with the questions of its category and of its parts, on its own or as a part of a session. */
 internal class CheckViewModel(
     private val route: CheckRoute,
     private val inspections: InspectionRepository,
@@ -53,7 +51,7 @@ internal class CheckViewModel(
 ) : ViewModel(scope) {
     private data class Subject(
         val item: GearItem,
-        val questions: List<ChecklistQuestion>,
+        val questions: List<AskedQuestion>,
         val remembered: Map<String, AnswerForm>,
         val hasNoQuestions: Boolean,
         val session: SessionProgress?,
@@ -97,7 +95,7 @@ internal class CheckViewModel(
                 inspections.inspectionsOf(route.itemId),
             ) { items, allQuestions, allSessions, earlier ->
                 items.find { it.item.id == route.itemId }?.item?.let { item ->
-                    val asked = allQuestions.filter { it.category == item.category && it.isAsked }
+                    val asked = allQuestions.about(item)
                     Subject(
                         item,
                         asked,
@@ -146,11 +144,8 @@ internal class CheckViewModel(
     }
 }
 
-/** What a newer app has added cannot be shown. */
-private val ChecklistQuestion.isAsked get() = !archived && type != QuestionType.UNKNOWN
-
 /**
- * The item of the same model that was checked last.
+ * The item of the same model and with the same parts that was checked last.
  *
  * Without a model or a name, nobody knows whether two items are the same.
  */
@@ -159,5 +154,6 @@ private fun SessionProgress.similarTo(item: GearItem): SessionItem? =
         .takeIf { item.model != null || item.name != null }
         .orEmpty()
         .filter { it.row.item.id != item.id && it.row.item.modelKey == item.modelKey }
+        .filter { item.partsLike(it.row.item) != null }
         .filter { it.inspection?.answers?.any { answer -> answer.hasValue } == true }
         .maxWithOrNull(compareBy(InspectionRules.chronological) { it.inspection!! })

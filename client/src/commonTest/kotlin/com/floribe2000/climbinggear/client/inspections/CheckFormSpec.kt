@@ -1,6 +1,7 @@
 package com.floribe2000.climbinggear.client.inspections
 
 import com.floribe2000.climbinggear.client.gearItem
+import com.floribe2000.climbinggear.client.gearPart
 import com.floribe2000.climbinggear.client.inspection
 import com.floribe2000.climbinggear.client.question
 import com.floribe2000.climbinggear.client.testDay
@@ -9,6 +10,7 @@ import com.floribe2000.climbinggear.contract.gearconfig.QuestionChoice
 import com.floribe2000.climbinggear.contract.gearconfig.QuestionType
 import com.floribe2000.climbinggear.contract.inspections.InspectionAnswer
 import com.floribe2000.climbinggear.contract.inspections.InspectionOutcome
+import com.floribe2000.climbinggear.contract.inventory.Category
 import com.floribe2000.climbinggear.contract.inventory.Condition
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeEmpty
@@ -32,7 +34,7 @@ class CheckFormSpec :
         val depth = question("q3", "How deep are the grooves?").copy(type = QuestionType.NUMBER, failAnswer = null)
         val remark = question("q4", "Anything else?").copy(type = QuestionType.TEXT, failAnswer = null)
         val item = gearItem("i1")
-        val empty = Check(item, listOf(gate, wear, depth, remark), CheckForm())
+        val empty = Check(item, listOf(gate, wear, depth, remark).map { AskedQuestion(it) }, CheckForm())
 
         fun Check.with(form: CheckForm) = copy(form = form)
 
@@ -146,13 +148,14 @@ class CheckFormSpec :
                     InspectionAnswer("q3", "", valueNumber = 2.0),
                     InspectionAnswer("gone", "", valueBool = false),
                 )
-            empty.with(empty.answerLike(others)).form.answers shouldBe
+            empty.with(empty.answerLike(item, others)).form.answers shouldBe
                 mapOf(
                     "q1" to AnswerForm(yes = true),
                     "q2" to AnswerForm(choice = "Hardly"),
                 )
             // An answer that is not offered any more.
-            empty.answerLike(listOf(InspectionAnswer("q2", "", valueChoice = "Rusty"))).answers shouldBe emptyMap()
+            empty.answerLike(item, listOf(InspectionAnswer("q2", "", valueChoice = "Rusty"))).answers shouldBe
+                emptyMap()
         }
 
         test("the next check starts with what the item did not have, and the user can change it") {
@@ -169,7 +172,7 @@ class CheckFormSpec :
                             ),
                         ),
                 )
-            val questions = listOf(lock, wear)
+            val questions = listOf(lock, wear).map { AskedQuestion(it) }
 
             fun earlier(vararg answers: InspectionAnswer) = inspection("n", "i1").copy(answers = answers.toList())
             val withoutLock =
@@ -190,6 +193,7 @@ class CheckFormSpec :
             // An identical item says nothing about what is known of this one.
             val likeOther =
                 check.answerLike(
+                    item,
                     listOf(
                         InspectionAnswer("q5", "", valueChoice = "Yes"),
                         InspectionAnswer("q2", "", valueChoice = "Hardly"),
@@ -204,6 +208,63 @@ class CheckFormSpec :
             }
             // A reworded answer has to be chosen again.
             val reworded = lock.copy(choices = lock.choices.map { it.copy(text = LocalizedText("None", "Keine")) })
-            rememberedAnswers(listOf(reworded), listOf(withoutLock)) shouldBe emptyMap()
+            rememberedAnswers(listOf(AskedQuestion(reworded)), listOf(withoutLock)) shouldBe emptyMap()
+        }
+
+        context("parts") {
+            val cuts = question("q6", "Is it free of cuts?", Category.SLING)
+            val (long, short) = gearPart("Long sling") to gearPart("Short sling")
+            val device = item.copy(parts = listOf(long, short))
+            val questions = listOf(gate, cuts, cuts.copy(id = "q7", archived = true))
+            val check = Check(device, questions.about(device), CheckForm())
+
+            fun AskedQuestion.id() = question.id to part?.name
+
+            test("every part is asked about, also if two parts have the same questions") {
+                check.questions.map { it.id() } shouldContainExactly
+                    listOf("q1" to null, "q6" to "Long sling", "q6" to "Short sling")
+                check.unanswered shouldBe 3
+            }
+
+            test("one failing part fails the item, and its answer names the part") {
+                val form = check.answer(check.questions.last().key, AnswerForm(yes = false))
+
+                val answered = check.with(form)
+                answered.outcome shouldBe InspectionOutcome.FAIL
+                answered.unanswered shouldBe 2
+                answered.answers.single { it.failed }.run { partId to partNameSnapshot } shouldBe
+                    (short.id to "Short sling")
+            }
+
+            test("another item gets the answers only if it has the same parts, in any order") {
+                val answers =
+                    check
+                        .with(check.answer(check.questions.last().key, AnswerForm(yes = false)))
+                        .answers
+                val same = item.copy(parts = listOf(gearPart("short SLING"), gearPart("Long sling")))
+                val fresh = Check(same, questions.about(same), CheckForm())
+
+                fresh
+                    .with(fresh.answerLike(device, answers))
+                    .answers
+                    .single { it.failed }
+                    .partId shouldBe
+                    same.parts.first().id
+                same.partsLike(item).shouldBeNull()
+                item.partsLike(item) shouldBe emptyMap()
+            }
+
+            test("answers are remembered for each part until it is replaced") {
+                val none = QuestionChoice(LocalizedText("It has no label", "Kein Etikett"), remembered = true)
+                val label =
+                    cuts.copy(type = QuestionType.CHOICE, failAnswer = null, choices = listOf(none, none))
+                val answer = InspectionAnswer("q6", "", valueChoice = "Kein Etikett", partId = long.id)
+                val earlier = listOf(inspection("n", "i1").copy(answers = listOf(answer)))
+
+                rememberedAnswers(listOf(label).about(device), earlier).keys shouldBe
+                    setOf(AskedQuestion(label, long).key)
+                val replaced = device.copy(parts = listOf(long.copy(id = "new"), short))
+                rememberedAnswers(listOf(label).about(replaced), earlier) shouldBe emptyMap()
+            }
         }
     })

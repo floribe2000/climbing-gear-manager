@@ -29,7 +29,7 @@ internal data class AnswerForm(
 /**
  * What the user has entered while checking an item.
  *
- * @property answers by question id
+ * @property answers by [AskedQuestion.key]
  * @property chosenOutcome null as long as the user agrees with what follows from the answers, like [chosenCondition]
  * @property pickedDate null for today, also after midnight
  */
@@ -55,35 +55,38 @@ internal enum class Doubt(
 /**
  * A [form] together with what it is about.
  *
- * @property questions those that are asked for the item, in this order
+ * @property questions those about the item, followed by those about its parts
  * @property remembered what is selected as long as the user has not answered the question, see [rememberedAnswers]
  */
 internal data class Check(
     val item: GearItem,
-    val questions: List<ChecklistQuestion>,
+    val questions: List<AskedQuestion>,
     val form: CheckForm,
     val remembered: Map<String, AnswerForm> = emptyMap(),
 ) {
-    /** What is selected for every question that has an answer, by question id. */
+    /** What is selected for every question that has an answer, by [AskedQuestion.key]. */
     val selected: Map<String, AnswerForm> = remembered + form.answers
 
     /** Includes questions that the user has forgotten, without a value, so that the history shows them. */
     val answers: List<InspectionAnswer> =
-        questions.mapNotNull { question ->
-            val answer = (selected[question.id] ?: AnswerForm()).toAnswer(question)
-            answer.takeIf { it.hasValue || question.type.isExpected }
+        questions.mapNotNull { asked ->
+            val answer =
+                (selected[asked.key] ?: AnswerForm())
+                    .toAnswer(asked.question)
+                    .copy(partId = asked.part?.id, partNameSnapshot = asked.part?.name)
+            answer.takeIf { it.hasValue || asked.question.type.isExpected }
         }
 
-    /** The questions whose answer makes the check fail. */
-    val failing: Set<String> = answers.filter { it.failed }.mapTo(mutableSetOf()) { it.questionId }
+    /** The [AskedQuestion.key] of every question whose answer makes the check fail. */
+    val failing: Set<String> = answers.filter { it.failed }.mapTo(mutableSetOf()) { it.key }
 
-    /** Numbers that cannot be read. */
+    /** The [AskedQuestion.key] of every number that cannot be read. */
     val invalid: Set<String> =
         questions
-            .filter { it.type == QuestionType.NUMBER }
-            .map { it.id }
-            .filterTo(mutableSetOf()) { id ->
-                val text = form.answers[id]?.text.orEmpty()
+            .filter { it.question.type == QuestionType.NUMBER }
+            .map { it.key }
+            .filterTo(mutableSetOf()) { key ->
+                val text = form.answers[key]?.text.orEmpty()
                 text.isNotBlank() && text.toNumber() == null
             }
 
@@ -106,28 +109,35 @@ internal data class Check(
         }
 
     /**
-     * Changes one answer.
+     * Changes the answer to the question with this [AskedQuestion.key].
      *
      * If another answer starts to fail, an outcome that lets the item pass is dropped. Otherwise the item could pass
      * although the user has found a serious problem after choosing it. The app never drops a worse outcome, because the
      * user can have a reason for it that no question covers.
      */
     fun answer(
-        questionId: String,
+        key: String,
         answer: AnswerForm,
-    ): CheckForm = withAnswers(form.answers + (questionId to answer))
+    ): CheckForm = withAnswers(form.answers + (key to answer))
 
     /**
-     * Takes over what was chosen in another check. Numbers and texts are left out, because they belong to one item
-     * only, and so is what the questions do not allow any more. What is [remembered] about this item stays.
+     * Takes over what was chosen in the check of an [other] item. Numbers and texts are left out, because they belong
+     * to one item only, and so is what the questions do not allow any more. What is [remembered] about this item stays.
      */
-    fun answerLike(other: List<InspectionAnswer>): CheckForm =
-        withAnswers(
+    fun answerLike(
+        other: GearItem,
+        answers: List<InspectionAnswer>,
+    ): CheckForm {
+        val otherParts = item.partsLike(other) ?: return form
+        return withAnswers(
             form.answers +
-                questions.filter { it.id !in remembered }.mapNotNull { question ->
-                    other.find { it.questionId == question.id }?.toForm(question)?.let { question.id to it }
+                questions.filter { it.key !in remembered }.mapNotNull { asked ->
+                    val otherPartId = asked.part?.let { otherParts[it.id] }
+                    val taken = answers.answerTo(asked.question, otherPartId)?.toForm(asked.question)
+                    taken?.let { asked.key to it }
                 },
         )
+    }
 
     private fun withAnswers(answers: Map<String, AnswerForm>): CheckForm {
         val changed = copy(form = form.copy(answers = answers))
@@ -149,21 +159,27 @@ internal data class Check(
 /**
  * What the next check of an item starts with: the answers that are [QuestionChoice.remembered], if the question still
  * offers them. Only the last check that asked a question counts for it, so a wrong answer is corrected only once.
+ * A part that was replaced has a new id, so nothing is remembered about it.
  *
  * @param earlier the inspections of the item, the newest one first
  */
 internal fun rememberedAnswers(
-    questions: List<ChecklistQuestion>,
+    questions: List<AskedQuestion>,
     earlier: List<Inspection>,
 ): Map<String, AnswerForm> =
     questions
-        .mapNotNull { question ->
-            val last = earlier.firstNotNullOfOrNull { it.answers.find { answer -> answer.questionId == question.id } }
-            question
+        .mapNotNull { asked ->
+            val last = earlier.firstNotNullOfOrNull { it.answers.answerTo(asked.question, asked.part?.id) }
+            asked.question
                 .choice(last?.valueChoice)
                 ?.takeIf { it.remembered }
-                ?.let { question.id to AnswerForm(choice = it.text.en) }
+                ?.let { asked.key to AnswerForm(choice = it.text.en) }
         }.toMap()
+
+private fun List<InspectionAnswer>.answerTo(
+    question: ChecklistQuestion,
+    partId: String?,
+): InspectionAnswer? = find { it.questionId == question.id && it.partId == partId }
 
 /** Whether the item may be used after this. */
 internal val InspectionOutcome.passes: Boolean
