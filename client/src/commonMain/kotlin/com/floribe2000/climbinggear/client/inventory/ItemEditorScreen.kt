@@ -23,6 +23,8 @@ import com.floribe2000.climbinggear.client.resources.inventory_editor_edit_title
 import com.floribe2000.climbinggear.client.resources.inventory_errors
 import com.floribe2000.climbinggear.client.resources.inventory_not_found
 import com.floribe2000.climbinggear.client.resources.inventory_notes
+import com.floribe2000.climbinggear.client.resources.inventory_part_separate
+import com.floribe2000.climbinggear.client.resources.inventory_part_separate_hint
 import com.floribe2000.climbinggear.contract.inventory.GearItemRules
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
@@ -41,7 +43,11 @@ internal fun ItemEditorScreen(
     EditorScreen(
         title =
             stringResource(
-                if (route.id == null) Res.string.inventory_editor_add_title else Res.string.inventory_editor_edit_title,
+                when {
+                    route.id != null -> Res.string.inventory_editor_edit_title
+                    route.partId != null -> Res.string.inventory_part_separate
+                    else -> Res.string.inventory_editor_add_title
+                },
             ),
         isChanged = state?.isChanged == true,
         canSave = state?.canSave == true,
@@ -53,14 +59,14 @@ internal fun ItemEditorScreen(
         onSave = save,
         onClose = onClose,
         missing = stringResource(Res.string.inventory_not_found).takeIf { viewModel.isMissing },
-        content = state?.let { { EditorFields(it, isNew = route.id == null, viewModel::change, save) } },
+        content = state?.let { { EditorFields(it, route, viewModel::change, save) } },
     )
 }
 
 @Composable
 private fun EditorFields(
     state: ItemEditorState,
-    isNew: Boolean,
+    route: ItemEditorRoute,
     onChange: ((ItemForm) -> ItemForm) -> Unit,
     onSave: () -> Unit,
 ) {
@@ -72,7 +78,8 @@ private fun EditorFields(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         OwnerNote(state.owner)
-        IdentityFields(state, isNew, onChange)
+        if (route.partId != null) Text(stringResource(Res.string.inventory_part_separate_hint))
+        IdentityFields(state, canCreateSeveral = route.id == null && route.partId == null, onChange)
         DescriptionFields(state, onChange)
         ConditionFields(state, onChange)
         DateFields(state, onChange)

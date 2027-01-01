@@ -59,6 +59,24 @@ class InventoryRepository(
             true
         }
 
+    /**
+     * Stores the part with [partId] as an item of its own. Returns false if it does not belong to the item [from] any
+     * more, for example because another device has done the same.
+     *
+     * The server gets the new item first, so that the part cannot get lost if the connection breaks in between.
+     */
+    suspend fun separate(
+        partId: String,
+        from: String,
+        item: GearItem,
+    ): Boolean =
+        transactions.write {
+            val exists = find(from)?.parts.orEmpty().any { it.id == partId }
+            if (!exists) return@write false
+            add(listOf(item))
+            update(from) { it.withoutPart(partId) }
+        }
+
     override suspend fun applyInspection(
         inspection: Inspection,
         others: List<Inspection>,

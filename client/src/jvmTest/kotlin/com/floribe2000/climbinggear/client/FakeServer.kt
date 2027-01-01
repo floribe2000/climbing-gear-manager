@@ -211,6 +211,8 @@ class FakeServer {
     fun item(id: String): GearItem? =
         changes[GearItem.ENTITY.name to id]?.record?.let { GearJson.decodeFromJsonElement(GearItem.serializer(), it) }
 
+    fun items(): List<GearItem> = records(GearItem.ENTITY, GearItem.serializer())
+
     fun materials(): List<Material> = records(Material.ENTITY, Material.serializer()).sortedBy { it.sortOrder }
 
     fun questions(): List<ChecklistQuestion> =

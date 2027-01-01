@@ -86,6 +86,7 @@ internal fun ItemDetailScreen(
     onDeleted: () -> Unit,
     onEdit: () -> Unit,
     onCopy: () -> Unit,
+    onSeparatePart: (partId: String) -> Unit,
     onCheck: () -> Unit,
     onOpenInspection: (inspectionId: String) -> Unit,
 ) {
@@ -118,7 +119,7 @@ internal fun ItemDetailScreen(
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     ItemDetails(row, state.kits, state.hasDuplicateTag, onCheck, onOpenInspection)
-                    PartList(row, viewModel.latestDate, viewModel::replacePart.takeIf { state.canEdit })
+                    PartList(row, viewModel.latestDate, state.canEdit, viewModel::replacePart, onSeparatePart)
                 }
             }
 

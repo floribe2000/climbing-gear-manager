@@ -41,6 +41,7 @@ data class ItemRoute(
 /**
  * @property id null to create a new item
  * @property copyOf id of the item whose general properties the new one gets
+ * @property partId the part of [copyOf] that becomes an item of its own, or null for a copy of the whole item
  * @property clubId the club that a new item belongs to, or null for the user. A copy belongs to the same owner as the
  * original.
  */
@@ -49,6 +50,7 @@ data class ItemRoute(
 data class ItemEditorRoute(
     val id: String? = null,
     val copyOf: String? = null,
+    val partId: String? = null,
     val clubId: String? = null,
 ) : InventoryRoutes
 
@@ -168,6 +170,7 @@ private fun ItemDetails(
     onDeleted = onDeleted,
     onEdit = { navigation.open(ItemEditorRoute(id)) },
     onCopy = { navigation.open(ItemEditorRoute(copyOf = id)) },
+    onSeparatePart = { navigation.open(ItemEditorRoute(copyOf = id, partId = it)) },
     onCheck = { navigation.open(CheckRoute(id)) },
     onOpenInspection = { navigation.open(InspectionRoute(it)) },
 )

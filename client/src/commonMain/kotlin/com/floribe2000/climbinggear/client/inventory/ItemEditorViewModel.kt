@@ -14,6 +14,7 @@ import com.floribe2000.climbinggear.client.gearconfig.api.MaterialQueries
 import com.floribe2000.climbinggear.client.inventory.api.ItemEditorRoute
 import com.floribe2000.climbinggear.contract.account.UserInfo
 import com.floribe2000.climbinggear.contract.gearconfig.Material
+import com.floribe2000.climbinggear.contract.inventory.GearItem
 import com.floribe2000.climbinggear.contract.inventory.allTagIds
 import com.floribe2000.climbinggear.core.GearJson
 import com.floribe2000.climbinggear.core.ownership.OwnerRef
@@ -35,7 +36,7 @@ import kotlin.time.Clock
  * @property duplicateTags those of [tagIds] that another item of the same owner already has. Allowed, but usually a
  * mistake.
  * @property partsWithDuplicateTag the ids of the parts whose tag is used more than once, like [duplicateTags]
- * @property isDeleted the item cannot be saved, because it was deleted on another device
+ * @property isDeleted the item cannot be saved, because it, or the part that becomes an item, is gone by now
  * @property materials those that can be chosen, null while loading
  */
 data class ItemEditorState(
@@ -58,7 +59,7 @@ data class ItemEditorState(
     fun materialOf(id: String?): Material? = materials?.find { it.id == id }
 }
 
-/** Creates one or several items, possibly as copies of another one, or edits an existing one. */
+/** Creates one or several items, possibly as copies of another one or from one of its parts, or edits an item. */
 class ItemEditorViewModel(
     route: ItemEditorRoute,
     private val repository: InventoryRepository,
@@ -73,6 +74,7 @@ class ItemEditorViewModel(
 ) : ViewModel(scope) {
     private val itemId = route.id
     private val sourceId = route.id ?: route.copyOf
+    private val partId = route.partId
     private val user = OwnerRef.user(user.id)
     private val newOwner = route.clubId?.let(OwnerRef::club) ?: this.user
 
@@ -134,22 +136,30 @@ class ItemEditorViewModel(
             repository.allItems().map { items ->
                 items
                     .filter { it.id != itemId }
-                    .groupBy(
-                        { it.owner },
-                        { it.allTagIds },
-                    ).mapValues { it.value.flatten().toSet() }
+                    // The part that becomes an item still belongs to the other one.
+                    .map { it.withoutPart(partId) }
+                    .groupBy { it.owner }
+                    .mapValues { (_, others) -> others.flatMap { it.allTagIds }.toSet() }
             }
         viewModelScope.launch {
             combine(otherTags, materials.materials(), engine.canEdit, ::Surroundings).collect { surroundings = it }
         }
         if (sourceId != null && editing == null) {
             viewModelScope.launch {
-                val source = engine.firstOf(repository.item(sourceId)) { isMissing = it }
-                val form = if (itemId == null) source.toFormOfCopy().withoutOldMaterial() else source.toForm()
-                editing = Editing(source.owner, form)
+                val forms = repository.item(sourceId).map { item -> item?.let { formOf(it) }?.let { item.owner to it } }
+                val (owner, form) = engine.firstOf(forms) { isMissing = it }
+                editing = Editing(owner, form)
             }
         }
     }
+
+    /** Null if the part does not exist any more. */
+    private suspend fun formOf(source: GearItem): ItemForm? =
+        when {
+            itemId != null -> source.toForm()
+            partId != null -> source.toFormOfPart(partId)
+            else -> source.toFormOfCopy().withoutOldMaterial()
+        }
 
     /** Archived materials are only for items that already have them, so the user has to choose another one. */
     private suspend fun ItemForm.withoutOldMaterial(): ItemForm {
@@ -202,6 +212,10 @@ class ItemEditorViewModel(
             return if (exists) listOf(itemId) else null
         }
         val items = editing.form.toNewItems(editing.owner, clock.now(), today.value)
+        if (partId != null && sourceId != null) {
+            val item = items.single()
+            return if (repository.separate(partId, from = sourceId, item)) listOf(item.id) else null
+        }
         repository.add(items)
         // The list has to show what was added, also if this page was opened without the list.
         inventories.choose(editing.owner.clubId)

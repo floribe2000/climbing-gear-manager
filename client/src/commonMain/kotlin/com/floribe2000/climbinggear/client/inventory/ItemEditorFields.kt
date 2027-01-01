@@ -55,11 +55,11 @@ internal const val MAX_NUMBER_LENGTH = 10
 
 internal typealias FormChange = ((ItemForm) -> ItemForm) -> Unit
 
-/** @param isNew offers to create several items at once */
+/** @param canCreateSeveral offers to create several items at once */
 @Composable
 internal fun IdentityFields(
     state: ItemEditorState,
-    isNew: Boolean,
+    canCreateSeveral: Boolean,
     onChange: FormChange,
 ) {
     val form = state.form
@@ -71,7 +71,7 @@ internal fun IdentityFields(
         error = tagError(state.errors),
         hint = tagHint(state),
     )
-    if (isNew) {
+    if (canCreateSeveral) {
         FormTextField(
             label = stringResource(Res.string.inventory_count),
             value = form.count,
