@@ -115,14 +115,17 @@ private class FakeReminders {
     /** What the user is told by one run of the daily job. */
     suspend fun run(container: AppContainer): List<Notice> {
         shown.clear()
+        ofSignedInUser(container).remind()
+        return shown.toList()
+    }
+
+    /** Waits for the login. */
+    suspend fun ofSignedInUser(container: AppContainer): DueReminders =
         container.userSession
             .filterNotNull()
             .first()
             .koin.koin
-            .get<DueReminders>()
-            .remind()
-        return shown.toList()
-    }
+            .get()
 }
 
 /** An item whose check is or was due in so many days. */
@@ -252,8 +255,11 @@ class RemindersSpec :
             val reminders = FakeReminders()
             server.put(itemDueIn(-3, "A1"))
             inBackground(server, reminders) { container, session ->
+                // Before the user signs out, because the first synchronisation can already lead to that.
+                val dueReminders = reminders.ofSignedInUser(container)
                 server.beforeAnswer = { session.logout() }
-                reminders.run(container).shouldBeEmpty()
+                dueReminders.remind()
+                reminders.shown.shouldBeEmpty()
             }
         }
 
