@@ -342,7 +342,7 @@
     <string name="reminders_check_due_soon_on">The next check is due on %1$s.</string>
     <string name="reminders_check_overdue_on">The check was due on %1$s.</string>
     <string name="reminders_hint">In the morning, when a check or a replacement comes close and when it is overdue. Applies only to this device.</string>
-    <string name="reminders_notice_title">Your gear needs attention</string>
+    <string name="reminders_notice_title">Gear needs attention</string>
     <string name="reminders_open_settings">Open system settings</string>
     <string name="reminders_retire_due_on">Too old since %1$s. Please replace it.</string>
     <string name="reminders_retire_due_soon_on">Has to be replaced by %1$s.</string>

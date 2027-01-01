@@ -170,6 +170,7 @@ climbing-gear/
     …client.export              #   JSON export use case + share/download actual
     …client.clubs               #   entities/DAO, sync handlers, inventory switcher, admin page
     …client.dashboard           #   due-items home screen (reads inventory via its public API)
+    …client.reminders           #   daily notification about due items, androidMain: WorkManager job, switch, notification
     …client.core                #   drivers, HttpClient, SyncEngine + registry,
                                 #   navigation contracts, design system/theme, string resources
     …client.shell               #   composition root, exempt from the slice rules: AppDatabase (@Database listing
@@ -652,7 +653,7 @@ Architecture: screen `ViewModel` (androidx lifecycle multiplatform) with `StateF
 Navigation Compose (multiplatform) with type-safe routes, each slice exposing its route
 objects in `api` and a `NavGraphBuilder.<slice>Graph()` extension that the app shell calls;
 every route has a stable deep link (`https://gear.floribe2000.com/app/items/<id>`,
-`/app/dashboard?status=OVERDUE`, Android intent filter for the same paths plus
+`/app/dashboard?status=CHECK_OVERDUE`, Android intent filter for the same paths plus
 `climbinggear://…`) so future notifications and shared links can open a screen directly. Today the web app has addresses for its screens, as
 `/app/#item/<id>`, and the reminders on Android use `climbinggear://item/<id>` and
 `climbinggear://dashboard?status=CHECK_OVERDUE&club=<id>` (both parameters are optional). They are only sent to the app
@@ -1023,7 +1024,7 @@ existing Grafana ◀── datasources: Prometheus/Mimir, Tempo, Loki (provision
 | `server.<slice>` / `server.core` | Kotest + Ktor `testApplication`, Testcontainers Postgres via `kotest-extensions-testcontainers` (one container per test run), JWT test issuer (RSA key pair, in-test JWKS endpoint) | Per slice: routes, tables, sync handler. Core: auth/role gating, CSRF content-type guard (415), sync push/pull semantics (idempotency, tombstones, pagination, OVERWROTE_NEWER), cross-user isolation, Flyway migrations from empty DB |
 | `deploy` | Compose-based integration job (Traefik + Keycloak + oauth2-proxy + Valkey + Postgres + server + otel-lgtm) run in CI on `main` and release tags; `kustomize build` + `kubeconform` for every overlay and the observability kustomization on each PR | Browser-style session through the forwardAuth middleware: login redirect, `/api/*` returns 401 without session, bearer token passes through, sign-out clears the session; after one authenticated `/sync/pull`, Tempo's API returns a trace for `gear-server` and Loki returns a log line carrying the same `trace_id`; manifests are valid |
 | Logging/telemetry (server) | Kotest with an in-memory OTel SDK (`opentelemetry-sdk-testing`) and a Logback `ListAppender` | `Slf4jLogWriter` maps every Kermit severity to the right SLF4J level, honours `isXxxEnabled` (lambda not evaluated when off) and forwards throwables; sync handlers emit the documented spans/metrics with the right attributes; `traced` keeps a child span's parent across `delay()` and a `withContext(Dispatchers.IO)` switch (regression test for coroutine context loss); log lines for a request contain `callId` and `userId` but never e-mail, notes or payload; MDC is cleared after the call |
-| `app/android` | Instrumented smoke test (app launches, list renders); scanner `candidatesFromOcr` is pure and tested in `contract.inventory` | |
+| `app/android` | Instrumented smoke test (app launches, list renders), reminders (job, notification, page that opens); scanner `candidatesFromOcr` is pure and tested in `contract.inventory` | |
 | `app/web` | wasmJs unit tests for the web `AuthSession` (401 → SignedOut, redirect URL building) live in `client.account`; manual smoke checklist in `docs/testing.md` (Compose canvas is not Playwright-friendly) | |
 | CI | GitHub Actions, fully specified in `docs/CI.md`: `quick` profile (lint + all unit tests) on branch pushes, `full` profile (plus Android/web/server builds, Docker image, compose integration with Tempo/Loki checks, emulator tests when Android code changed) on PRs and `main`; `main` publishes `edge`, rolls staging via the overlay and uploads the signed AAB to the Play internal testing track via Gradle Play Publisher authenticated through GCP workload identity (OIDC, no key); `release.yml` on `v*` tags publishes versioned image + signed APK, uploads to Play internal, GitHub Release, rolls staging and opens the prod promotion PR; `nightly.yml` runs the slow suite and dependency audits | |
 
@@ -1185,7 +1186,8 @@ synchronised data.
 - New slice `reminders` with `client.reminders`. Android only, because the browser cannot schedule anything itself. The web
   app gets no banner of its own: its first page is the dashboard, which already shows what is due.
 - It reminds of checks and of the day on which an item has to be replaced, both when they come close and when they have
-  passed. An item that must not be used anyway leads to no reminder.
+  passed. An item that must not be used anyway leads to no reminder. An item has one status (§4.4), so a
+  replacement that comes close is only mentioned after an overdue check.
 - A daily `WorkManager` job asks `ItemStatuses` for the local replica, which respects the due-soon window, and posts a
   notification ("1 check overdue, 3 checks due soon"). It opens the dashboard, filtered if all items have the same status,
   or the item when it is a single one. This needs a status in the route of the dashboard, and addresses that Android can
@@ -1193,16 +1195,19 @@ synchronised data.
 - The job runs around 9:00 in the time zone of the device and plans the next run itself, because the time of a periodic job
   otherwise moves a little every day. Android may delay it.
 - It synchronises first, for at most 30 seconds, because the gear may have been checked on another device. Works
-  offline, with what the phone knows. Before the first complete synchronisation there are no reminders, because
-  inspections arrive after the items and everything could look overdue.
+  offline, with what the phone knows. Before the first complete synchronisation of the user's own gear or of a club there
+  are no reminders about it, because inspections arrive after the items and everything could look overdue.
 - Clubs: every member is reminded of the gear of the club as well, with a separate notification per inventory.
 - Everything is mentioned once per status and date: when it comes close, and again when it has passed. A notification lists
-  everything that is due, not only what is new, because it replaces the previous one. It disappears when nothing is due
-  any more, and when the user signs out.
+  everything that is due, not only what is new, because it replaces the previous one. One that is still visible is
+  updated silently by the next daily run, and removed if nothing is due any more.
+- Turning reminders off, signing out and a change of the user remove the notifications and forget what was mentioned.
+- A touched reminder about several items replaces the dashboard. If another page than a main page is open, it opens above
+  that one, because an editor could contain changes that were not saved.
 - The notification permission of Android 13 and later is asked for when the user switches reminders on, not at the first
   start. If notifications are off, the account page says so and leads to the system settings, and nothing counts as
   mentioned.
-- The switch, and what each user was reminded of, are only stored on the device, not in `UserSettings`. The switch applies
+- The switch, and what the user was reminded of, are only stored on the device, not in `UserSettings`. The switch applies
   to the device, whoever is signed in.
 - Tests: which items lead to a reminder, and that the same state does not remind every day, as pure functions; the job with
   `WorkManagerTestInitHelper`.
@@ -1306,7 +1311,7 @@ Needs only the item editor of M4, so it can be moved forward.
       digest vs immediate, quiet hours) editable in Settings and synced like any entity.
   - **Prepared in v1** so M5a and R2 are additive: `UserSettings` is a synced entity with
     `dueSoonWindowDays`, `timezone` and `locale` (server needs them for R2); every screen has a
-    stable deep-link route (`/app/items/<id>`, `/app/dashboard?status=OVERDUE`, Android
+    stable deep-link route (`/app/items/<id>`, `/app/dashboard?status=CHECK_OVERDUE`, Android
     `climbinggear://…`); the due computation is a reusable `api` query
     (`ItemStatuses` in `inventory.api`: every item with its status and dates, for the day and the due-soon window of
     the user) rather than screen-local code.

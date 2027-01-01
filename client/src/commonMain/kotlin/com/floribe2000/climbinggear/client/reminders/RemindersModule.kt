@@ -8,7 +8,7 @@ fun remindersModule(platform: ReminderPlatform?) =
         if (platform != null) {
             single { platform.switch }
             single {
-                DueReminders(get(), get(), get(), get(), get(), platform.memory, platform.notifications, get())
+                DueReminders(get(), get(), get(), get(), platform.memory, platform.notifications, get())
             }
         }
     }

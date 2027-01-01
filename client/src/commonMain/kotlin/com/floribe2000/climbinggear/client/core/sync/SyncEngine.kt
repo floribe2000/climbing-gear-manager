@@ -122,11 +122,13 @@ class SyncEngine(
         requests.trySend(Unit)
     }
 
-    /** Like [requestSync], but returns after the attempt has ended, whether it worked or not. */
+    /** Like [requestSync], but returns after an attempt that started now has ended, whether it worked or not. */
     suspend fun sync() {
-        val before = progress.value.attempts
+        val before = progress.value
+        // The one that is running may have asked the server already.
+        val enough = before.attempts + if (before.isSyncing) 2 else 1
         requestSync()
-        progress.first { it.attempts > before }
+        progress.first { it.attempts >= enough }
     }
 
     private suspend fun run(): Unit =

@@ -31,6 +31,14 @@ class ReminderJob(
             .enqueueUniquePeriodicWork(NAME, ExistingPeriodicWorkPolicy.UPDATE, request)
     }
 
+    /**
+     * Call it at every start of the app. If the user or a battery saver has forced the app to stop, Android has
+     * forgotten the job, and WorkManager plans it again as soon as it starts.
+     */
+    fun restore() {
+        WorkManager.getInstance(context)
+    }
+
     fun cancel() {
         WorkManager.getInstance(context).cancelUniqueWork(NAME)
     }

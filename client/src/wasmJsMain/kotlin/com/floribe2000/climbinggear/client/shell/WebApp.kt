@@ -71,10 +71,12 @@ class WebApp(
         val hash = window.location.hash.removePrefix("#")
         try {
             val route = decodeURIComponent(hash)
-            if (route.isEmpty()) return
-            // The start page is replaced, so that it is not there twice.
-            val isStartPage = route.substringBefore('?') == currentDestination?.route?.substringBefore('?')
-            navigate(route) { if (isStartPage) popUpTo<DashboardRoute> { inclusive = true } }
+            val startPage = currentDestination?.route?.substringBefore('?')
+            // The start page is already open. With a status it is replaced, so that it is not there twice.
+            val isOtherStartPage = route.startsWith("$startPage?")
+            if (route.isNotEmpty() && route != startPage) {
+                navigate(route) { if (isOtherStartPage) popUpTo<DashboardRoute> { inclusive = true } }
+            }
         } catch (malformed: JsException) {
             log.i { "The address is malformed: ${malformed::class.simpleName}" }
         } catch (unknown: IllegalArgumentException) {

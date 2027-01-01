@@ -9,10 +9,12 @@ import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.test.waitUntilDoesNotExist
 import androidx.navigation.NavController
 import com.floribe2000.climbinggear.client.FakeServer
+import com.floribe2000.climbinggear.client.account.api.AuthState
 import com.floribe2000.climbinggear.client.gearItem
 import com.floribe2000.climbinggear.client.inspection
 import com.floribe2000.climbinggear.client.inventory.api.ItemEditorRoute
 import com.floribe2000.climbinggear.client.material
+import com.floribe2000.climbinggear.client.reminders.DailyReminder
 import com.floribe2000.climbinggear.client.reminders.DueReminders
 import com.floribe2000.climbinggear.client.reminders.Notice
 import com.floribe2000.climbinggear.client.reminders.Reminder
@@ -37,6 +39,7 @@ import com.floribe2000.climbinggear.client.resources.reminders_blocked
 import com.floribe2000.climbinggear.client.resources.reminders_open_settings
 import com.floribe2000.climbinggear.client.resources.reminders_switch
 import com.floribe2000.climbinggear.client.testUser
+import com.floribe2000.climbinggear.contract.account.UserInfo
 import com.floribe2000.climbinggear.contract.gearconfig.Material
 import com.floribe2000.climbinggear.contract.inventory.Condition
 import com.floribe2000.climbinggear.contract.inventory.DerivedStatus
@@ -47,6 +50,7 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -57,16 +61,19 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.TimeZone
 import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.minus
 import kotlinx.datetime.todayIn
 import kotlin.time.Clock
+import kotlin.time.Instant
 
 /** A phone that only remembers what it would do. */
 private class FakeReminders {
     val shown = mutableListOf<Notice>()
     val kept = mutableListOf<Set<String?>>()
-    val memory = mutableMapOf<String, Set<Reminder>>()
+    var memory = emptySet<Reminder>()
+    val updated = mutableListOf<Notice>()
     val switchState = MutableStateFlow(ReminderSwitchState())
     var settingsOpened = 0
 
@@ -84,19 +91,19 @@ private class FakeReminders {
                 },
             memory =
                 object : ReminderMemory {
-                    override fun load(userId: String) = memory[userId].orEmpty()
+                    override fun load() = memory
 
-                    override fun save(
-                        userId: String,
-                        reminders: Set<Reminder>,
-                    ) {
-                        memory[userId] = reminders
+                    override fun save(reminders: Set<Reminder>) {
+                        memory = reminders
                     }
                 },
             notifications =
                 object : ReminderNotifications {
-                    override suspend fun show(notice: Notice) {
-                        shown += notice
+                    override suspend fun show(
+                        notice: Notice,
+                        isNews: Boolean,
+                    ) {
+                        (if (isNews) shown else updated) += notice
                     }
 
                     override fun keepOnly(clubIds: Set<String?>) {
@@ -169,9 +176,14 @@ class RemindersSpec :
                 notice.target shouldBe ReminderTarget.Dashboard()
                 reminders.run(container).shouldBeEmpty()
 
+                // A notification that is still visible changes without a sound.
+                server.put(itemDueIn(100, "A3"))
+                reminders.run(container).shouldBeEmpty()
+                reminders.updated.last().text shouldBe "1 check overdue, 1 check due soon"
+
                 // Something new brings the rest with it, because it replaces the notification.
                 server.put(itemDueIn(-1, "A4"))
-                reminders.run(container).single().text shouldBe "2 checks overdue, 2 checks due soon"
+                reminders.run(container).single().text shouldBe "2 checks overdue, 1 check due soon"
             }
         }
 
@@ -214,7 +226,7 @@ class RemindersSpec :
                 server.isOnline = true
                 reminders.run(container).size shouldBe 1
                 server.isOnline = false
-                reminders.memory.clear()
+                reminders.memory = emptySet()
                 reminders.run(container).size shouldBe 1
             }
         }
@@ -243,6 +255,76 @@ class RemindersSpec :
                 server.beforeAnswer = { session.logout() }
                 reminders.run(container).shouldBeEmpty()
             }
+        }
+
+        test("a club whose gear has not arrived completely leads to no reminder") {
+            val server = FakeServer()
+            val reminders = FakeReminders()
+            server.put(itemDueIn(-3, "A1"))
+            inBackground(server, reminders) { container, _ ->
+                reminders.run(container).size shouldBe 1
+
+                server.addClub("club", name = "Alpine club")
+                server.join("club")
+                server.put(itemDueIn(-3, "S1", OwnerRef.club("club")))
+                server.put(itemDueIn(-3, "S2", OwnerRef.club("club")))
+                server.pageSize = 2
+                server.beforeAnswer = { if (server.clubsPulledSince.size == 1) server.isOnline = false }
+                reminders.run(container).shouldBeEmpty()
+                reminders.kept.last() shouldBe setOf(null)
+
+                server.beforeAnswer = {}
+                server.isOnline = true
+                reminders.run(container).single().clubName shouldBe "Alpine club"
+            }
+        }
+
+        test("the next user neither sees reminders of the last one nor the page that one wanted to open") {
+            val server = FakeServer()
+            val reminders = FakeReminders()
+            server.put(itemDueIn(-3, "A1"))
+            inBackground(server, reminders) { container, session ->
+                reminders.run(container)
+                container.open(ReminderTarget.Dashboard().address)
+                val before = container.userSession.value
+                session.state.value = AuthState.SignedIn(UserInfo(Ids.new(), "ben"))
+                container.userSession.first { it != null && it !== before }
+                reminders.kept.last().shouldBeEmpty()
+                reminders.memory.shouldBeEmpty()
+                container.requestedPage.value shouldBe null
+            }
+        }
+
+        test("the daily run plans the next one and only looks for gear if it makes sense") {
+            val noon = Instant.parse("2026-06-15T12:00:00Z")
+
+            suspend fun run(
+                state: ReminderSwitchState,
+                now: Instant = noon,
+            ): List<String> {
+                val reminders = FakeReminders()
+                val steps = mutableListOf<String>()
+                reminders.switchState.value = state
+                DailyReminder(
+                    reminders.platform.switch,
+                    planNext = { steps += "plan" },
+                    awaitUser = {
+                        steps += "look"
+                        throw CancellationException()
+                    },
+                    clock =
+                        object : Clock {
+                            override fun now() = now
+                        },
+                    zone = { TimeZone.UTC },
+                ).let { daily -> runCatching { daily.run() } }
+                return steps
+            }
+            run(ReminderSwitchState(isOn = false)).shouldBeEmpty()
+            run(ReminderSwitchState(isOn = true)) shouldBe listOf("plan", "look")
+            run(ReminderSwitchState(isOn = true, isBlocked = true)) shouldBe listOf("plan")
+            // After a journey to the west.
+            run(ReminderSwitchState(isOn = true), now = Instant.parse("2026-06-15T03:00:00Z")) shouldBe listOf("plan")
         }
 
         test("the switch is part of the account page and says if the system hides notifications") {

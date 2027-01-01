@@ -31,7 +31,11 @@ class AppContainer(
                     val previous = currentSession.value
                     currentSession.value = null
                     // First the old one, because the same user may come back and needs the same database file.
-                    previous?.close()
+                    if (previous != null) {
+                        previous.close()
+                        currentRequest.value = null
+                        platform.reminders?.forgetEverything()
+                    }
                     currentSession.value = user?.let { UserSession(it, number = ++sessions, platform) }
                 }
         }

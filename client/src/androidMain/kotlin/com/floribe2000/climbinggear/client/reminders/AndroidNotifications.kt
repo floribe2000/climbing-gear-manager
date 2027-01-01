@@ -28,15 +28,23 @@ class AndroidNotifications(
 
     // The daily job checks first whether notifications are blocked, and without the permission nothing happens here.
     @SuppressLint("MissingPermission")
-    override suspend fun show(notice: Notice) {
+    override suspend fun show(
+        notice: Notice,
+        isNews: Boolean,
+    ) {
+        val tag = notice.clubId ?: OWN
+        if (!isNews && manager.activeNotifications.none { it.id == ID && it.tag == tag }) return
         val name = getString(Res.string.reminders_channel)
         manager.createNotificationChannel(
             NotificationChannel(CHANNEL, name, NotificationManager.IMPORTANCE_DEFAULT),
         )
-        manager.notify(notice.clubId ?: OWN, ID, build(notice))
+        manager.notify(tag, ID, build(notice, isNews))
     }
 
-    private fun build(notice: Notice): Notification =
+    private fun build(
+        notice: Notice,
+        isNews: Boolean,
+    ): Notification =
         NotificationCompat
             .Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.reminders_notification)
@@ -46,6 +54,7 @@ class AndroidNotifications(
             .setSubText(notice.clubName)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setAutoCancel(true)
+            .setOnlyAlertOnce(!isNews)
             .setContentIntent(open(notice.target.address))
             .build()
 

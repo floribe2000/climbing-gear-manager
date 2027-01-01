@@ -8,7 +8,13 @@ class ReminderPlatform(
     val switch: ReminderSwitch,
     val memory: ReminderMemory,
     val notifications: ReminderNotifications,
-)
+) {
+    /** Call it when the user changes, who must not see what somebody else has to check. */
+    fun forgetEverything() {
+        notifications.keepOnly(emptySet())
+        memory.save(emptySet())
+    }
+}
 
 /**
  * @property isOn what the user has chosen on this device
@@ -30,14 +36,11 @@ interface ReminderSwitch {
     fun openSystemSettings()
 }
 
-/** Remembers on this device what every user has been told. */
+/** Remembers on this device what the signed-in user has been told. */
 interface ReminderMemory {
-    fun load(userId: String): Set<Reminder>
+    fun load(): Set<Reminder>
 
-    fun save(
-        userId: String,
-        reminders: Set<Reminder>,
-    )
+    fun save(reminders: Set<Reminder>)
 }
 
 /**
@@ -54,8 +57,15 @@ data class Notice(
 )
 
 interface ReminderNotifications {
-    /** Replaces the previous notification about the same inventory. */
-    suspend fun show(notice: Notice)
+    /**
+     * Replaces the previous notification about the same inventory.
+     *
+     * @param isNews if false, the user is not disturbed: only a notification that is still visible changes
+     */
+    suspend fun show(
+        notice: Notice,
+        isNews: Boolean,
+    )
 
     /** Removes all notifications except those about the inventories of these clubs, or the user's own one for null. */
     fun keepOnly(clubIds: Set<String?>)

@@ -52,6 +52,12 @@ internal fun Set<Reminder>.stillValid(items: List<ItemWithStatus>): Set<Reminder
 /** Late enough not to wake anybody up, and early enough to take care of it on the same day. */
 private val timeOfDay = LocalTime(hour = 9, minute = 0)
 
+/** The user may have travelled to another time zone since the run was planned. */
+internal fun isTooEarly(
+    now: Instant,
+    zone: TimeZone,
+): Boolean = now.toLocalDateTime(zone).time < timeOfDay
+
 /** When to look for due items the next time. */
 internal fun nextReminderTime(
     now: Instant,

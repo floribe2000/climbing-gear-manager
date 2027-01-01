@@ -342,7 +342,7 @@
     <string name="reminders_check_due_soon_on">Die nächste Prüfung steht am %1$s an.</string>
     <string name="reminders_check_overdue_on">Die Prüfung war am %1$s fällig.</string>
     <string name="reminders_hint">Morgens, wenn eine Prüfung oder ein Austausch näher rückt und wenn etwas überfällig ist. Gilt nur für dieses Gerät.</string>
-    <string name="reminders_notice_title">Deine Ausrüstung braucht Aufmerksamkeit</string>
+    <string name="reminders_notice_title">Ausrüstung braucht Aufmerksamkeit</string>
     <string name="reminders_open_settings">Systemeinstellungen öffnen</string>
     <string name="reminders_retire_due_on">Zu alt seit %1$s. Bitte ersetzen.</string>
     <string name="reminders_retire_due_soon_on">Muss bis %1$s ersetzt werden.</string>

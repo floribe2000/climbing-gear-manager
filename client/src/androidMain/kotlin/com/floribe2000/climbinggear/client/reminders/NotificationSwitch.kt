@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.update
 class NotificationSwitch(
     private val context: Context,
     private val notifications: AndroidNotifications,
+    private val memory: ReminderMemory,
     private val job: ReminderJob,
 ) : ReminderSwitch {
     private val preferences = context.getSharedPreferences("reminders", Context.MODE_PRIVATE)
@@ -30,6 +31,7 @@ class NotificationSwitch(
 
     init {
         refresh()
+        if (state.value.isOn) job.restore()
     }
 
     /** Call it in `onCreate` of the activity, which is needed to ask for the permission. */
@@ -59,7 +61,9 @@ class NotificationSwitch(
             }
         } else {
             job.cancel()
+            // Turned on again, the user gets a complete overview the next morning.
             notifications.keepOnly(emptySet())
+            memory.save(emptySet())
         }
     }
 

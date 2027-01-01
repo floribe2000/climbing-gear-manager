@@ -70,12 +70,20 @@ class RemindersTest {
 
     @Test
     fun theSwitchStartsAndStopsTheDailyJob() {
-        val switch = NotificationSwitch(context, notifications, ReminderJob(context))
+        val switch =
+            NotificationSwitch(context, notifications, PreferencesReminderMemory(context), ReminderJob(context))
 
         switch.change(isOn = true)
         assertEquals(WorkInfo.State.ENQUEUED, job.state)
         assertTrue(job.nextScheduleTimeMillis > System.currentTimeMillis())
-        assertTrue(NotificationSwitch(context, notifications, ReminderJob(context)).state.value.isOn)
+        assertTrue(
+            NotificationSwitch(
+                context,
+                notifications,
+                PreferencesReminderMemory(context),
+                ReminderJob(context),
+            ).state.value.isOn,
+        )
 
         switch.change(isOn = false)
         assertEquals(WorkInfo.State.CANCELLED, job.state)
@@ -100,15 +108,23 @@ class RemindersTest {
         val clubId = Ids.new()
         val own = Notice(null, null, "Your gear", "1 check overdue", ReminderTarget.Dashboard())
         runBlocking {
-            notifications.show(own)
-            notifications.show(own.copy(text = "2 checks overdue"))
+            notifications.show(own, isNews = false)
+            notifications.show(own, isNews = true)
+            awaitNotifications(1)
+            notifications.show(own.copy(text = "2 checks overdue"), isNews = false)
             notifications.show(
                 own.copy(clubId = clubId, clubName = "Alpine club", target = ReminderTarget.Item(clubId)),
+                isNews = true,
             )
         }
         awaitNotifications(2)
-        val texts = manager.activeNotifications.map { it.notification.extras.getString("android.text") }
-        assertEquals(setOf("1 check overdue", "2 checks overdue"), texts.toSet())
+        val texts =
+            manager.activeNotifications.map {
+                it.notification.extras
+                    .getString("android.text")
+                    .orEmpty()
+            }
+        assertEquals(listOf("1 check overdue", "2 checks overdue"), texts.sorted())
 
         notifications.keepOnly(setOf(clubId))
         awaitNotifications(1)
@@ -125,10 +141,10 @@ class RemindersTest {
     @Test
     fun whatTheUserWasToldSurvivesARestart() {
         val told = setOf(Reminder(Ids.new(), DerivedStatus.CHECK_OVERDUE, LocalDate(2027, 1, 1)))
-        PreferencesReminderMemory(context).save("u1", told)
+        PreferencesReminderMemory(context).save(told)
 
-        assertEquals(told, PreferencesReminderMemory(context).load("u1"))
-        assertEquals(emptySet<Reminder>(), PreferencesReminderMemory(context).load("u2"))
+        assertEquals(told, PreferencesReminderMemory(context).load())
+        PreferencesReminderMemory(context).save(emptySet())
     }
 
     /** The app is signed out here, so the page stays requested. */
