@@ -60,6 +60,8 @@ class GearItemSyncSpec :
                                     name = "Seilende ✂",
                                     category = Category.SLING,
                                     materialId = ALUMINIUM,
+                                    tagId = "S 1",
+                                    manufacturerSerial = "22B 0001",
                                     manufactureDate = LocalDate(2022, 1, 1),
                                     firstUseDate = LocalDate(2022, 2, 1),
                                     maxLifetimeFromManufactureDaysOverride = 500,

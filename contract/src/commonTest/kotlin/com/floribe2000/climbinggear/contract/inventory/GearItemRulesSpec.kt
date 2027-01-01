@@ -17,7 +17,10 @@ class GearItemRulesSpec :
 
         test("a complete item has no problems") {
             GearItemRules.problems(carabiner, today) shouldBe emptySet()
-            GearItemRules.problems(carabiner.copy(parts = List(10) { sling.copy(id = Ids.new()) }), today) shouldBe
+            GearItemRules.problems(
+                carabiner.copy(parts = List(10) { sling.copy(id = Ids.new(), tagId = "A$it") }),
+                today,
+            ) shouldBe
                 emptySet()
         }
 
@@ -57,6 +60,9 @@ class GearItemRulesSpec :
                 GearItemProblem.DATE_IN_FUTURE to withPart(sling.copy(firstUseDate = date("2062-06-01"))),
                 GearItemProblem.TEXT_TOO_LONG to withPart(sling.copy(name = "x".repeat(201))),
                 GearItemProblem.TEXT_TOO_LONG to withPart(sling.copy(notes = "x".repeat(1_001))),
+                GearItemProblem.TEXT_TOO_LONG to withPart(sling.copy(manufacturerSerial = "1".repeat(201))),
+                GearItemProblem.INVALID_TAG_ID to withPart(sling.copy(tagId = "")),
+                GearItemProblem.INVALID_TAG_ID to withPart(sling.copy(tagId = "a12")),
                 GearItemProblem.INVALID_PARTS to withPart(sling.copy(name = " ")),
                 GearItemProblem.INVALID_PARTS to carabiner.copy(parts = listOf(sling, sling)),
                 GearItemProblem.INVALID_PARTS to carabiner.copy(parts = List(11) { sling.copy(id = Ids.new()) }),
