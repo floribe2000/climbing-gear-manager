@@ -39,7 +39,7 @@ implemented so far.
 | Scanning | Android only: camera + on-device OCR (ML Kit Text Recognition), tags are plain printed text, not QR/barcode. Desktop: typed ID / search. Also reads the manufacturer's Data Matrix and QR codes for the serial number (§11, M6) |
 | Config | Categories fixed in code. Materials (intervals, lifetimes) and checklist questions are global, admin-editable data with seeded defaults |
 | Lifetime | Track manufacture date + per-material max lifetime from v1 |
-| Gear made of several parts | Requested 2026-12-30: an item can list parts with their own material and dates, for example the sling of a belay device. The earliest retire-by date counts. Tag, condition and checks belong to the whole item (§4.3, M5b) |
+| Gear made of several parts | Requested 2026-12-30: an item can list parts with their own material and dates, for example the sling of a belay device. The earliest retire-by date counts. Condition and checks belong to the whole item (§4.3, M5b) |
 | Photos | Not in v1; schema keeps room for attachments |
 | Languages | English (default) + German via Compose resources |
 | Repo / CI | GitHub + GitHub Actions, images to GHCR; every `main` build goes to the Play Store internal testing track (workload identity auth), releases are tagged |
@@ -371,16 +371,18 @@ assisted-braking device with a metal body, a textile sling and a carabiner that 
 
 - The item's own material, dates and lifetime describe the main body and **always count**. Parts are what else belongs
   to it. An item without parts works as before.
-- What decides is independence, not the tag: a piece that is ever used, checked or retired apart from the rest is an
-  item (and belongs into a kit), everything else is a part. A part never gets a condition, checks, a history or an owner of
-  its own. Otherwise it would become a second, incomplete kind of item.
+- What decides is independence, not the tag: a piece that is also used elsewhere, is checked on its own, or is kept
+  when the rest is retired, is an item (and belongs into a kit). A piece that is only replaced in its place is a part,
+  such as the sling of a belay device. If this changes later, a part can become an item (§6.4). A part never gets a
+  condition, checks, a history or an owner of its own. Otherwise it would become a second, incomplete kind of item.
 - A part can have a tag ID and a serial number of its own, for example the carabiner that stays with a belay device. The
   search finds the item by them, and the warning about a tag that is used twice looks at them as well. They have to be
   in the first release, because fields of `GearPart` are hard to add later (see below).
 - Simple mixed gear, such as a quickdraw, does not need parts: the item's own lifetime is enough, and the questions of
   its category already cover the sling and both carabiners.
-- Replacing a part means entering the new part's dates. The item keeps its tag and its history. The condition does not
-  change by itself: after a repair a new check decides, as for any other item.
+- Replacing a part means entering what is known about the new one: dates, tag and serial number. The item keeps its
+  tag and its history. The condition does not change by itself: after a repair a new check decides, as for any other
+  item.
 - `parts` is one field of the item (server: `JSONB`, client: JSON column), so the last change of the list wins as a
   whole (§6.2).
 - Parts follow the same validation as the item: valid ids that are unique within the item, no dates in the future,
@@ -689,7 +691,7 @@ Screens (v1), grouped by owning slice:
    section comes from the `export` slice. The export is a file with all gear of the chosen inventory (item 11) on the device, including changes that are not
    synchronised yet: Android opens the share sheet, a browser downloads it. It is offered after the first synchronisation,
    because before that it could be incomplete.
-2. **Items list** (`inventory`) – search (tag ID, brand, model, name, and the serial number for words of 4 or more characters), filter by category /
+2. **Items list** (`inventory`) – search (tag ID, brand, model, name, and the serial number for words of 4 or more characters, also the tags and serial numbers of parts), filter by category /
    kit / status, sort by natural tag order or next-check date; group toggle "by model".
    Status chip per row.
 3. **Item detail** (`inventory`) – all fields, computed next check / retire-by, kits;
@@ -708,21 +710,26 @@ Screens (v1), grouped by owning slice:
    the section also offers "Turn the current entry into a part", because an entry made before parts existed usually
    describes its fastest-ageing part. This creates a part with the item's material, dates and lifetime, lets the user
    name it, and asks for the material, manufacture date and lifetime of the main body. Bulk create gives every new item
-   the same parts. Copy takes over the parts without their tags, serial numbers, dates and notes.
+   the same parts, but without their tags and serial numbers, which are hidden meanwhile. Copy takes over the parts
+   without their tags, serial numbers, dates and notes.
    The item detail lists the parts with their retire-by dates and offers "Replace part", which asks for the new dates and
-   shows the notes, because they may only be true for the old part. The new part gets an id of its own.
+   the serial number, and shows the tag and the notes, because they may only be true for the old part. The new part gets
+   an id of its own.
    "Make it its own item" opens the editor for a new item with everything that is known about the part, and asks for a
-   tag. Saving adds the item and removes the part in one step. The item keeps the id of the part, so that earlier
-   checks can still be assigned to it. It needs a first check, because those stay with the item it belonged to.
+   tag. It starts with the condition and the check interval of the whole item, or as damaged if that is retired, until
+   a check says otherwise. Earlier checks and kits stay with the item it belonged to, and the editor says so. Without a
+   check, the next one counts from the first use, as for any other new item. Saving adds the item and removes the part,
+   on the device in one step. The server gets two changes, the new item first. If another device changes the list of
+   parts at the same time, the later list wins, so the part can come back and has to be removed again.
 5. **Kits** (`inventory`) – list, editor (multi-select items, with search and "select all shown"), kit detail. List and
    detail show the most urgent status of the items. Retired items only count if there are no others, and can only be added
    while they are not retired. Changes that
    arrive from another device while the editor is open are kept. If two devices change the items without having
    synchronised in between, the later list wins (§6.2).
-6. **Inspection session** (`inspections`, main page "Checks") – the page lists the sessions of the chosen inventory, those
-   that can be continued first. Starting one: title, notes, and the items, found by search, kit, category or "check due"
-   (overdue, due soon, or unknown because of a missing date). Retired items are not offered, nor are
-   those with a condition that only a newer app knows.
+6. **Inspection session** (`inspections`, main page "Checks") – the page lists the sessions of the chosen inventory,
+   those that can be continued first. Starting one: title, notes, and the items, found by search, kit, category or
+   "check due" (overdue, due soon, or not known for sure because of a missing date or material). Retired items are not
+   offered, nor are those with a condition that only a newer app knows.
    Then item by item, identical ones after each other: category questions, outcome (auto from answers, editable),
    resulting condition, notes. As long as nothing has been entered, an item can be skipped. It comes again at the end.
    "Use the answers of A1" takes over what was chosen for the last item of the same model, but no numbers and texts,
@@ -1234,6 +1241,8 @@ synchronised data.
 Needs only the item editor of M4, so it can be moved forward.
 - `contract.inventory`: `GearPart`, validation, `CheckRules` per component (§4.3, §4.4). `server.inventory` and
   `client.inventory`: one new column each, empty for existing items; editor, item detail and dashboard show parts (§6.4).
+- A part can have a tag and a serial number, which the search and the warning about double tags know, and it can become
+  an item of its own (added 2027-01-01).
 - `contract.export`: the export also contains the materials of the parts, not only those of the items.
 - Release in two steps, because an older server ignores the field, answers `APPLIED` and the next pull removes the parts
   from the phone: first deploy the server that stores and validates `parts`, and only then merge the editor.
@@ -1243,8 +1252,8 @@ Needs only the item editor of M4, so it can be moved forward.
 - Inspection wizard: ask the questions for the parts as well (§4.3). M5 asks only those of the item itself. The
   answers of an identical item are then only offered if both have the same parts by name and category. Answers are
   remembered per part, and forgotten when the part is replaced.
-- Not included: a history of replaced parts. A condition or checks per part are ruled out (§4.3). Turning an existing
-  item into a part is left out as well, because it would cut the item off from its checks.
+- Not included: a history of replaced parts. A condition or checks per part are ruled out (§4.3). Joining an
+  existing item to another one as a part is left out as well, because it would cut the item off from its checks.
 - Tests: an item without parts gets the same dates as before; the earliest component wins; a part with a limited
   lifetime and no manufacture date → missing data; a replaced sling moves the date; worn gear with several materials;
   unknown material of a part → missing data; turning the current entry into a part keeps the retire-by date; migrations
@@ -1300,17 +1309,18 @@ Needs only the item editor of M4, so it can be moved forward.
   (§7), because a record that changes streams would have to be removed from the old one. This needs its own operation
   on the server that also moves the inspections. Until then, enter the item again in the other inventory and retire the old one.
 - **Bundles of independent items** (idea of 2027-01-01, left out of M5b on purpose): a synthetic entry for items that
-  are always used together but stay items of their own, for example a dogbone and its two carabiners.
+  are always used together but stay items of their own, for example a dogbone and its two carabiners. It has no
+  identity of its own: no tag, condition or checks.
   - The gear list shows the bundle as one entry with its items nested below it and hides them as single entries by
     default. It is found by the tag IDs and serial numbers of all its items. If the sling is retired, the carabiners are
     free again and keep their history.
-  - How it differs from a part (§4.3): the pieces are used, checked or retired separately.
+  - How it differs from a part (§4.3): each piece is checked on its own, and is used again when another one is retired.
   - To decide then:
     - Where the link is stored. On the item ("belongs to bundle X"), an item is in one bundle at most, also if two
       devices change it while offline. A list on the bundle, like that of a kit, cannot guarantee this.
     - What a bundle is: a kit with a flag, which already has an owner, a list of items, sync and a combined status, or
-      an entry of its own. It needs a name and a category either way, and it has to appear where items do: in the gear
-      list, in kits, in check sessions, on the dashboard, in reminders and in the export.
+      an entry in the gear list. Either way it has to appear where items do: in the gear list, in kits, in check
+      sessions, on the dashboard, in reminders and in the export. For that it probably needs a name and a category.
     - Whether it has questions of its own, and how it is checked. Presumably in one pass with one check per item.
     - What happens to its items when it is taken apart. All of them have the same owner.
     - Whether its items may lack a tag, which every item needs today.

@@ -124,6 +124,11 @@ class PartFormSpec :
 
             marks("1") shouldBe listOf("S1" to "22B")
             marks("2") shouldBe List(2) { null to null }
+
+            // Capital letters need more places. The field is hidden for several items.
+            val tooLong = form.copy(parts = listOf(sling.copy(tagId = "ß".repeat(32)).toForm()))
+            tooLong.errors() shouldBe setOf(ItemFormError.PART_INVALID)
+            tooLong.copy(count = "2").errors().shouldBeEmpty()
         }
 
         test("a tag that is used more than once is pointed out, also within the item") {
@@ -161,7 +166,13 @@ class PartFormSpec :
         }
 
         test("a part that becomes an item keeps everything that is known about it") {
-            val form = item.copy(condition = Condition.WORN).toFormOfPart(sling.id).shouldNotBeNull()
+            val form =
+                item
+                    .copy(
+                        condition = Condition.WORN,
+                        checkIntervalDaysOverride = 90,
+                    ).toFormOfPart(sling.id)
+                    .shouldNotBeNull()
 
             val new = form.toNewItems(item.owner, testTime, testDay).single()
 
@@ -172,12 +183,13 @@ class PartFormSpec :
                     name = "Sling",
                     manufacturerSerial = "22B",
                     manufactureDate = made,
+                    checkIntervalDaysOverride = 90,
                     maxLifetimeFromManufactureDaysOverride = 3000,
                     notes = "Short",
                     createdAt = testTime,
                     updatedAt = testTime,
                 )
-            item.copy(condition = Condition.RETIRED).toFormOfPart(sling.id)?.condition shouldBe Condition.GOOD
+            item.copy(condition = Condition.RETIRED).toFormOfPart(sling.id)?.condition shouldBe Condition.DAMAGED
             item.toFormOfPart("gone").shouldBeNull()
         }
 

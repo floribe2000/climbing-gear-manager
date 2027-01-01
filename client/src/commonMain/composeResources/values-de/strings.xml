@@ -250,7 +250,7 @@
     <string name="inventory_part_replace">Teil ersetzen</string>
     <string name="inventory_part_replace_hint">Gib die Daten des neuen Teils ein. Der Zustand des Gegenstands bleibt gleich, prüfe ihn also danach.</string>
     <string name="inventory_part_separate">Zu eigenem Gegenstand machen</string>
-    <string name="inventory_part_separate_hint">Der neue Gegenstand braucht eine ID und eine erste Prüfung. Frühere Prüfungen bleiben bei dem Gegenstand, zu dem dieses Teil gehörte.</string>
+    <string name="inventory_part_separate_hint">Der neue Gegenstand braucht eine ID und eine erste Prüfung. Frühere Prüfungen und Sets bleiben bei dem Gegenstand, zu dem dieses Teil gehörte.</string>
     <string name="inventory_part_serial">Seriennummer des Teils</string>
     <string name="inventory_part_tag">ID des Teils</string>
     <string name="inventory_part_tag_hint">Nur wenn dieses Teil eine eigene ID hat</string>
@@ -284,7 +284,7 @@
     <string name="inventory_status_retire_due">Zu alt</string>
     <string name="inventory_status_retire_due_soon">Bald ersetzen</string>
     <string name="inventory_status_retired">Ausgemustert</string>
-    <string name="inventory_tag_duplicate">Ein anderer Gegenstand hat bereits diese ID.</string>
+    <string name="inventory_tag_duplicate">Diese ID ist mehrfach vergeben.</string>
     <string name="inventory_tag_duplicates">Diese IDs gibt es schon: %1$s</string>
     <string name="inventory_tag_hint">Die ID auf dem Anhänger, zum Beispiel A12</string>
     <string name="inventory_tag_id">ID</string>

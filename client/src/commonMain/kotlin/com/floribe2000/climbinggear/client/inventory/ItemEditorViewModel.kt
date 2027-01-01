@@ -36,7 +36,7 @@ import kotlin.time.Clock
  * @property duplicateTags those of [tagIds] that another item of the same owner already has. Allowed, but usually a
  * mistake.
  * @property partsWithDuplicateTag the ids of the parts whose tag is used more than once, like [duplicateTags]
- * @property isDeleted the item cannot be saved, because it was deleted on another device
+ * @property isDeleted the item cannot be saved, because it, or the part that becomes an item, is gone by now
  * @property materials those that can be chosen, null while loading
  */
 data class ItemEditorState(
@@ -213,9 +213,8 @@ class ItemEditorViewModel(
         }
         val items = editing.form.toNewItems(editing.owner, clock.now(), today.value)
         if (partId != null && sourceId != null) {
-            // With the id of the part, earlier checks still say what was answered about it.
-            val item = items.single().copy(id = partId)
-            return if (repository.separate(item, partId, from = sourceId)) listOf(partId) else null
+            val item = items.single()
+            return if (repository.separate(partId, from = sourceId, item)) listOf(item.id) else null
         }
         repository.add(items)
         // The list has to show what was added, also if this page was opened without the list.

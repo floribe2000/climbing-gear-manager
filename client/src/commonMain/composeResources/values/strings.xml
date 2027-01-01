@@ -250,7 +250,7 @@
     <string name="inventory_part_replace">Replace part</string>
     <string name="inventory_part_replace_hint">Enter the dates of the new part. The condition of the item stays the same, so check it afterwards.</string>
     <string name="inventory_part_separate">Make it its own item</string>
-    <string name="inventory_part_separate_hint">The new item needs a tag ID and a first check. Earlier checks stay with the item that this part belonged to.</string>
+    <string name="inventory_part_separate_hint">The new item needs a tag ID and a first check. Earlier checks and kits stay with the item that this part belonged to.</string>
     <string name="inventory_part_serial">Serial number of the part</string>
     <string name="inventory_part_tag">Tag ID of the part</string>
     <string name="inventory_part_tag_hint">Only if this part has a tag of its own</string>
@@ -284,7 +284,7 @@
     <string name="inventory_status_retire_due">Too old</string>
     <string name="inventory_status_retire_due_soon">Replace soon</string>
     <string name="inventory_status_retired">Retired</string>
-    <string name="inventory_tag_duplicate">Another item already has this tag.</string>
+    <string name="inventory_tag_duplicate">This tag is used more than once.</string>
     <string name="inventory_tag_duplicates">These tags already exist: %1$s</string>
     <string name="inventory_tag_hint">The ID on the tag, for example A12</string>
     <string name="inventory_tag_id">Tag ID</string>

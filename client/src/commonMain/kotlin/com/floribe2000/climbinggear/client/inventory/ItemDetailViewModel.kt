@@ -19,7 +19,7 @@ import kotlinx.datetime.LocalDate
 /**
  * @property isLoading as long as this is true, a missing item does not mean that it does not exist
  * @property kits those that contain the item
- * @property hasDuplicateTag another item of the same owner, or a part of it, carries the same tag id
+ * @property hasDuplicateTag a tag id of the item or of its parts is used more than once in the same inventory
  */
 data class ItemDetailState(
     val isLoading: Boolean = true,
@@ -50,13 +50,15 @@ class ItemDetailViewModel(
                 isLoading = item == null && sync.isFirstSync,
                 item = item,
                 kits = allKits.filter { itemId in it.itemIds },
-                hasDuplicateTag = item != null && items.any { it.hasSameTag(item) },
+                hasDuplicateTag = item != null && (item.hasTagTwice || items.any { it.hasSameTag(item) }),
                 canEdit = canEdit,
             )
         }.stateIn(viewModelScope, SharingStarted.Eagerly, ItemDetailState())
 
     private fun ItemWithStatus.hasSameTag(other: ItemWithStatus) =
         item.id != other.item.id && item.owner == other.item.owner && item.allTagIds.any { it in other.item.allTagIds }
+
+    private val ItemWithStatus.hasTagTwice get() = item.allTagIds.run { distinct().size < size }
 
     val latestDate: LocalDate get() = today.value
 

@@ -77,7 +77,9 @@ data class ItemForm(
     /** What prevents saving the parts, by the id of the part. */
     fun partErrors(initial: ItemForm = ItemForm()): Map<String, Set<PartFormError>> {
         if (parts == initial.parts) return emptyMap()
-        return parts.associate { it.id to it.errors }.filterValues { it.isNotEmpty() }
+        // Several new items do not get the tags of the parts, so their fields are hidden.
+        val ignored = if (isForSeveralItems) setOf(PartFormError.TAG_TOO_LONG) else emptySet()
+        return parts.associate { it.id to it.errors - ignored }.filterValues { it.isNotEmpty() }
     }
 
     /** Without text the attribute is the same as one that was never entered. */

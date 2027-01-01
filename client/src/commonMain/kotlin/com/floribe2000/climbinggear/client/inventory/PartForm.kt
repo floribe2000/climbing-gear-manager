@@ -206,8 +206,9 @@ internal fun GearItem.withReplacedPart(
 /**
  * For an item that the part becomes. Everything that is known about the part is kept, because it is the same piece.
  *
- * Its condition is that of the whole item, which was checked together with it. If the item is retired the user has to
- * say how the part is.
+ * Its condition is that of the whole item, which was checked together with it, and the same interval counts until the
+ * next check. If the item is retired, for example after a fall, nobody knows whether the part is fine. So it starts as
+ * damaged, which a check changes if the part passes.
  */
 internal fun GearItem.toFormOfPart(partId: String): ItemForm? =
     parts.find { it.id == partId }?.let { part ->
@@ -219,7 +220,8 @@ internal fun GearItem.toFormOfPart(partId: String): ItemForm? =
             manufacturerSerial = part.manufacturerSerial.orEmpty(),
             manufactureDate = part.manufactureDate,
             firstUseDate = part.firstUseDate,
-            condition = condition.takeIf { it != Condition.RETIRED && it != Condition.UNKNOWN } ?: Condition.GOOD,
+            condition = condition.takeIf { it != Condition.RETIRED && it != Condition.UNKNOWN } ?: Condition.DAMAGED,
+            checkIntervalDays = checkIntervalDaysOverride?.toString().orEmpty(),
             lifetimeDays = part.maxLifetimeFromManufactureDaysOverride?.toString().orEmpty(),
             notes = part.notes.orEmpty(),
         )

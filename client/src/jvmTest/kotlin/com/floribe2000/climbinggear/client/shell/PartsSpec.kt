@@ -33,6 +33,7 @@ import com.floribe2000.climbinggear.client.resources.inventory_edit
 import com.floribe2000.climbinggear.client.resources.inventory_error_required
 import com.floribe2000.climbinggear.client.resources.inventory_errors
 import com.floribe2000.climbinggear.client.resources.inventory_material
+import com.floribe2000.climbinggear.client.resources.inventory_not_found
 import com.floribe2000.climbinggear.client.resources.inventory_part_add
 import com.floribe2000.climbinggear.client.resources.inventory_part_name
 import com.floribe2000.climbinggear.client.resources.inventory_part_remove
@@ -208,8 +209,43 @@ class PartsSpec :
                     .parts
                     .single()
                     .name shouldBe "Sling"
-                server.item(carabiner.id)?.run { Triple(tagId, name, firstUseDate) } shouldBe
+                server.items().single { it.id != "i1" }.run { Triple(tagId, name, firstUseDate) } shouldBe
                     Triple("K7", "Carabiner", LocalDate(2026, 1, 1))
+            }
+        }
+
+        test("a part needs a tag to become an item, and has to be there still") {
+            val server = server()
+            val (sling, loop) = gearPart("Sling") to gearPart("Loop")
+            val item = gearItem("i1", tagId = "G1").copy(parts = listOf(sling, loop))
+            server.put(item)
+            lateinit var container: AppContainer
+            val route = ItemEditorRoute(copyOf = "i1", partId = loop.id)
+            appTest(server, openedRoute = route, onCreated = { container = it }) {
+                click(button(Res.string.core_save))
+                waitUntilAtLeastOneExists(hasText(text(Res.string.inventory_error_required)), TIMEOUT)
+                type(field(Res.string.inventory_tag_id), "K7")
+
+                // Another device removes the part in the meantime.
+                server.put(item.copy(parts = listOf(sling)))
+                container.userSession.value
+                    .shouldNotBeNull()
+                    .koin.koin
+                    .get<SyncEngine>()
+                    .sync()
+                click(button(Res.string.core_save))
+
+                waitUntilAtLeastOneExists(hasText(text(Res.string.inventory_not_found)), TIMEOUT)
+                server.items().map { it.id } shouldBe listOf("i1")
+            }
+        }
+
+        test("a tag that occurs twice within an item is pointed out") {
+            val server = server()
+            server.put(gearItem("i1", tagId = "G1").copy(parts = listOf(gearPart("Loop").copy(tagId = "G1"))))
+            appTest(server) {
+                click(hasText("G1"))
+                waitUntilAtLeastOneExists(hasText(text(Res.string.inventory_tag_duplicate)), TIMEOUT)
             }
         }
 
