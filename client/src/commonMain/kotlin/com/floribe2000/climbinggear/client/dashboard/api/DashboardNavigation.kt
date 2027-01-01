@@ -1,16 +1,18 @@
 package com.floribe2000.climbinggear.client.dashboard.api
 
 import androidx.compose.runtime.Composable
-import androidx.navigation.NavController
-import androidx.navigation.NavGraphBuilder
-import androidx.navigation.compose.composable
-import androidx.navigation.toRoute
+import androidx.navigation3.runtime.EntryProviderScope
+import androidx.navigation3.runtime.NavKey
 import com.floribe2000.climbinggear.client.dashboard.DashboardScreen
 import com.floribe2000.climbinggear.client.inventory.api.ItemEditorRoute
 import com.floribe2000.climbinggear.client.inventory.api.ListWithItemDetails
 import com.floribe2000.climbinggear.contract.inventory.DerivedStatus
+import com.floribe2000.climbinggear.client.core.navigation.Navigator
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+
+@Serializable
+sealed interface DashboardRoutes : NavKey
 
 /**
  * What needs the user's attention. The first page of the app.
@@ -21,21 +23,21 @@ import kotlinx.serialization.Serializable
 @SerialName("dashboard")
 data class DashboardRoute(
     val status: String? = null,
-)
+) : DashboardRoutes
 
 /** @param actions further buttons at the top */
-fun NavGraphBuilder.dashboardGraph(
-    navigation: NavController,
+fun EntryProviderScope<NavKey>.dashboardGraph(
+    navigation: Navigator,
     actions: @Composable () -> Unit,
 ) {
-    composable<DashboardRoute> { entry ->
-        val status = entry.toRoute<DashboardRoute>().status
+    entry<DashboardRoute> { route ->
+        val status = route.status
         ListWithItemDetails(navigation) { selected, open ->
             DashboardScreen(
                 selected,
                 initialStatus = DerivedStatus.entries.find { it.name == status },
                 onOpenItem = open,
-                onAddItem = { clubId -> navigation.navigate(ItemEditorRoute(clubId = clubId)) },
+                onAddItem = { clubId -> navigation.open(ItemEditorRoute(clubId = clubId)) },
                 actions = actions,
             )
         }

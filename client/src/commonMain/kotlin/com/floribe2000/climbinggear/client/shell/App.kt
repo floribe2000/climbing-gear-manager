@@ -33,11 +33,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
-import androidx.navigation.NavController
-import androidx.navigation.NavHostController
-import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.currentBackStackEntryAsState
-import androidx.navigation.compose.rememberNavController
+import androidx.navigation3.runtime.NavKey
+import androidx.navigation3.runtime.entryProvider
+import androidx.navigation3.ui.NavDisplay
 import com.floribe2000.climbinggear.client.account.api.AccountRoute
 import com.floribe2000.climbinggear.client.account.api.AuthState
 import com.floribe2000.climbinggear.client.account.api.LoginScreen
@@ -45,6 +43,8 @@ import com.floribe2000.climbinggear.client.account.api.accountGraph
 import com.floribe2000.climbinggear.client.clubs.api.Inventories
 import com.floribe2000.climbinggear.client.clubs.api.KeepChosenInventory
 import com.floribe2000.climbinggear.client.clubs.api.clubGraph
+import com.floribe2000.climbinggear.client.core.navigation.Navigator
+import com.floribe2000.climbinggear.client.core.navigation.rememberNavigator
 import com.floribe2000.climbinggear.client.core.sync.SyncEngine
 import com.floribe2000.climbinggear.client.core.sync.SyncNotice
 import com.floribe2000.climbinggear.client.core.ui.GearTheme
@@ -78,7 +78,7 @@ import kotlin.time.Duration.Companion.seconds
 @Composable
 fun App(
     container: AppContainer,
-    onNavigationReady: suspend (NavHostController) -> Unit = {},
+    onNavigationReady: suspend (Navigator) -> Unit = {},
 ) {
     val authState by container.platform.session.state
         .collectAsStateWithLifecycle()
@@ -114,7 +114,7 @@ private fun SignedInApp(
     session: UserSession,
     container: AppContainer,
     sessionExpired: Boolean,
-    onNavigationReady: suspend (NavHostController) -> Unit,
+    onNavigationReady: suspend (Navigator) -> Unit,
 ) {
     val engine = session.syncEngine
     val sync by engine.state.collectAsStateWithLifecycle()
@@ -128,11 +128,11 @@ private fun SignedInApp(
     SyncNotices(engine, snackbars)
     WithSession(session) {
         KeepChosenInventory()
-        val navigation = rememberNavController()
+        val navigation = rememberNavigator(DashboardRoute(), allRoutes)
         Column(Modifier.fillMaxSize()) {
             // The banner and the main navigation already keep their distance from the navigation bar of the system.
             val hasBanner = sessionExpired || sync.problem != null
-            val currentPage by navigation.currentBackStackEntryAsState()
+            val currentPage = navigation.current
             val hasMainNavigation = mainPages.any { it.isShown(currentPage) }
             val isWide = LocalWindowInfo.current.containerDpSize.width >= minWidthForRail
             val hasBar = hasMainNavigation && !isWide
@@ -142,16 +142,18 @@ private fun SignedInApp(
                 if (hasRail) MainNavigationRail(navigation, currentPage)
                 val sideInsets = if (hasRail) systemInsets(WindowInsetsSides.Start) else WindowInsets(0)
                 Box(Modifier.weight(1f).consumeWindowInsets(sideInsets)) {
-                    NavHost(navigation, startDestination = DashboardRoute()) {
-                        val accountButton =
-                            @Composable { AccountButton(sync.rejectedChanges) { navigation.navigate(AccountRoute) } }
-                        dashboardGraph(navigation, actions = accountButton)
-                        inventoryGraph(navigation, listActions = accountButton)
-                        inspectionGraph(navigation, listActions = accountButton)
-                        accountGraph(navigation, container.platform.versionName)
-                        clubGraph(navigation)
-                        gearConfigGraph(navigation)
-                    }
+                    val accountButton =
+                        @Composable { AccountButton(sync.rejectedChanges) { navigation.open(AccountRoute) } }
+                    val graph =
+                        entryProvider<NavKey> {
+                            dashboardGraph(navigation, actions = accountButton)
+                            inventoryGraph(navigation, listActions = accountButton)
+                            inspectionGraph(navigation, listActions = accountButton)
+                            accountGraph(navigation, container.platform.versionName)
+                            clubGraph(navigation)
+                            gearConfigGraph(navigation)
+                        }
+                    NavDisplay(navigation.entries(graph), onBack = navigation::back)
                     SnackbarHost(snackbars, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
                 }
             }
@@ -184,7 +186,7 @@ private fun SignedInApp(
 @Composable
 private fun OpenRequestedPage(
     container: AppContainer,
-    navigation: NavController,
+    navigation: Navigator,
 ) {
     val inventories = koinInject<Inventories>()
     LaunchedEffect(navigation) {

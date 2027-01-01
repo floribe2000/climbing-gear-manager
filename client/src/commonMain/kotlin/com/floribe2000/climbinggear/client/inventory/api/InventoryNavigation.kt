@@ -3,11 +3,8 @@ package com.floribe2000.climbinggear.client.inventory.api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.navigation.NavController
-import androidx.navigation.NavGraph.Companion.findStartDestination
-import androidx.navigation.NavGraphBuilder
-import androidx.navigation.compose.composable
-import androidx.navigation.toRoute
+import androidx.navigation3.runtime.EntryProviderScope
+import androidx.navigation3.runtime.NavKey
 import com.floribe2000.climbinggear.client.clubs.api.Inventories
 import com.floribe2000.climbinggear.client.core.ui.ListWithDetails
 import com.floribe2000.climbinggear.client.inspections.api.CheckRoute
@@ -21,21 +18,25 @@ import com.floribe2000.climbinggear.client.inventory.KitListScreen
 import com.floribe2000.climbinggear.client.resources.Res
 import com.floribe2000.climbinggear.client.resources.inventory_choose
 import com.floribe2000.climbinggear.client.resources.inventory_kit_choose
+import com.floribe2000.climbinggear.client.core.navigation.Navigator
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 
+@Serializable
+sealed interface InventoryRoutes : NavKey
+
 /** All items of the chosen inventory. */
 @Serializable
 @SerialName("items")
-data object ItemsRoute
+data object ItemsRoute : InventoryRoutes
 
 @Serializable
 @SerialName("item")
 data class ItemRoute(
     val id: String,
-)
+) : InventoryRoutes
 
 /**
  * @property id null to create a new item
@@ -49,18 +50,18 @@ data class ItemEditorRoute(
     val id: String? = null,
     val copyOf: String? = null,
     val clubId: String? = null,
-)
+) : InventoryRoutes
 
 /** All kits of the chosen inventory. */
 @Serializable
 @SerialName("kits")
-data object KitsRoute
+data object KitsRoute : InventoryRoutes
 
 @Serializable
 @SerialName("kit")
 data class KitRoute(
     val id: String,
-)
+) : InventoryRoutes
 
 /**
  * @property id null to create a new kit
@@ -71,34 +72,33 @@ data class KitRoute(
 data class KitEditorRoute(
     val id: String? = null,
     val clubId: String? = null,
-)
+) : InventoryRoutes
 
 /** @param listActions further buttons at the top of the lists */
-fun NavGraphBuilder.inventoryGraph(
-    navigation: NavController,
+fun EntryProviderScope<NavKey>.inventoryGraph(
+    navigation: Navigator,
     listActions: @Composable () -> Unit,
 ) {
-    composable<ItemsRoute> {
+    entry<ItemsRoute> {
         ListWithItemDetails(navigation) { selected, open ->
             ItemListScreen(
                 selected,
                 onOpenItem = open,
-                onAddItem = { clubId -> navigation.navigate(ItemEditorRoute(clubId = clubId)) },
+                onAddItem = { clubId -> navigation.open(ItemEditorRoute(clubId = clubId)) },
                 actions = listActions,
             )
         }
     }
-    composable<ItemRoute> { entry ->
-        val close: () -> Unit = { navigation.popBackStack<ItemRoute>(inclusive = true) }
-        ItemDetails(entry.toRoute<ItemRoute>().id, navigation, onBack = close, onDeleted = close)
+    entry<ItemRoute> { route ->
+        val close: () -> Unit = { navigation.close<ItemRoute>() }
+        ItemDetails(route.id, navigation, onBack = close, onDeleted = close)
     }
-    composable<ItemEditorRoute> { entry ->
-        val route = entry.toRoute<ItemEditorRoute>()
+    entry<ItemEditorRoute> { route ->
         ItemEditorScreen(
             route,
-            onClose = { navigation.popBackStack<ItemEditorRoute>(inclusive = true) },
+            onClose = { navigation.close<ItemEditorRoute>() },
             onSaved = { ids ->
-                navigation.popBackStack<ItemEditorRoute>(inclusive = true)
+                navigation.close<ItemEditorRoute>()
                 if (route.copyOf != null) navigation.showCopies(ids)
             },
         )
@@ -106,33 +106,33 @@ fun NavGraphBuilder.inventoryGraph(
     kitGraph(navigation, listActions)
 }
 
-private fun NavGraphBuilder.kitGraph(
-    navigation: NavController,
+private fun EntryProviderScope<NavKey>.kitGraph(
+    navigation: Navigator,
     listActions: @Composable () -> Unit,
 ) {
-    composable<KitsRoute> {
+    entry<KitsRoute> {
         ListWithDetails(
             listId = chosenInventory(),
-            onOpen = { navigation.navigate(KitRoute(it)) },
+            onOpen = { navigation.open(KitRoute(it)) },
             hint = stringResource(Res.string.inventory_kit_choose),
             details = { id, close -> KitDetails(id, navigation, onBack = null, onDeleted = close) },
         ) { selected, open ->
             KitListScreen(
                 selected,
                 onOpenKit = open,
-                onAddKit = { clubId -> navigation.navigate(KitEditorRoute(clubId = clubId)) },
+                onAddKit = { clubId -> navigation.open(KitEditorRoute(clubId = clubId)) },
                 actions = listActions,
             )
         }
     }
-    composable<KitRoute> { entry ->
-        val close: () -> Unit = { navigation.popBackStack<KitRoute>(inclusive = true) }
-        KitDetails(entry.toRoute<KitRoute>().id, navigation, onBack = close, onDeleted = close)
+    entry<KitRoute> { route ->
+        val close: () -> Unit = { navigation.close<KitRoute>() }
+        KitDetails(route.id, navigation, onBack = close, onDeleted = close)
     }
-    composable<KitEditorRoute> { entry ->
+    entry<KitEditorRoute> { route ->
         KitEditorScreen(
-            route = entry.toRoute<KitEditorRoute>(),
-            onClose = { navigation.popBackStack<KitEditorRoute>(inclusive = true) },
+            route = route,
+            onClose = { navigation.close<KitEditorRoute>() },
         )
     }
 }
@@ -140,11 +140,11 @@ private fun NavGraphBuilder.kitGraph(
 /** A main page with a [list] of items. On wide windows the details of a touched item are next to it. */
 @Composable
 fun ListWithItemDetails(
-    navigation: NavController,
+    navigation: Navigator,
     list: @Composable (selected: String?, open: (id: String) -> Unit) -> Unit,
 ) = ListWithDetails(
     listId = chosenInventory(),
-    onOpen = { navigation.navigate(ItemRoute(it)) },
+    onOpen = { navigation.open(ItemRoute(it)) },
     hint = stringResource(Res.string.inventory_choose),
     details = { id, close -> ItemDetails(id, navigation, onBack = null, onDeleted = close) },
     list = list,
@@ -159,46 +159,41 @@ private fun chosenInventory(): String {
 @Composable
 private fun ItemDetails(
     id: String,
-    navigation: NavController,
+    navigation: Navigator,
     onBack: (() -> Unit)?,
     onDeleted: () -> Unit,
 ) = ItemDetailScreen(
     itemId = id,
     onBack = onBack,
     onDeleted = onDeleted,
-    onEdit = { navigation.navigate(ItemEditorRoute(id)) },
-    onCopy = { navigation.navigate(ItemEditorRoute(copyOf = id)) },
-    onCheck = { navigation.navigate(CheckRoute(id)) },
-    onOpenInspection = { navigation.navigate(InspectionRoute(it)) },
+    onEdit = { navigation.open(ItemEditorRoute(id)) },
+    onCopy = { navigation.open(ItemEditorRoute(copyOf = id)) },
+    onCheck = { navigation.open(CheckRoute(id)) },
+    onOpenInspection = { navigation.open(InspectionRoute(it)) },
 )
 
 @Composable
 private fun KitDetails(
     id: String,
-    navigation: NavController,
+    navigation: Navigator,
     onBack: (() -> Unit)?,
     onDeleted: () -> Unit,
 ) = KitDetailScreen(
     kitId = id,
     onBack = onBack,
     onDeleted = onDeleted,
-    onEdit = { navigation.navigate(KitEditorRoute(id)) },
-    onOpenItem = { navigation.navigate(ItemRoute(it)) },
+    onEdit = { navigation.open(KitEditorRoute(id)) },
+    onOpenItem = { navigation.open(ItemRoute(it)) },
 )
 
 /** The new items instead of the original show that it worked. */
-private fun NavController.showCopies(ids: List<String>) {
-    popBackStack<ItemRoute>(inclusive = true)
+private fun Navigator.showCopies(ids: List<String>) {
+    close<ItemRoute>()
     when {
         // It can be copied again right away.
-        ids.size == 1 -> {
-            navigate(ItemRoute(ids.single()))
-        }
+        ids.size == 1 -> open(ItemRoute(ids.single()))
 
-        !popBackStack<ItemsRoute>(inclusive = false) -> {
-            // Otherwise the list comes back later with an old filter that may not show the copies.
-            clearBackStack<ItemsRoute>()
-            navigate(ItemsRoute) { popUpTo(graph.findStartDestination().id) }
-        }
+        // Otherwise the list comes back later with an old filter that may not show the copies.
+        !returnTo<ItemsRoute>() -> showMainPage(ItemsRoute, asLeft = false)
     }
 }

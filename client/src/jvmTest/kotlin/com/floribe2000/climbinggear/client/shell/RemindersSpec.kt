@@ -7,7 +7,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.test.waitUntilDoesNotExist
-import androidx.navigation.NavController
+import com.floribe2000.climbinggear.client.core.navigation.Navigator
 import com.floribe2000.climbinggear.client.FakeServer
 import com.floribe2000.climbinggear.client.account.api.AuthState
 import com.floribe2000.climbinggear.client.gearItem
@@ -402,7 +402,7 @@ class RemindersSpec :
             server.put(itemDueIn(-3, "A1", id = id))
             server.put(gearItem("i2", tagId = "B1"))
             lateinit var container: AppContainer
-            lateinit var navigation: NavController
+            lateinit var navigation: Navigator
             appTest(
                 server,
                 signedIn = false,
@@ -419,7 +419,7 @@ class RemindersSpec :
                 type(field(Res.string.inventory_model), "Spirit")
                 container.open(ReminderTarget.Dashboard(DerivedStatus.CHECK_OVERDUE).address)
                 waitUntilAtLeastOneExists(tab(Res.string.inventory_status_check_overdue), TIMEOUT)
-                runOnIdle { navigation.popBackStack() }
+                runOnIdle { navigation.back() }
                 waitUntilAtLeastOneExists(field(Res.string.inventory_model) and hasText("Spirit"), TIMEOUT)
             }
         }

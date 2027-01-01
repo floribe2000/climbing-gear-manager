@@ -14,11 +14,12 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
-import androidx.navigation.NavController
+import androidx.navigation3.runtime.NavKey
 import com.floribe2000.climbinggear.client.FakeServer
 import com.floribe2000.climbinggear.client.account.UserUpdates
 import com.floribe2000.climbinggear.client.account.api.AuthSession
 import com.floribe2000.climbinggear.client.account.api.AuthState
+import com.floribe2000.climbinggear.client.core.navigation.Navigator
 import com.floribe2000.climbinggear.client.core.sync.SyncPolicy
 import com.floribe2000.climbinggear.client.export.FileSharing
 import com.floribe2000.climbinggear.client.gearItem
@@ -83,13 +84,13 @@ internal fun appTest(
     server: FakeServer = FakeServer(),
     signedIn: Boolean = true,
     onlineOnly: Boolean = true,
-    openedRoute: Any? = ItemsRoute,
+    openedRoute: NavKey? = ItemsRoute,
     user: UserInfo = testUser,
     files: FileSharing = FileSharing { },
     windowWidth: Int = PHONE_WIDTH,
     reminders: ReminderPlatform? = null,
     onCreated: (AppContainer) -> Unit = {},
-    onNavigation: (NavController) -> Unit = {},
+    onNavigation: (Navigator) -> Unit = {},
     test: suspend ComposeUiTest.(FakeAuthSession) -> Unit,
 ) {
     server.put(Material.ENTITY, Material.serializer(), material())
@@ -104,7 +105,7 @@ internal fun appTest(
                     container,
                     onNavigationReady = {
                         onNavigation(it)
-                        openedRoute?.let(it::navigate)
+                        openedRoute?.let(it::open)
                     },
                 )
             }

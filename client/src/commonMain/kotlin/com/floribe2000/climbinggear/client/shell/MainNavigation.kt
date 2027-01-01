@@ -8,10 +8,8 @@ import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.navigation.NavBackStackEntry
-import androidx.navigation.NavController
-import androidx.navigation.NavDestination.Companion.hasRoute
-import androidx.navigation.toRoute
+import androidx.navigation3.runtime.NavKey
+import com.floribe2000.climbinggear.client.core.navigation.Navigator
 import com.floribe2000.climbinggear.client.dashboard.api.DashboardRoute
 import com.floribe2000.climbinggear.client.inspections.api.SessionsRoute
 import com.floribe2000.climbinggear.client.inventory.api.ItemRoute
@@ -34,52 +32,34 @@ import org.jetbrains.compose.resources.stringResource
 
 /** A page that can be reached from every other main page. */
 internal class MainPage(
-    private val route: Any,
+    private val route: NavKey,
     val label: StringResource,
     val icon: DrawableResource,
 ) {
-    fun isShown(entry: NavBackStackEntry?): Boolean = entry?.destination?.hasRoute(route::class) == true
+    fun isShown(current: NavKey): Boolean = current::class == route::class
 
-    /**
-     * Always directly above the start page, so that going back never leads through all pages visited before. The page
-     * looks the way the user left it, for example with the same filter. Only
-     * going back closes it.
-     */
-    fun open(navigation: NavController) {
-        if (route is DashboardRoute) {
-            navigation.returnToDashboard()
-        } else {
-            navigation.navigate(route) {
-                popUpTo<DashboardRoute> { saveState = true }
-                launchSingleTop = true
-                restoreState = true
-            }
-        }
-    }
+    fun open(navigation: Navigator) = navigation.showMainPage(route)
 }
-
-/** Not navigate, because that would restore the page that was above the start page. */
-private fun NavController.returnToDashboard() = popBackStack<DashboardRoute>(inclusive = false, saveState = true)
 
 /**
  * Opens the page that a reminder leads to. If another page than a main page is open, it stays below, because it can be
  * an editor with changes that were not saved.
  */
-internal fun NavController.open(target: ReminderTarget) {
-    val current = currentBackStackEntry
+internal fun Navigator.open(target: ReminderTarget) {
     when (target) {
         is ReminderTarget.Item -> {
-            val isOpen =
-                current?.destination?.hasRoute<ItemRoute>() == true && current.toRoute<ItemRoute>().id == target.id
-            if (!isOpen) navigate(ItemRoute(target.id))
+            val route = ItemRoute(target.id)
+            if (current != route) open(route)
         }
 
         is ReminderTarget.Dashboard -> {
-            val replacesStartPage = mainPages.any { it.isShown(current) }
-            if (replacesStartPage) returnToDashboard()
             // A new page, because the open one keeps the filter that the user has chosen there.
-            navigate(DashboardRoute(target.status?.name)) {
-                if (replacesStartPage) popUpTo<DashboardRoute> { inclusive = true }
+            val route = DashboardRoute(target.status?.name)
+            if (mainPages.any { it.isShown(current) }) {
+                returnToStart()
+                replace<DashboardRoute>(route)
+            } else {
+                open(route)
             }
         }
     }
@@ -96,8 +76,8 @@ internal val mainPages =
 /** @param insets the space that the system needs below */
 @Composable
 internal fun MainNavigation(
-    navigation: NavController,
-    currentPage: NavBackStackEntry?,
+    navigation: Navigator,
+    currentPage: NavKey,
     insets: WindowInsets,
 ) {
     NavigationBar(windowInsets = insets) {
@@ -115,8 +95,8 @@ internal fun MainNavigation(
 /** The same on wide windows, where the space at the side is easier to spare. */
 @Composable
 internal fun MainNavigationRail(
-    navigation: NavController,
-    currentPage: NavBackStackEntry?,
+    navigation: Navigator,
+    currentPage: NavKey,
 ) {
     NavigationRail {
         mainPages.forEach { page ->
