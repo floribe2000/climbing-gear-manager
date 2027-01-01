@@ -52,7 +52,7 @@ internal data class SessionFilter(
         return items.filter { row ->
             (category == null || row.item.category == category) &&
                 (kitItems == null || row.item.id in kitItems) &&
-                (!isDueOnly || row.nextCheck?.let { it <= dueUntil } != false) &&
+                (!isDueOnly || !row.isNextCheckCertain || row.nextCheck?.let { it <= dueUntil } != false) &&
                 row.item.matches(query)
         }
     }

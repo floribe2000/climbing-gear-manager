@@ -35,6 +35,7 @@ import com.floribe2000.climbinggear.client.inventory.api.ItemWithStatus
 import com.floribe2000.climbinggear.client.inventory.api.StatusChip
 import com.floribe2000.climbinggear.client.inventory.api.categoryLabel
 import com.floribe2000.climbinggear.client.inventory.api.conditionLabel
+import com.floribe2000.climbinggear.client.inventory.api.dateLabel
 import com.floribe2000.climbinggear.client.inventory.api.itemTitle
 import com.floribe2000.climbinggear.client.resources.Res
 import com.floribe2000.climbinggear.client.resources.core_delete
@@ -60,12 +61,12 @@ import com.floribe2000.climbinggear.client.resources.inventory_next_check
 import com.floribe2000.climbinggear.client.resources.inventory_not_found
 import com.floribe2000.climbinggear.client.resources.inventory_notes
 import com.floribe2000.climbinggear.client.resources.inventory_purchase_date
+import com.floribe2000.climbinggear.client.resources.inventory_replace_part
 import com.floribe2000.climbinggear.client.resources.inventory_retire_by
 import com.floribe2000.climbinggear.client.resources.inventory_retired_at
 import com.floribe2000.climbinggear.client.resources.inventory_retired_reason
 import com.floribe2000.climbinggear.client.resources.inventory_serial
 import com.floribe2000.climbinggear.client.resources.inventory_tag_duplicate
-import com.floribe2000.climbinggear.client.resources.inventory_unknown_material
 import com.floribe2000.climbinggear.contract.inventory.AttributeSchema
 import com.floribe2000.climbinggear.contract.inventory.Kit
 import org.jetbrains.compose.resources.painterResource
@@ -160,8 +161,23 @@ private fun ItemDetails(
     if (hasDuplicateTag) Warning(stringResource(Res.string.inventory_tag_duplicate))
     if (row.isMissingData) Warning(stringResource(Res.string.inventory_missing_data))
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Fact(stringResource(Res.string.inventory_next_check), row.nextCheck?.let(::formatDate))
-        Fact(stringResource(Res.string.inventory_retire_by), row.retireBy?.let(::formatDate))
+        Fact(
+            stringResource(Res.string.inventory_next_check),
+            row.nextCheck?.let { dateLabel(it, row.isNextCheckCertain) },
+        )
+        Fact(
+            row.partToReplace?.let { stringResource(Res.string.inventory_replace_part, it.name) }
+                ?: stringResource(Res.string.inventory_retire_by),
+            row.retireBy?.let { dateLabel(it, row.isRetireByCertain) },
+        )
+        if (row.partToReplace != null) {
+            val itself = row.components.first()
+            // A new part does not help if the item itself is almost as old.
+            Fact(
+                stringResource(Res.string.inventory_retire_by),
+                itself.retireBy?.let { dateLabel(it, isCertain = !row.isMissingData || !itself.isMissingData) },
+            )
+        }
         Fact(stringResource(Res.string.inventory_condition), conditionLabel(item.condition))
         Fact(stringResource(Res.string.inventory_retired_at), item.retiredAt?.let(::formatDate))
         Fact(stringResource(Res.string.inventory_retired_reason), item.retiredReason)
@@ -173,7 +189,7 @@ private fun ItemDetails(
         Fact(stringResource(Res.string.inventory_category), categoryLabel(item.category))
         Fact(
             stringResource(Res.string.inventory_material),
-            row.material?.name ?: stringResource(Res.string.inventory_unknown_material),
+            materialLabel(row.components.first().material),
         )
         Fact(stringResource(Res.string.inventory_brand), item.brand)
         Fact(stringResource(Res.string.inventory_model), item.model)
@@ -189,11 +205,12 @@ private fun ItemDetails(
         Fact(stringResource(Res.string.inventory_lifetime), item.maxLifetimeFromManufactureDaysOverride?.toString())
         Fact(stringResource(Res.string.inventory_notes), item.notes)
     }
+    PartList(row)
 }
 
 /** Shows nothing if there is no value. */
 @Composable
-private fun Fact(
+internal fun Fact(
     label: String,
     value: String?,
 ) {

@@ -28,7 +28,7 @@
     <string name="sync_notice_rejected">Der Server hat eine Änderung abgelehnt. Details findest du in deinem Konto.</string>
     <string name="sync_offline">Offline. Deine Änderungen sind auf diesem Gerät gespeichert und werden später gesendet.</string>
     <string name="sync_session_expired">Deine Sitzung ist abgelaufen.</string>
-    <string name="sync_update_required">Diese App-Version ist zu alt zum Synchronisieren. Bitte installiere die neueste Version.</string>
+    <string name="sync_update_required">Diese App-Version ist zu alt zum Synchronisieren. Bitte installiere die neueste Version. Bis dahin können Termine falsch sein oder fehlen.</string>
 
     <string name="account_app_version">App-Version %1$s</string>
     <string name="account_dismiss_rejected">Diese Meldungen entfernen</string>
@@ -154,6 +154,7 @@
     <string name="inspections_without_questions">Ohne Fragen geprüft.</string>
 
     <string name="inventory_add">Gegenstand hinzufügen</string>
+    <string name="inventory_at_latest">spätestens %1$s</string>
     <string name="inventory_attribute_gate_type">Schnapper</string>
     <string name="inventory_attribute_rope_diameter">Durchmesser in mm</string>
     <string name="inventory_attribute_rope_length">Länge in m</string>
@@ -239,7 +240,11 @@
     <string name="inventory_not_checked">Noch nicht geprüft</string>
     <string name="inventory_not_found">Diesen Gegenstand gibt es nicht mehr.</string>
     <string name="inventory_notes">Notizen</string>
+    <string name="inventory_parts_title">Teile</string>
     <string name="inventory_purchase_date">Gekauft am</string>
+    <string name="inventory_replace_by">Ersetzen bis</string>
+    <string name="inventory_replace_part">%1$s: ersetzen bis</string>
+    <string name="inventory_replace_part_row">%1$s: ersetzen bis %2$s</string>
     <string name="inventory_retire_by">Ausmustern bis</string>
     <string name="inventory_retire_by_row">Ausmustern bis %1$s</string>
     <string name="inventory_retired_at">Ausgemustert am</string>
@@ -344,6 +349,7 @@
     <string name="reminders_hint">Morgens, wenn eine Prüfung oder ein Austausch näher rückt und wenn etwas überfällig ist. Gilt nur für dieses Gerät.</string>
     <string name="reminders_notice_title">Ausrüstung braucht Aufmerksamkeit</string>
     <string name="reminders_open_settings">Systemeinstellungen öffnen</string>
+    <string name="reminders_or_earlier">%1$s oder früher</string>
     <string name="reminders_retire_due_on">Zu alt seit %1$s. Bitte ersetzen.</string>
     <string name="reminders_retire_due_soon_on">Muss bis %1$s ersetzt werden.</string>
     <string name="reminders_switch">Erinnere mich</string>

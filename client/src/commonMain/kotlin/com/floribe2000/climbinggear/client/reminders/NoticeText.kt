@@ -11,6 +11,7 @@ import com.floribe2000.climbinggear.client.resources.reminders_check_due_soon_on
 import com.floribe2000.climbinggear.client.resources.reminders_check_overdue
 import com.floribe2000.climbinggear.client.resources.reminders_check_overdue_on
 import com.floribe2000.climbinggear.client.resources.reminders_notice_title
+import com.floribe2000.climbinggear.client.resources.reminders_or_earlier
 import com.floribe2000.climbinggear.client.resources.reminders_retire_due
 import com.floribe2000.climbinggear.client.resources.reminders_retire_due_on
 import com.floribe2000.climbinggear.client.resources.reminders_retire_due_soon
@@ -57,7 +58,7 @@ internal suspend fun notice(
         clubName = club?.name,
         title = single?.item?.shortTitle() ?: getString(Res.string.reminders_notice_title),
         text =
-            single?.let { getString(texts.getValue(it.status).on, formatDate(it.dateOf(it.status)!!)) }
+            single?.text()
                 ?: byStatus
                     .map { (status, same) -> getPluralString(texts.getValue(status).count, same.size, same.size) }
                     .joinToString(", "),
@@ -71,6 +72,18 @@ internal suspend fun notice(
                         .item.owner.clubId,
                 ),
     )
+}
+
+private suspend fun ItemWithStatus.text(): String {
+    val isReplacement = status == DerivedStatus.RETIRE_DUE || status == DerivedStatus.RETIRE_DUE_SOON
+    val isCertain = if (isReplacement) isRetireByCertain else isNextCheckCertain
+    val date = formatDate(dateOf(status)!!)
+    val text =
+        getString(
+            texts.getValue(status).on,
+            if (isCertain) date else getString(Res.string.reminders_or_earlier, date),
+        )
+    return partToReplace?.takeIf { isReplacement }?.let { "${it.name}: $text" } ?: text
 }
 
 private fun GearItem.shortTitle() =
