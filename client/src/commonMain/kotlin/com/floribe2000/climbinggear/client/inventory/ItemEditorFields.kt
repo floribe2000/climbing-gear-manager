@@ -27,7 +27,6 @@ import com.floribe2000.climbinggear.client.resources.inventory_error_tag_number
 import com.floribe2000.climbinggear.client.resources.inventory_first_use_date
 import com.floribe2000.climbinggear.client.resources.inventory_lifetime
 import com.floribe2000.climbinggear.client.resources.inventory_manufacture_date
-import com.floribe2000.climbinggear.client.resources.inventory_material
 import com.floribe2000.climbinggear.client.resources.inventory_materials_missing
 import com.floribe2000.climbinggear.client.resources.inventory_model
 import com.floribe2000.climbinggear.client.resources.inventory_name
@@ -43,6 +42,7 @@ import com.floribe2000.climbinggear.client.resources.inventory_tag_duplicate
 import com.floribe2000.climbinggear.client.resources.inventory_tag_duplicates
 import com.floribe2000.climbinggear.client.resources.inventory_tag_hint
 import com.floribe2000.climbinggear.client.resources.inventory_tag_id
+import com.floribe2000.climbinggear.contract.gearconfig.Material
 import com.floribe2000.climbinggear.contract.inventory.AttributeSchema
 import com.floribe2000.climbinggear.contract.inventory.AttributeSpec
 import com.floribe2000.climbinggear.contract.inventory.AttributeType
@@ -51,9 +51,9 @@ import com.floribe2000.climbinggear.contract.inventory.Condition
 import com.floribe2000.climbinggear.contract.inventory.GearItemRules
 import org.jetbrains.compose.resources.stringResource
 
-private const val MAX_NUMBER_LENGTH = 10
+internal const val MAX_NUMBER_LENGTH = 10
 
-private typealias FormChange = ((ItemForm) -> ItemForm) -> Unit
+internal typealias FormChange = ((ItemForm) -> ItemForm) -> Unit
 
 /** @param isNew offers to create several items at once */
 @Composable
@@ -141,13 +141,11 @@ internal fun DescriptionFields(
         onValueChange = { category -> onChange { it.copy(category = category) } },
         error = required.takeIf { ItemFormError.CATEGORY_MISSING in state.errors },
     )
-    ChoiceField(
-        label = stringResource(Res.string.inventory_material),
+    MaterialField(
         value = state.material,
-        options = state.materials.orEmpty(),
-        optionLabel = { it.name },
+        materials = state.materials.orEmpty(),
+        isMissing = ItemFormError.MATERIAL_MISSING in state.errors,
         onValueChange = { material -> onChange { it.copy(materialId = material.id) } },
-        error = required.takeIf { ItemFormError.MATERIAL_MISSING in state.errors },
     )
     if (state.materials?.isEmpty() == true) Text(stringResource(Res.string.inventory_materials_missing))
     ShortTextField(
@@ -281,24 +279,38 @@ internal fun RuleFields(
         hint = material?.let { stringResource(Res.string.inventory_rule_of_material, it.checkIntervalDays) },
         keyboardType = KeyboardType.Number,
     )
-    FormTextField(
-        label = stringResource(Res.string.inventory_lifetime),
+    LifetimeField(
         value = form.lifetimeDays,
+        material = material,
+        isInvalid = ItemFormError.LIFETIME_INVALID in state.errors,
         onValueChange = { text -> onChange { it.copy(lifetimeDays = text) } },
-        maxLength = MAX_NUMBER_LENGTH,
-        error = invalid.takeIf { ItemFormError.LIFETIME_INVALID in state.errors },
-        hint =
-            material?.let {
-                it.maxLifetimeFromManufactureDays?.let { days ->
-                    stringResource(Res.string.inventory_rule_of_material, days)
-                } ?: stringResource(Res.string.inventory_rule_unlimited)
-            },
-        keyboardType = KeyboardType.Number,
     )
 }
 
+/** @param material what limits the lifetime if nothing is entered, or null if it is not chosen yet */
 @Composable
-private fun ShortTextField(
+internal fun LifetimeField(
+    value: String,
+    material: Material?,
+    isInvalid: Boolean,
+    onValueChange: (String) -> Unit,
+) = FormTextField(
+    label = stringResource(Res.string.inventory_lifetime),
+    value = value,
+    onValueChange = onValueChange,
+    maxLength = MAX_NUMBER_LENGTH,
+    error = stringResource(Res.string.inventory_error_number, 1, GearItemRules.MAX_DAYS).takeIf { isInvalid },
+    hint =
+        material?.let {
+            it.maxLifetimeFromManufactureDays?.let { days ->
+                stringResource(Res.string.inventory_rule_of_material, days)
+            } ?: stringResource(Res.string.inventory_rule_unlimited)
+        },
+    keyboardType = KeyboardType.Number,
+)
+
+@Composable
+internal fun ShortTextField(
     label: String,
     value: String,
     onValueChange: (String) -> Unit,

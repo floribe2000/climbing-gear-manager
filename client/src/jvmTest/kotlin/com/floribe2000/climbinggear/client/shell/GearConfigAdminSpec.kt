@@ -21,6 +21,7 @@ import com.floribe2000.climbinggear.client.resources.Res
 import com.floribe2000.climbinggear.client.resources.account_logout
 import com.floribe2000.climbinggear.client.resources.account_manage_materials
 import com.floribe2000.climbinggear.client.resources.account_manage_questions
+import com.floribe2000.climbinggear.client.resources.core_move_down
 import com.floribe2000.climbinggear.client.resources.core_save
 import com.floribe2000.climbinggear.client.resources.core_yes
 import com.floribe2000.climbinggear.client.resources.gearconfig_archived_title
@@ -34,7 +35,6 @@ import com.floribe2000.climbinggear.client.resources.gearconfig_fail_row
 import com.floribe2000.climbinggear.client.resources.gearconfig_lifetime
 import com.floribe2000.climbinggear.client.resources.gearconfig_material_add
 import com.floribe2000.climbinggear.client.resources.gearconfig_material_name
-import com.floribe2000.climbinggear.client.resources.gearconfig_move_down
 import com.floribe2000.climbinggear.client.resources.gearconfig_question_add
 import com.floribe2000.climbinggear.client.resources.gearconfig_question_text_de
 import com.floribe2000.climbinggear.client.resources.gearconfig_question_text_en
@@ -93,7 +93,7 @@ class GearConfigAdminSpec :
             val server = FakeServer()
             server.put(Material.ENTITY, Material.serializer(), material(id = "m2", name = "Steel").copy(sortOrder = 5))
             appTest(server, openedRoute = MaterialsRoute, user = admin) {
-                click(hasContentDescription(text(Res.string.gearconfig_move_down, material().name)))
+                click(hasContentDescription(text(Res.string.core_move_down, material().name)))
 
                 waitUntil(timeoutMillis = TIMEOUT) { server.materials().first().name == "Steel" }
                 server.materials().map { it.sortOrder } shouldContainExactly listOf(10, 20)

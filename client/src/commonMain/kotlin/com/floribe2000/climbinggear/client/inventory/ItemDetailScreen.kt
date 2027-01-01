@@ -118,6 +118,7 @@ internal fun ItemDetailScreen(
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     ItemDetails(row, state.kits, state.hasDuplicateTag, onCheck, onOpenInspection)
+                    PartList(row, viewModel.latestDate, viewModel::replacePart.takeIf { state.canEdit })
                 }
             }
 
@@ -197,7 +198,6 @@ private fun ItemDetails(
         Fact(stringResource(Res.string.inventory_lifetime), item.maxLifetimeFromManufactureDaysOverride?.toString())
         Fact(stringResource(Res.string.inventory_notes), item.notes)
     }
-    PartList(row)
 }
 
 /** Shows nothing if there is no value. */

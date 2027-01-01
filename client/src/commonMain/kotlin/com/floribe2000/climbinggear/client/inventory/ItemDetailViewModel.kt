@@ -3,6 +3,7 @@ package com.floribe2000.climbinggear.client.inventory
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.floribe2000.climbinggear.client.core.sync.SyncEngine
+import com.floribe2000.climbinggear.client.core.ui.Today
 import com.floribe2000.climbinggear.client.inventory.api.ItemStatuses
 import com.floribe2000.climbinggear.client.inventory.api.ItemWithStatus
 import com.floribe2000.climbinggear.contract.inventory.Kit
@@ -12,6 +13,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.datetime.LocalDate
 
 /**
  * @property isLoading as long as this is true, a missing item does not mean that it does not exist
@@ -32,6 +34,7 @@ class ItemDetailViewModel(
     kits: KitRepository,
     statuses: ItemStatuses,
     engine: SyncEngine,
+    private val today: Today,
     scope: CoroutineScope,
 ) : ViewModel(scope) {
     val state: StateFlow<ItemDetailState> =
@@ -53,6 +56,15 @@ class ItemDetailViewModel(
 
     private fun ItemWithStatus.hasSameTag(other: ItemWithStatus) =
         item.id != other.item.id && item.owner == other.item.owner && item.tagId == other.item.tagId
+
+    val latestDate: LocalDate get() = today.value
+
+    fun replacePart(
+        partId: String,
+        replacement: Replacement,
+    ) {
+        viewModelScope.launch { repository.update(itemId) { it.withReplacedPart(partId, replacement) } }
+    }
 
     fun delete(onDeleted: () -> Unit) {
         viewModelScope.launch {

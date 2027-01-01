@@ -29,6 +29,7 @@ import kotlin.time.Clock
  * @property owner who the item belongs to
  * @property errors empty until the user has tried to save
  * @property invalidAttributes keys of the attributes that are part of [errors]
+ * @property partErrors by the id of the part, are part of [errors] as well
  * @property tagIds of the item, or of all items that will be created
  * @property duplicateTags those of [tagIds] that another item of the same owner already has. Allowed, but usually a
  * mistake.
@@ -40,6 +41,7 @@ data class ItemEditorState(
     val form: ItemForm,
     val errors: Set<ItemFormError>,
     val invalidAttributes: Set<String>,
+    val partErrors: Map<String, Set<PartFormError>>,
     val tagIds: List<String>,
     val duplicateTags: List<String>,
     val isChanged: Boolean,
@@ -48,7 +50,9 @@ data class ItemEditorState(
     val latestDate: LocalDate,
     val isDeleted: Boolean,
 ) {
-    val material: Material? get() = materials?.find { it.id == form.materialId }
+    val material: Material? get() = materialOf(form.materialId)
+
+    fun materialOf(id: String?): Material? = materials?.find { it.id == id }
 }
 
 /** Creates one or several items, possibly as copies of another one, or edits an existing one. */
@@ -102,16 +106,18 @@ class ItemEditorViewModel(
         get() =
             editing?.let { editing ->
                 val tagIds = editing.form.tagIds().orEmpty()
+                val materialsBefore = editing.initial.parts.map { it.materialId } + editing.initial.materialId
                 ItemEditorState(
                     owner = editing.owner,
                     form = editing.form,
                     errors = if (editing.showErrors) editing.form.errors(editing.accepted) else emptySet(),
                     invalidAttributes =
                         if (editing.showErrors) editing.form.invalidAttributes(editing.accepted) else emptySet(),
+                    partErrors = if (editing.showErrors) editing.form.partErrors(editing.accepted) else emptyMap(),
                     tagIds = tagIds,
                     duplicateTags = tagIds.filter { it in surroundings.otherTags[editing.owner].orEmpty() },
                     isChanged = editing.form != editing.initial && !editing.isSaving,
-                    materials = surroundings.materials?.filter { !it.archived || it.id == editing.initial.materialId },
+                    materials = surroundings.materials?.filter { !it.archived || it.id in materialsBefore },
                     canSave = surroundings.canEdit && !editing.isSaving,
                     latestDate = today.value,
                     isDeleted = editing.isDeleted,
@@ -137,8 +143,17 @@ class ItemEditorViewModel(
 
     /** Archived materials are only for items that already have them, so the user has to choose another one. */
     private suspend fun ItemForm.withoutOldMaterial(): ItemForm {
-        val canStay = materials.materials().first().any { it.id == materialId && !it.archived }
-        return if (canStay) this else copy(materialId = null)
+        val current =
+            materials
+                .materials()
+                .first()
+                .filter { !it.archived }
+                .map { it.id }
+                .toSet()
+        return copy(
+            materialId = materialId.takeIf { it in current },
+            parts = parts.map { part -> part.copy(materialId = part.materialId.takeIf { it in current }) },
+        )
     }
 
     fun change(update: (ItemForm) -> ItemForm) {

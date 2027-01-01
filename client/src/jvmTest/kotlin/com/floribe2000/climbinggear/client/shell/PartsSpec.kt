@@ -1,22 +1,50 @@
 package com.floribe2000.climbinggear.client.shell
 
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import com.floribe2000.climbinggear.client.FakeServer
 import com.floribe2000.climbinggear.client.core.ui.formatDate
 import com.floribe2000.climbinggear.client.gearItem
 import com.floribe2000.climbinggear.client.gearPart
+import com.floribe2000.climbinggear.client.inventory.api.ItemEditorRoute
+import com.floribe2000.climbinggear.client.material
 import com.floribe2000.climbinggear.client.resources.Res
+import com.floribe2000.climbinggear.client.resources.core_save
 import com.floribe2000.climbinggear.client.resources.inventory_at_latest
+import com.floribe2000.climbinggear.client.resources.inventory_category
+import com.floribe2000.climbinggear.client.resources.inventory_category_sling
+import com.floribe2000.climbinggear.client.resources.inventory_edit
+import com.floribe2000.climbinggear.client.resources.inventory_errors
+import com.floribe2000.climbinggear.client.resources.inventory_material
+import com.floribe2000.climbinggear.client.resources.inventory_part_add
+import com.floribe2000.climbinggear.client.resources.inventory_part_name
+import com.floribe2000.climbinggear.client.resources.inventory_part_replace
 import com.floribe2000.climbinggear.client.resources.inventory_parts_title
 import com.floribe2000.climbinggear.client.resources.inventory_replace_part
 import com.floribe2000.climbinggear.client.resources.inventory_replace_part_row
+import com.floribe2000.climbinggear.client.resources.inventory_split_action
+import com.floribe2000.climbinggear.client.resources.inventory_split_confirm
 import com.floribe2000.climbinggear.client.textile
 import com.floribe2000.climbinggear.contract.gearconfig.Material
+import com.floribe2000.climbinggear.contract.inventory.GearItem
+import io.kotest.assertions.nondeterministic.eventually
 import io.kotest.core.spec.style.FunSpec
+import io.kotest.matchers.nulls.shouldNotBeNull
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
 import kotlinx.datetime.LocalDate
+import org.jetbrains.compose.resources.StringResource
+import kotlin.time.Duration.Companion.milliseconds
 
 /** Gear that is made of several parts. */
 @OptIn(ExperimentalTestApi::class)
@@ -54,4 +82,71 @@ class PartsSpec :
                 waitUntilAtLeastOneExists(hasText(date), TIMEOUT)
             }
         }
+
+        test("a part can be added, and problems are pointed out") {
+            val server = server()
+            server.put(gearItem("i1", tagId = "A1").copy(manufactureDate = LocalDate(2020, 6, 1)))
+            appTest(server, openedRoute = ItemEditorRoute("i1")) {
+                click(button(Res.string.inventory_part_add))
+                click(button(Res.string.core_save))
+                waitUntilAtLeastOneExists(hasText(text(Res.string.inventory_errors)), TIMEOUT)
+
+                type(field(Res.string.inventory_part_name), "Loop")
+                chooseLast(Res.string.inventory_category, text(Res.string.inventory_category_sling))
+                chooseLast(Res.string.inventory_material, textile().name)
+                click(button(Res.string.core_save))
+
+                waitUntil(timeoutMillis = TIMEOUT) { server.item("i1")?.parts?.size == 1 }
+                server
+                    .item("i1")
+                    ?.parts
+                    ?.single()
+                    ?.run { Triple(name, materialId, manufactureDate) } shouldBe
+                    Triple("Loop", textile().id, LocalDate(2020, 6, 1))
+            }
+        }
+
+        test("an entry can be turned into a part, and the part can be replaced from the details") {
+            val server = server()
+            val entry = gearItem("i1", tagId = "A1").copy(materialId = textile().id)
+            server.put(entry.copy(manufactureDate = LocalDate(2016, 6, 1)))
+            appTest(server) {
+                click(hasText("A1"))
+                click(hasContentDescription(text(Res.string.inventory_edit)))
+                click(button(Res.string.inventory_split_action))
+                type(field(Res.string.inventory_part_name) and hasAnyAncestor(isDialog()), "Loop")
+                chooseLast(Res.string.inventory_category, text(Res.string.inventory_category_sling))
+                chooseLast(Res.string.inventory_material, material().name)
+                click(button(Res.string.inventory_split_confirm))
+                click(button(Res.string.core_save))
+
+                waitUntilAtLeastOneExists(hasText(text(Res.string.inventory_replace_part, "Loop")), TIMEOUT)
+                val old = server.pushedItem { it.parts.size == 1 }
+                old.materialId shouldBe material().id
+                old.manufactureDate shouldBe null
+                old.parts.single().manufactureDate shouldBe LocalDate(2016, 6, 1)
+
+                click(button(Res.string.inventory_part_replace))
+                click(button(Res.string.core_save) and hasAnyAncestor(isDialog()))
+
+                val new = server.pushedItem { it.parts.single().manufactureDate == null }
+                new.parts.single().firstUseDate shouldNotBe null
+            }
+        }
     })
+
+/** Chooses in the field of the last part, or of the open dialog. The item has one with the same name. */
+@OptIn(ExperimentalTestApi::class)
+private fun ComposeUiTest.chooseLast(
+    field: StringResource,
+    option: String,
+) {
+    val fields = hasText(text(field)) and hasClickAction()
+    waitUntilAtLeastOneExists(fields, TIMEOUT)
+    onAllNodes(fields).onLast().performSemanticsAction(SemanticsActions.OnClick)
+    click(hasText(option) and hasClickAction())
+}
+
+/** The item as the server knows it, once it meets the [condition]. */
+private suspend fun FakeServer.pushedItem(condition: (GearItem) -> Boolean): GearItem =
+    eventually(TIMEOUT.milliseconds) { item("i1").shouldNotBeNull().also { condition(it) shouldBe true } }
