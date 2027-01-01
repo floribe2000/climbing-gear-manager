@@ -28,6 +28,7 @@ import com.floribe2000.climbinggear.client.resources.inspections_check_action
 import com.floribe2000.climbinggear.client.resources.inventory_at_latest
 import com.floribe2000.climbinggear.client.resources.inventory_category
 import com.floribe2000.climbinggear.client.resources.inventory_category_sling
+import com.floribe2000.climbinggear.client.resources.inventory_count
 import com.floribe2000.climbinggear.client.resources.inventory_edit
 import com.floribe2000.climbinggear.client.resources.inventory_error_required
 import com.floribe2000.climbinggear.client.resources.inventory_errors
@@ -36,6 +37,8 @@ import com.floribe2000.climbinggear.client.resources.inventory_part_add
 import com.floribe2000.climbinggear.client.resources.inventory_part_name
 import com.floribe2000.climbinggear.client.resources.inventory_part_remove
 import com.floribe2000.climbinggear.client.resources.inventory_part_replace
+import com.floribe2000.climbinggear.client.resources.inventory_part_separate
+import com.floribe2000.climbinggear.client.resources.inventory_part_separate_hint
 import com.floribe2000.climbinggear.client.resources.inventory_part_tag
 import com.floribe2000.climbinggear.client.resources.inventory_parts_title
 import com.floribe2000.climbinggear.client.resources.inventory_replace_part
@@ -182,6 +185,31 @@ class PartsSpec :
                     .get<SyncEngine>()
                     .requestSync()
                 waitUntilAtLeastOneExists(confirm and isNotEnabled(), TIMEOUT)
+            }
+        }
+
+        test("a part can become an item of its own") {
+            val server = server()
+            val carabiner = gearPart("Carabiner").copy(tagId = "K7", firstUseDate = LocalDate(2026, 1, 1))
+            server.put(gearItem("i1", tagId = "G1").copy(parts = listOf(gearPart("Sling"), carabiner)))
+            appTest(server) {
+                click(hasText("G1"))
+                click(hasContentDescription("${text(Res.string.inventory_part_separate)}: Carabiner"))
+                waitUntilAtLeastOneExists(hasText(text(Res.string.inventory_part_separate_hint)), TIMEOUT)
+                waitUntilAtLeastOneExists(field(Res.string.inventory_tag_id) and hasText("K7"), TIMEOUT)
+                // The tag belongs to the same piece.
+                onNodeWithText(text(Res.string.inventory_tag_duplicate)).assertDoesNotExist()
+                onNode(field(Res.string.inventory_count)).assertDoesNotExist()
+                click(button(Res.string.core_save))
+
+                waitUntilAtLeastOneExists(button(Res.string.inspections_check_action), TIMEOUT)
+                server
+                    .pushedItem { it.parts.size == 1 }
+                    .parts
+                    .single()
+                    .name shouldBe "Sling"
+                server.item(carabiner.id)?.run { Triple(tagId, name, firstUseDate) } shouldBe
+                    Triple("K7", "Carabiner", LocalDate(2026, 1, 1))
             }
         }
 

@@ -8,6 +8,7 @@ import com.floribe2000.climbinggear.client.testTime
 import com.floribe2000.climbinggear.client.textile
 import com.floribe2000.climbinggear.contract.inventory.Category
 import com.floribe2000.climbinggear.contract.inventory.CheckRules
+import com.floribe2000.climbinggear.contract.inventory.Condition
 import com.floribe2000.climbinggear.contract.inventory.GearItem
 import com.floribe2000.climbinggear.contract.inventory.GearItemRules
 import com.floribe2000.climbinggear.core.Ids
@@ -16,6 +17,8 @@ import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.maps.shouldBeEmpty
+import io.kotest.matchers.nulls.shouldBeNull
+import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import kotlinx.datetime.LocalDate
@@ -155,6 +158,27 @@ class PartFormSpec :
             after.firstUseDate shouldBe testDay
             initial.isLimited(textile()) shouldBe true
             initial.isLimited(material()) shouldBe false
+        }
+
+        test("a part that becomes an item keeps everything that is known about it") {
+            val form = item.copy(condition = Condition.WORN).toFormOfPart(sling.id).shouldNotBeNull()
+
+            val new = form.toNewItems(item.owner, testTime, testDay).single()
+
+            new shouldBe
+                gearItem(new.id, tagId = "S1", condition = Condition.WORN).copy(
+                    category = sling.category,
+                    materialId = sling.materialId,
+                    name = "Sling",
+                    manufacturerSerial = "22B",
+                    manufactureDate = made,
+                    maxLifetimeFromManufactureDaysOverride = 3000,
+                    notes = "Short",
+                    createdAt = testTime,
+                    updatedAt = testTime,
+                )
+            item.copy(condition = Condition.RETIRED).toFormOfPart(sling.id)?.condition shouldBe Condition.GOOD
+            item.toFormOfPart("gone").shouldBeNull()
         }
 
         test("a replaced part is a new piece in the same place") {

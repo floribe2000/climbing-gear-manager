@@ -711,6 +711,9 @@ Screens (v1), grouped by owning slice:
    the same parts. Copy takes over the parts without their tags, serial numbers, dates and notes.
    The item detail lists the parts with their retire-by dates and offers "Replace part", which asks for the new dates and
    shows the notes, because they may only be true for the old part. The new part gets an id of its own.
+   "Make it its own item" opens the editor for a new item with everything that is known about the part, and asks for a
+   tag. Saving adds the item and removes the part in one step. The item keeps the id of the part, so that earlier
+   checks can still be assigned to it. It needs a first check, because those stay with the item it belonged to.
 5. **Kits** (`inventory`) – list, editor (multi-select items, with search and "select all shown"), kit detail. List and
    detail show the most urgent status of the items. Retired items only count if there are no others, and can only be added
    while they are not retired. Changes that

@@ -2,6 +2,7 @@ package com.floribe2000.climbinggear.client.inventory
 
 import com.floribe2000.climbinggear.contract.gearconfig.Material
 import com.floribe2000.climbinggear.contract.inventory.Category
+import com.floribe2000.climbinggear.contract.inventory.Condition
 import com.floribe2000.climbinggear.contract.inventory.GearItem
 import com.floribe2000.climbinggear.contract.inventory.GearItemRules
 import com.floribe2000.climbinggear.contract.inventory.GearPart
@@ -201,3 +202,27 @@ internal fun GearItem.withReplacedPart(
                 }
             },
     )
+
+/**
+ * For an item that the part becomes. Everything that is known about the part is kept, because it is the same piece.
+ *
+ * Its condition is that of the whole item, which was checked together with it. If the item is retired the user has to
+ * say how the part is.
+ */
+internal fun GearItem.toFormOfPart(partId: String): ItemForm? =
+    parts.find { it.id == partId }?.let { part ->
+        ItemForm(
+            tagId = part.tagId.orEmpty(),
+            category = part.category.takeIf { it != Category.UNKNOWN },
+            materialId = part.materialId,
+            name = part.name,
+            manufacturerSerial = part.manufacturerSerial.orEmpty(),
+            manufactureDate = part.manufactureDate,
+            firstUseDate = part.firstUseDate,
+            condition = condition.takeIf { it != Condition.RETIRED && it != Condition.UNKNOWN } ?: Condition.GOOD,
+            lifetimeDays = part.maxLifetimeFromManufactureDaysOverride?.toString().orEmpty(),
+            notes = part.notes.orEmpty(),
+        )
+    }
+
+internal fun GearItem.withoutPart(partId: String?): GearItem = copy(parts = parts.filter { it.id != partId })

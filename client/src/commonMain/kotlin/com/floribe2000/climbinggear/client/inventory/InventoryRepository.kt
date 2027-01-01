@@ -59,6 +59,21 @@ class InventoryRepository(
             true
         }
 
+    /**
+     * Stores the [part] of an item as an item of its own. Returns false if the item it belonged to does not exist any
+     * more. The part has to arrive at the server before it is removed, so that it cannot get lost in between.
+     */
+    suspend fun separate(
+        part: GearItem,
+        partId: String,
+        from: String,
+    ): Boolean =
+        transactions.write {
+            dao.find(from) ?: return@write false
+            add(listOf(part))
+            update(from) { it.withoutPart(partId) }
+        }
+
     override suspend fun applyInspection(
         inspection: Inspection,
         others: List<Inspection>,

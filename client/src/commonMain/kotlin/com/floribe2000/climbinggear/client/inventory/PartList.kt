@@ -2,6 +2,7 @@ package com.floribe2000.climbinggear.client.inventory
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.HorizontalDivider
@@ -32,6 +33,7 @@ import com.floribe2000.climbinggear.client.resources.inventory_manufacture_date
 import com.floribe2000.climbinggear.client.resources.inventory_material
 import com.floribe2000.climbinggear.client.resources.inventory_notes
 import com.floribe2000.climbinggear.client.resources.inventory_part_replace
+import com.floribe2000.climbinggear.client.resources.inventory_part_separate
 import com.floribe2000.climbinggear.client.resources.inventory_parts_title
 import com.floribe2000.climbinggear.client.resources.inventory_replace_by
 import com.floribe2000.climbinggear.client.resources.inventory_serial
@@ -41,24 +43,27 @@ import com.floribe2000.climbinggear.contract.inventory.DerivedStatus
 import com.floribe2000.climbinggear.contract.inventory.GearPart
 import com.floribe2000.climbinggear.contract.inventory.ItemComponent
 import kotlinx.datetime.LocalDate
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
 /**
  * The parts of an item, each with the day on which it has to be replaced. Shows nothing if there are none.
  *
- * @param onReplace null while nothing can be changed
+ * @param onSeparate makes the part an item of its own
  */
 @Composable
 internal fun PartList(
     row: ItemWithStatus,
     today: LocalDate,
-    onReplace: ((partId: String, replacement: Replacement) -> Unit)?,
+    canEdit: Boolean,
+    onReplace: (partId: String, replacement: Replacement) -> Unit,
+    onSeparate: (partId: String) -> Unit,
 ) {
     var replacing by rememberSaveable { mutableStateOf<String?>(null) }
     val parts = row.components.mapNotNull { component -> component.part?.let { it to component } }
     if (parts.isEmpty()) return
     // The server refuses a changed list with a category that this app version does not know.
-    val replace = onReplace.takeIf { parts.none { (part) -> part.category == Category.UNKNOWN } }
+    val canChange = canEdit && parts.none { (part) -> part.category == Category.UNKNOWN }
     HorizontalDivider()
     Text(
         stringResource(Res.string.inventory_parts_title),
@@ -68,24 +73,37 @@ internal fun PartList(
     parts.forEach { (part, component) ->
         // Nothing is missing any more once the item is retired.
         PartDetails(part, component, isMissingData = row.isMissingData && component.isMissingData)
-        val action = stringResource(Res.string.inventory_part_replace)
-        OutlinedButton(
-            onClick = { replacing = part.id },
-            enabled = replace != null,
-            // Otherwise a screen reader could not tell the buttons of the parts apart.
-            modifier = Modifier.semantics { contentDescription = "$action: ${part.name}" },
-        ) {
-            Text(action)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PartButton(Res.string.inventory_part_replace, part, canChange) { replacing = part.id }
+            PartButton(Res.string.inventory_part_separate, part, canChange) { onSeparate(part.id) }
         }
     }
     parts.find { (part) -> part.id == replacing }?.let { (part) ->
         ReplacePartDialog(
             part,
             today,
-            canConfirm = replace != null,
-            onConfirm = { replace?.invoke(part.id, it) },
+            canConfirm = canChange,
+            onConfirm = { onReplace(part.id, it) },
             onDismiss = { replacing = null },
         )
+    }
+}
+
+@Composable
+private fun PartButton(
+    label: StringResource,
+    part: GearPart,
+    isEnabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val action = stringResource(label)
+    OutlinedButton(
+        onClick = onClick,
+        enabled = isEnabled,
+        // Otherwise a screen reader could not tell the buttons of the parts apart.
+        modifier = Modifier.semantics { contentDescription = "$action: ${part.name}" },
+    ) {
+        Text(action)
     }
 }
 

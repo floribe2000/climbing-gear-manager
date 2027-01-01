@@ -249,6 +249,8 @@
     <string name="inventory_part_remove">Entfernen: %1$s</string>
     <string name="inventory_part_replace">Teil ersetzen</string>
     <string name="inventory_part_replace_hint">Gib die Daten des neuen Teils ein. Der Zustand des Gegenstands bleibt gleich, prüfe ihn also danach.</string>
+    <string name="inventory_part_separate">Zu eigenem Gegenstand machen</string>
+    <string name="inventory_part_separate_hint">Der neue Gegenstand braucht eine ID und eine erste Prüfung. Frühere Prüfungen bleiben bei dem Gegenstand, zu dem dieses Teil gehörte.</string>
     <string name="inventory_part_serial">Seriennummer des Teils</string>
     <string name="inventory_part_tag">ID des Teils</string>
     <string name="inventory_part_tag_hint">Nur wenn dieses Teil eine eigene ID hat</string>
