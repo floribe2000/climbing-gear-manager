@@ -18,8 +18,10 @@ import com.floribe2000.climbinggear.client.core.ui.markSelected
 import com.floribe2000.climbinggear.client.core.ui.rowColors
 import com.floribe2000.climbinggear.client.core.ui.signalColors
 import com.floribe2000.climbinggear.client.resources.Res
+import com.floribe2000.climbinggear.client.resources.inventory_at_latest
 import com.floribe2000.climbinggear.client.resources.inventory_next_check_row
 import com.floribe2000.climbinggear.client.resources.inventory_not_checked
+import com.floribe2000.climbinggear.client.resources.inventory_replace_part_row
 import com.floribe2000.climbinggear.client.resources.inventory_retire_by_row
 import com.floribe2000.climbinggear.client.resources.inventory_status_check_due_soon
 import com.floribe2000.climbinggear.client.resources.inventory_status_check_overdue
@@ -30,6 +32,7 @@ import com.floribe2000.climbinggear.client.resources.inventory_status_retire_due
 import com.floribe2000.climbinggear.client.resources.inventory_status_retire_due_soon
 import com.floribe2000.climbinggear.client.resources.inventory_status_retired
 import com.floribe2000.climbinggear.contract.inventory.DerivedStatus
+import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -106,14 +109,33 @@ private fun rowDates(row: ItemWithStatus): List<String> {
     val retireBy = row.retireBy.takeIf { row.status in retireStatuses }
     val nextCheck = row.nextCheck.takeIf { it == null || retireBy == null || it < retireBy }
     return listOfNotNull(
-        retireBy?.let { stringResource(Res.string.inventory_retire_by_row, formatDate(it)) },
+        retireBy?.let {
+            val date = dateLabel(it, row.isRetireByCertain)
+            row.partToReplace?.let { part -> stringResource(Res.string.inventory_replace_part_row, part.name, date) }
+                ?: stringResource(Res.string.inventory_retire_by_row, date)
+        },
         when {
-            nextCheck != null -> stringResource(Res.string.inventory_next_check_row, formatDate(nextCheck))
-            retireBy == null && row.item.lastInspectionDate == null -> stringResource(Res.string.inventory_not_checked)
-            else -> null
+            nextCheck != null -> {
+                stringResource(Res.string.inventory_next_check_row, dateLabel(nextCheck, row.isNextCheckCertain))
+            }
+
+            retireBy == null && row.item.lastInspectionDate == null -> {
+                stringResource(Res.string.inventory_not_checked)
+            }
+
+            else -> {
+                null
+            }
         },
     )
 }
+
+/** @param isCertain false if the date could be earlier, because something is not known */
+@Composable
+internal fun dateLabel(
+    date: LocalDate,
+    isCertain: Boolean,
+): String = formatDate(date).let { if (isCertain) it else stringResource(Res.string.inventory_at_latest, it) }
 
 @Composable
 fun StatusChips(statuses: Set<DerivedStatus>) {

@@ -32,6 +32,7 @@ import com.floribe2000.climbinggear.client.inspections.SessionDao
 import com.floribe2000.climbinggear.client.inspections.SessionEntity
 import com.floribe2000.climbinggear.client.inventory.GearItemDao
 import com.floribe2000.climbinggear.client.inventory.GearItemEntity
+import com.floribe2000.climbinggear.client.inventory.GearPartConverters
 import com.floribe2000.climbinggear.client.inventory.KitDao
 import com.floribe2000.climbinggear.client.inventory.KitEntity
 
@@ -57,7 +58,7 @@ import com.floribe2000.climbinggear.client.inventory.KitEntity
         QuestionEntity::class,
         SessionEntity::class,
     ],
-    version = 7,
+    version = 8,
     autoMigrations = [
         // inventory: kits
         AutoMigration(from = 1, to = 2),
@@ -71,9 +72,16 @@ import com.floribe2000.climbinggear.client.inventory.KitEntity
         AutoMigration(from = 5, to = 6),
         // inspections: sessions
         AutoMigration(from = 6, to = 7),
+        // inventory: parts
+        AutoMigration(from = 7, to = 8),
     ],
 )
-@ColumnTypeConverters(Converters::class, InspectionConverters::class, QuestionConverters::class)
+@ColumnTypeConverters(
+    Converters::class,
+    GearPartConverters::class,
+    InspectionConverters::class,
+    QuestionConverters::class,
+)
 @ConstructedBy(AppDatabaseConstructor::class)
 abstract class AppDatabase :
     RoomDatabase(),

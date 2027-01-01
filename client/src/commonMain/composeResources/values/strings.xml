@@ -28,7 +28,7 @@
     <string name="sync_notice_rejected">The server refused a change. You can find details in your account.</string>
     <string name="sync_offline">Offline. Your changes are saved on this device and sent later.</string>
     <string name="sync_session_expired">Your session has expired.</string>
-    <string name="sync_update_required">This app version is too old to synchronise. Please install the latest version.</string>
+    <string name="sync_update_required">This app version is too old to synchronise. Until you install the latest version, dates can be wrong or missing.</string>
 
     <string name="account_app_version">App version %1$s</string>
     <string name="account_dismiss_rejected">Remove these messages</string>
@@ -154,6 +154,7 @@
     <string name="inspections_without_questions">Checked without questions.</string>
 
     <string name="inventory_add">Add item</string>
+    <string name="inventory_at_latest">%1$s at the latest</string>
     <string name="inventory_attribute_gate_type">Gate</string>
     <string name="inventory_attribute_rope_diameter">Diameter in mm</string>
     <string name="inventory_attribute_rope_length">Length in m</string>
@@ -239,7 +240,11 @@
     <string name="inventory_not_checked">Not checked yet</string>
     <string name="inventory_not_found">This item does not exist any more.</string>
     <string name="inventory_notes">Notes</string>
+    <string name="inventory_parts_title">Parts</string>
     <string name="inventory_purchase_date">Bought on</string>
+    <string name="inventory_replace_by">Replace by</string>
+    <string name="inventory_replace_part">%1$s: replace by</string>
+    <string name="inventory_replace_part_row">%1$s: replace by %2$s</string>
     <string name="inventory_retire_by">Retire by</string>
     <string name="inventory_retire_by_row">Retire by %1$s</string>
     <string name="inventory_retired_at">Retired on</string>

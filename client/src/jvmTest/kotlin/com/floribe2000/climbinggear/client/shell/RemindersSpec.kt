@@ -11,6 +11,7 @@ import com.floribe2000.climbinggear.client.FakeServer
 import com.floribe2000.climbinggear.client.account.api.AuthState
 import com.floribe2000.climbinggear.client.core.navigation.Navigator
 import com.floribe2000.climbinggear.client.gearItem
+import com.floribe2000.climbinggear.client.gearPart
 import com.floribe2000.climbinggear.client.inspection
 import com.floribe2000.climbinggear.client.inventory.api.ItemEditorRoute
 import com.floribe2000.climbinggear.client.material
@@ -39,6 +40,7 @@ import com.floribe2000.climbinggear.client.resources.reminders_blocked
 import com.floribe2000.climbinggear.client.resources.reminders_open_settings
 import com.floribe2000.climbinggear.client.resources.reminders_switch
 import com.floribe2000.climbinggear.client.testUser
+import com.floribe2000.climbinggear.client.textile
 import com.floribe2000.climbinggear.contract.account.UserInfo
 import com.floribe2000.climbinggear.contract.gearconfig.Material
 import com.floribe2000.climbinggear.contract.inventory.Condition
@@ -50,6 +52,7 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldStartWith
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -61,6 +64,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.minus
@@ -201,6 +205,22 @@ class RemindersSpec :
 
                 server.put(itemDueIn(-3, "A2"))
                 reminders.run(container).single().target shouldBe ReminderTarget.Dashboard(DerivedStatus.CHECK_OVERDUE)
+            }
+        }
+
+        test("a reminder names the part that has to be replaced") {
+            val server = FakeServer()
+            val reminders = FakeReminders()
+            server.put(Material.ENTITY, Material.serializer(), textile())
+            val sling = gearPart("Sling", manufactureDate = LocalDate(2016, 6, 1))
+            server.put(itemDueIn(-3, "A1").copy(parts = listOf(sling)))
+            server.put(itemDueIn(-3, "A2"))
+            inBackground(server, reminders) { container, _ ->
+                reminders.run(container).single().text shouldBe "1 item too old, 1 check overdue"
+
+                server.put(itemDueIn(100, "A2"))
+                reminders.run(container)
+                reminders.updated.last().text shouldStartWith "Sling: Too old since "
             }
         }
 
