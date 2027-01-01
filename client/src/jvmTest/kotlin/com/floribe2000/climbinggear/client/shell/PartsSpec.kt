@@ -13,6 +13,7 @@ import com.floribe2000.climbinggear.client.resources.inventory_at_latest
 import com.floribe2000.climbinggear.client.resources.inventory_parts_title
 import com.floribe2000.climbinggear.client.resources.inventory_replace_part
 import com.floribe2000.climbinggear.client.resources.inventory_replace_part_row
+import com.floribe2000.climbinggear.client.resources.inventory_tag_duplicate
 import com.floribe2000.climbinggear.client.textile
 import com.floribe2000.climbinggear.contract.gearconfig.Material
 import io.kotest.core.spec.style.FunSpec
@@ -43,6 +44,17 @@ class PartsSpec :
                 onNodeWithText(formatDate(LocalDate(2030, 5, 30))).assertExists()
                 // The item itself has a limit as well.
                 onNodeWithText(formatDate(LocalDate(2029, 12, 31))).assertExists()
+            }
+        }
+
+        test("a tag that a part of another item carries is pointed out") {
+            val server = server()
+            server.put(gearItem("i1", tagId = "A1").copy(parts = listOf(gearPart("Loop").copy(tagId = "K7"))))
+            server.put(gearItem("i2", tagId = "K7"))
+            appTest(server) {
+                click(hasText("A1"))
+                waitUntilAtLeastOneExists(hasText(text(Res.string.inventory_tag_duplicate)), TIMEOUT)
+                onNodeWithText("Loop").assertExists()
             }
         }
 

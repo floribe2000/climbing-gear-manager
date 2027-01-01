@@ -16,6 +16,7 @@ import com.floribe2000.climbinggear.client.resources.ic_close
 import com.floribe2000.climbinggear.client.resources.ic_search
 import com.floribe2000.climbinggear.client.resources.inventory_search
 import com.floribe2000.climbinggear.contract.inventory.GearItem
+import com.floribe2000.climbinggear.contract.inventory.allTagIds
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -45,14 +46,18 @@ fun SearchField(
 /** Long enough that a short tag like 12 does not find every item with these digits in its serial number. */
 private const val MIN_SERIAL_QUERY_LENGTH = 4
 
-/** Every word has to occur somewhere, so "petzl a1" finds the Petzl item with the tag A12. */
+/**
+ * Every word has to occur somewhere, so "petzl a1" finds the Petzl item with the tag A12. An item is also found by the
+ * tags and serial numbers of its parts.
+ */
 fun GearItem.matches(query: String): Boolean {
-    val texts = listOfNotNull(tagId, brand, model, name)
+    val texts = allTagIds + listOfNotNull(brand, model, name)
+    val serials = listOfNotNull(manufacturerSerial) + parts.mapNotNull { it.manufacturerSerial }
     return query
         .split(' ')
         .filter { it.isNotBlank() }
         .all { word ->
-            val searched = if (word.length < MIN_SERIAL_QUERY_LENGTH) texts else texts + manufacturerSerial.orEmpty()
+            val searched = if (word.length < MIN_SERIAL_QUERY_LENGTH) texts else texts + serials
             searched.any { it.contains(word, ignoreCase = true) }
         }
 }

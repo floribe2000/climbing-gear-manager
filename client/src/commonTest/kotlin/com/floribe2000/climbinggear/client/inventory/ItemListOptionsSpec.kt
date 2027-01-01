@@ -1,6 +1,7 @@
 package com.floribe2000.climbinggear.client.inventory
 
 import com.floribe2000.climbinggear.client.gearItem
+import com.floribe2000.climbinggear.client.gearPart
 import com.floribe2000.climbinggear.client.inventory.api.ItemWithStatus
 import com.floribe2000.climbinggear.client.inventory.api.matches
 import com.floribe2000.climbinggear.client.inventory.api.statusesByUrgency
@@ -75,6 +76,15 @@ class ItemListOptionsSpec :
             // Otherwise a search for the tag 567 would find it as well.
             item.matches("567") shouldBe false
             item.matches("petzl rope") shouldBe false
+        }
+
+        test("an item is found by the tag and the serial number of its part") {
+            val carabiner = gearPart("Carabiner").copy(tagId = "K7", manufacturerSerial = "22B 0001")
+            val item = gearItem("i1", tagId = "G1").copy(brand = "Petzl", parts = listOf(gearPart("Sling"), carabiner))
+
+            item.matches("petzl k7") shouldBe true
+            item.matches("0001") shouldBe true
+            item.matches("001") shouldBe false
         }
 
         test("items of one model form a group with the most urgent status") {

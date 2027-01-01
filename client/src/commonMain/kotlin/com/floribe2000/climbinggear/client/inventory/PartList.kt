@@ -27,6 +27,8 @@ import com.floribe2000.climbinggear.client.resources.inventory_material
 import com.floribe2000.climbinggear.client.resources.inventory_notes
 import com.floribe2000.climbinggear.client.resources.inventory_parts_title
 import com.floribe2000.climbinggear.client.resources.inventory_replace_by
+import com.floribe2000.climbinggear.client.resources.inventory_serial
+import com.floribe2000.climbinggear.client.resources.inventory_tag_id
 import com.floribe2000.climbinggear.contract.inventory.DerivedStatus
 import com.floribe2000.climbinggear.contract.inventory.GearPart
 import com.floribe2000.climbinggear.contract.inventory.ItemComponent
@@ -67,6 +69,8 @@ private fun PartDetails(
         stringResource(Res.string.inventory_replace_by),
         component.retireBy?.let { dateLabel(it, isCertain = !isMissingData) },
     )
+    Fact(stringResource(Res.string.inventory_tag_id), part.tagId)
+    Fact(stringResource(Res.string.inventory_serial), part.manufacturerSerial)
     Fact(stringResource(Res.string.inventory_category), categoryLabel(part.category))
     Fact(stringResource(Res.string.inventory_material), materialLabel(component.material))
     Fact(stringResource(Res.string.inventory_manufacture_date), part.manufactureDate?.let(::formatDate))
