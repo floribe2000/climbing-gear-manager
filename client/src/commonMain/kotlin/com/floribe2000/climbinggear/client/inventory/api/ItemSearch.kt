@@ -1,22 +1,27 @@
-package com.floribe2000.climbinggear.client.inventory
+package com.floribe2000.climbinggear.client.inventory.api
 
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import com.floribe2000.climbinggear.client.resources.Res
 import com.floribe2000.climbinggear.client.resources.core_clear
 import com.floribe2000.climbinggear.client.resources.ic_close
 import com.floribe2000.climbinggear.client.resources.ic_search
 import com.floribe2000.climbinggear.client.resources.inventory_search
+import com.floribe2000.climbinggear.contract.inventory.GearItem
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
+/** Searches in the items of a list, see [matches]. */
 @Composable
-internal fun SearchField(
+fun SearchField(
     query: String,
     onSearch: (String) -> Unit,
 ) {
@@ -36,3 +41,30 @@ internal fun SearchField(
         modifier = Modifier.fillMaxWidth(),
     )
 }
+
+/** Long enough that a short tag like 12 does not find every item with these digits in its serial number. */
+private const val MIN_SERIAL_QUERY_LENGTH = 4
+
+/** Every word has to occur somewhere, so "petzl a1" finds the Petzl item with the tag A12. */
+fun GearItem.matches(query: String): Boolean {
+    val texts = listOfNotNull(tagId, brand, model, name)
+    return query
+        .split(' ')
+        .filter { it.isNotBlank() }
+        .all { word ->
+            val searched = if (word.length < MIN_SERIAL_QUERY_LENGTH) texts else texts + manufacturerSerial.orEmpty()
+            searched.any { it.contains(word, ignoreCase = true) }
+        }
+}
+
+/** An item that can be chosen, for example for a kit. */
+@Composable
+fun SelectableItem(
+    row: ItemWithStatus,
+    isSelected: Boolean,
+    onToggle: () -> Unit,
+) = ItemRow(
+    row,
+    Modifier.toggleable(isSelected, role = Role.Checkbox, onValueChange = { onToggle() }),
+    leadingContent = { Checkbox(isSelected, onCheckedChange = null) },
+)

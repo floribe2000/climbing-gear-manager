@@ -2,6 +2,7 @@ package com.floribe2000.climbinggear.client.inventory
 
 import com.floribe2000.climbinggear.client.gearItem
 import com.floribe2000.climbinggear.client.inventory.api.ItemWithStatus
+import com.floribe2000.climbinggear.client.inventory.api.matches
 import com.floribe2000.climbinggear.client.inventory.api.statusesByUrgency
 import com.floribe2000.climbinggear.client.material
 import com.floribe2000.climbinggear.client.testDay

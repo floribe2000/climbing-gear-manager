@@ -654,7 +654,7 @@ every route has a stable deep link (`https://gear.floribe2000.com/app/items/<id>
 `climbinggear://…`) so future notifications and shared links can open a screen directly. Until notifications need
 them, only the web app has addresses for its screens, as `/app/#item/<id>`.
 
-The main pages (dashboard, items and kits) are entries of a navigation bar at the bottom, or at the side if the window is
+The main pages (dashboard, items, kits and checks) are entries of a navigation bar at the bottom, or at the side if the window is
 at least 600 dp wide. It is only shown on these pages. Changing between them keeps their filters and their position.
 Going back from any of them leads to the dashboard, the start page, and closes the other page.
 
@@ -696,11 +696,21 @@ Screens (v1), grouped by owning slice:
    while they are not retired. Changes that
    arrive from another device while the editor is open are kept. If two devices change the items without having
    synchronised in between, the later list wins (§6.2).
-6. **Inspection session** (`inspections`) – choose scope (all / kit / filter / due items),
-   then item-by-item wizard: category questions, outcome (auto from answers, editable),
-   resulting condition, notes; "apply same answers to next identical item" shortcut (with parts, only if both items have
-   the same parts by name and category); progress
-   bar; resume later. Reads items via `inventory.api`, questions via `gearconfig.api`.
+6. **Inspection session** (`inspections`, main page "Checks") – the page lists the sessions of the chosen inventory, those
+   that can be continued first. Starting one: title, notes, and the items, found by search, kit, category or "check due"
+   (overdue, due soon, or unknown because of a missing date). Retired items are not offered.
+   Then item by item, identical ones after each other: category questions, outcome (auto from answers, editable), resulting
+   condition, notes. An item can be skipped and comes again at the end. "Use the answers of A1" takes over the answers of
+   the last identical item (with parts, only if both items have
+   the same parts by name and category). The session shows its progress, can be left and continued at any time and on
+   another device, finished with items left over, and opened again. Deleting it keeps the inspections.
+   A single item can be checked with its questions from its detail page as well, without a session; "Mark as checked"
+   stays the quick way. Reads items via `inventory.api`, questions via `gearconfig.api`.
+   - The condition follows from the outcome. Only an item that passes leaves a choice (new, good or worn).
+   - As soon as another answer speaks against the item, or one no longer does, the outcome that the user has chosen before
+     is dropped, so that a serious finding cannot be overlooked.
+   - Before a check with unanswered yes/no or choice questions is saved, the app asks. Numbers and texts are optional.
+   - What was entered for one item survives Android ending the app, but is only saved and synchronised with its check.
 7. **Due dashboard** (`dashboard`, home) – counts + lists, the most urgent first: do not use, too old, check overdue,
    replace soon, check soon (both within the due-soon window of the user), date missing. An item is in the list of its most urgent need (§4.4),
    and in the last one as well if a date is missing. Choosing a count shows

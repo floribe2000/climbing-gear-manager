@@ -28,6 +28,8 @@ import com.floribe2000.climbinggear.client.gearconfig.QuestionEntity
 import com.floribe2000.climbinggear.client.inspections.InspectionConverters
 import com.floribe2000.climbinggear.client.inspections.InspectionDao
 import com.floribe2000.climbinggear.client.inspections.InspectionEntity
+import com.floribe2000.climbinggear.client.inspections.SessionDao
+import com.floribe2000.climbinggear.client.inspections.SessionEntity
 import com.floribe2000.climbinggear.client.inventory.GearItemDao
 import com.floribe2000.climbinggear.client.inventory.GearItemEntity
 import com.floribe2000.climbinggear.client.inventory.KitDao
@@ -53,8 +55,9 @@ import com.floribe2000.climbinggear.client.inventory.KitEntity
         ClubMembershipEntity::class,
         UserSettingsEntity::class,
         QuestionEntity::class,
+        SessionEntity::class,
     ],
-    version = 6,
+    version = 7,
     autoMigrations = [
         // inventory: kits
         AutoMigration(from = 1, to = 2),
@@ -66,6 +69,8 @@ import com.floribe2000.climbinggear.client.inventory.KitEntity
         AutoMigration(from = 4, to = 5),
         // gearconfig: questions
         AutoMigration(from = 5, to = 6),
+        // inspections: sessions
+        AutoMigration(from = 6, to = 7),
     ],
 )
 @ColumnTypeConverters(Converters::class, InspectionConverters::class, QuestionConverters::class)
@@ -82,6 +87,8 @@ abstract class AppDatabase :
     abstract fun gearItemDao(): GearItemDao
 
     abstract fun inspectionDao(): InspectionDao
+
+    abstract fun sessionDao(): SessionDao
 
     abstract fun kitDao(): KitDao
 

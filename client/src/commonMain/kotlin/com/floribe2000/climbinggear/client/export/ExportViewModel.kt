@@ -9,6 +9,7 @@ import com.floribe2000.climbinggear.client.core.sync.SyncEngine
 import com.floribe2000.climbinggear.client.core.ui.Today
 import com.floribe2000.climbinggear.client.gearconfig.api.MaterialQueries
 import com.floribe2000.climbinggear.client.inspections.api.Inspections
+import com.floribe2000.climbinggear.client.inspections.api.Sessions
 import com.floribe2000.climbinggear.client.inventory.api.Inventory
 import com.floribe2000.climbinggear.client.inventory.api.Kits
 import com.floribe2000.climbinggear.contract.export.GearExport
@@ -35,10 +36,11 @@ internal class ExportViewModel(
     private val inventory: Inventory,
     private val kits: Kits,
     private val inspections: Inspections,
+    private val sessions: Sessions,
     private val materials: MaterialQueries,
     private val files: FileSharing,
     private val today: Today,
-    inventories: Inventories,
+    private val inventories: Inventories,
     engine: SyncEngine,
     scope: CoroutineScope,
 ) : ViewModel(scope) {
@@ -76,6 +78,7 @@ internal class ExportViewModel(
     }
 
     private suspend fun file(): SharedFile {
+        val owner = inventories.chosen.value
         // First the items. If a synchronisation brings another one now, its material and inspections are not missed.
         val items = inventory.items().first()
         val export =
@@ -85,6 +88,7 @@ internal class ExportViewModel(
                 items = items,
                 kits = kits.kits().first(),
                 inspections = inspections.inspections().first(),
+                sessions = sessions.sessions().first().filter { it.owner == owner },
             )
         return SharedFile(
             name = "climbing-gear-${today.value}.json",

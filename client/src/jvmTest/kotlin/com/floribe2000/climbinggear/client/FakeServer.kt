@@ -21,6 +21,7 @@ import com.floribe2000.climbinggear.contract.gearconfig.MaterialList
 import com.floribe2000.climbinggear.contract.gearconfig.QuestionList
 import com.floribe2000.climbinggear.contract.inspections.Inspection
 import com.floribe2000.climbinggear.contract.inspections.InspectionRules
+import com.floribe2000.climbinggear.contract.inspections.InspectionSession
 import com.floribe2000.climbinggear.contract.inventory.GearItem
 import com.floribe2000.climbinggear.contract.inventory.Kit
 import com.floribe2000.climbinggear.core.GearJson
@@ -55,9 +56,8 @@ import kotlin.time.Instant
 /** A small stand-in for the server that follows the documented rules of the sync messages. */
 class FakeServer {
     private val entities =
-        listOf(GearItem.ENTITY, Inspection.ENTITY, Kit.ENTITY, UserSettings.ENTITY).associateBy {
-            it.name
-        }
+        listOf(GearItem.ENTITY, Inspection.ENTITY, InspectionSession.ENTITY, Kit.ENTITY, UserSettings.ENTITY)
+            .associateBy { it.name }
     private val changes = mutableMapOf<Pair<String, String>, Change>()
 
     /** The clubs that records belong to. All others are the user's own. */
@@ -230,6 +230,14 @@ class FakeServer {
     fun put(settings: UserSettings) = put(UserSettings.ENTITY, UserSettings.serializer(), settings)
 
     fun put(kit: Kit) = put(Kit.ENTITY, Kit.serializer(), kit)
+
+    fun put(session: InspectionSession) = put(InspectionSession.ENTITY, InspectionSession.serializer(), session)
+
+    fun put(inspection: Inspection) = put(Inspection.ENTITY, Inspection.serializer(), inspection)
+
+    fun sessions(): List<InspectionSession> = records(InspectionSession.ENTITY, InspectionSession.serializer())
+
+    fun inspections(): List<Inspection> = records(Inspection.ENTITY, Inspection.serializer())
 
     fun kits(): List<Kit> = records(Kit.ENTITY, Kit.serializer())
 

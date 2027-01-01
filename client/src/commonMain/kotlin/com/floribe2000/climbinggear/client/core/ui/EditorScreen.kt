@@ -30,6 +30,7 @@ import org.jetbrains.compose.resources.stringResource
  * @param isChanged whether there is something to lose
  * @param problems why the last attempt to save failed. Always visible, because the marked fields may be outside of the
  * visible part.
+ * @param saveLabel null for "Save"
  * @param missing says that the record to edit does not exist, null while it may still arrive
  * @param content null while loading or if the record is missing
  */
@@ -42,6 +43,7 @@ fun EditorScreen(
     onSave: () -> Unit,
     onClose: () -> Unit,
     missing: String? = null,
+    saveLabel: String? = null,
     content: (@Composable () -> Unit)?,
 ) {
     var discarding by rememberSaveable { mutableStateOf(false) }
@@ -50,7 +52,7 @@ fun EditorScreen(
         title = title,
         onBack = { if (isChanged) discarding = true else onClose() },
         actions = {
-            TextButton(onClick = onSave, enabled = canSave) { Text(stringResource(Res.string.core_save)) }
+            TextButton(onClick = onSave, enabled = canSave) { Text(saveLabel ?: stringResource(Res.string.core_save)) }
         },
     ) {
         if (content == null) {

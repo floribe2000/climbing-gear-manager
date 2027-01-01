@@ -45,7 +45,7 @@ data class GearExport(
             items: List<GearItem>,
             kits: List<Kit>,
             inspections: List<Inspection>,
-            sessions: List<InspectionSession> = emptyList(),
+            sessions: List<InspectionSession>,
         ): GearExport {
             val itemIds = items.map { it.id }.toSet()
             val materialIds = items.map { it.materialId }.toSet()

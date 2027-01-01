@@ -7,8 +7,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -16,16 +14,15 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.floribe2000.climbinggear.client.clubs.api.OwnerNote
 import com.floribe2000.climbinggear.client.core.ui.EditorScreen
 import com.floribe2000.climbinggear.client.core.ui.FormTextField
 import com.floribe2000.climbinggear.client.core.ui.Loading
 import com.floribe2000.climbinggear.client.core.ui.Message
-import com.floribe2000.climbinggear.client.inventory.api.ItemRow
-import com.floribe2000.climbinggear.client.inventory.api.ItemWithStatus
 import com.floribe2000.climbinggear.client.inventory.api.KitEditorRoute
+import com.floribe2000.climbinggear.client.inventory.api.SearchField
+import com.floribe2000.climbinggear.client.inventory.api.SelectableItem
 import com.floribe2000.climbinggear.client.resources.Res
 import com.floribe2000.climbinggear.client.resources.inventory_empty
 import com.floribe2000.climbinggear.client.resources.inventory_error_required
@@ -150,14 +147,3 @@ private fun KitFields(
         }
     }
 }
-
-@Composable
-private fun SelectableItem(
-    row: ItemWithStatus,
-    isSelected: Boolean,
-    onToggle: () -> Unit,
-) = ItemRow(
-    row,
-    Modifier.toggleable(isSelected, role = Role.Checkbox, onValueChange = { onToggle() }),
-    leadingContent = { Checkbox(isSelected, onCheckedChange = null) },
-)

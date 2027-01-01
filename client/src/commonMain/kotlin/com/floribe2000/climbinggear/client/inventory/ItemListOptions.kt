@@ -1,11 +1,12 @@
 package com.floribe2000.climbinggear.client.inventory
 
 import com.floribe2000.climbinggear.client.inventory.api.ItemWithStatus
+import com.floribe2000.climbinggear.client.inventory.api.itemsByTag
+import com.floribe2000.climbinggear.client.inventory.api.matches
+import com.floribe2000.climbinggear.client.inventory.api.modelKey
 import com.floribe2000.climbinggear.contract.inventory.Category
 import com.floribe2000.climbinggear.contract.inventory.DerivedStatus
-import com.floribe2000.climbinggear.contract.inventory.GearItem
 import com.floribe2000.climbinggear.contract.inventory.Kit
-import com.floribe2000.climbinggear.contract.inventory.TagIds
 import kotlinx.datetime.LocalDate
 import kotlinx.serialization.Serializable
 
@@ -60,35 +61,10 @@ data class ItemGroup(
 internal fun List<ItemWithStatus>.groupedByModel(): List<ItemGroup> =
     groupBy { it.item.modelKey }.values.map(::ItemGroup)
 
-/** Capital letters do not make a new model. Without brand and model, items with the same name belong together. */
-private val GearItem.modelKey: String
-    get() {
-        val names = listOfNotNull(brand, model).ifEmpty { listOf("", "", name.orEmpty()) }
-        return (listOf(category.name) + names).joinToString("\n") { it.trim().lowercase() }
-    }
-
-private val byTag =
-    compareBy<ItemWithStatus, String>(TagIds.naturalOrder) { it.item.tagId }.thenBy { it.item.createdAt }
-
 /** Items without a next check, for example retired ones, come last. */
 private val ItemSort.order: Comparator<ItemWithStatus>
     get() =
         when (this) {
-            ItemSort.TAG -> byTag
-            ItemSort.NEXT_CHECK -> compareBy<ItemWithStatus, LocalDate?>(nullsLast()) { it.nextCheck }.then(byTag)
+            ItemSort.TAG -> itemsByTag
+            ItemSort.NEXT_CHECK -> compareBy<ItemWithStatus, LocalDate?>(nullsLast()) { it.nextCheck }.then(itemsByTag)
         }
-
-/** Long enough that a short tag like 12 does not find every item with these digits in its serial number. */
-private const val MIN_SERIAL_QUERY_LENGTH = 4
-
-/** Every word has to occur somewhere, so "petzl a1" finds the Petzl item with the tag A12. */
-internal fun GearItem.matches(query: String): Boolean {
-    val texts = listOfNotNull(tagId, brand, model, name)
-    return query
-        .split(' ')
-        .filter { it.isNotBlank() }
-        .all { word ->
-            val searched = if (word.length < MIN_SERIAL_QUERY_LENGTH) texts else texts + manufacturerSerial.orEmpty()
-            searched.any { it.contains(word, ignoreCase = true) }
-        }
-}

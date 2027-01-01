@@ -5,5 +5,5 @@ import org.koin.dsl.module
 
 fun exportModule() =
     module {
-        viewModel { ExportViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get()) }
+        viewModel { ExportViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
     }

@@ -85,6 +85,7 @@ internal fun ItemDetailScreen(
     onDeleted: () -> Unit,
     onEdit: () -> Unit,
     onCopy: () -> Unit,
+    onCheck: () -> Unit,
 ) {
     val viewModel = koinViewModel<ItemDetailViewModel> { parametersOf(itemId) }
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -114,7 +115,7 @@ internal fun ItemDetailScreen(
                     Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    ItemDetails(row, state.kits, state.hasDuplicateTag)
+                    ItemDetails(row, state.kits, state.hasDuplicateTag, onCheck)
                 }
             }
 
@@ -146,6 +147,7 @@ private fun ItemDetails(
     row: ItemWithStatus,
     kits: List<Kit>,
     hasDuplicateTag: Boolean,
+    onCheck: () -> Unit,
 ) {
     val item = row.item
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -163,7 +165,7 @@ private fun ItemDetails(
         Fact(stringResource(Res.string.inventory_retired_reason), item.retiredReason)
     }
     HorizontalDivider()
-    ItemInspections(item)
+    ItemInspections(item, onCheck)
     HorizontalDivider()
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Fact(stringResource(Res.string.inventory_category), categoryLabel(item.category))
