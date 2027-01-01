@@ -32,7 +32,8 @@ kotlin {
             implementation(libs.ktor.client.core)
             implementation(libs.lifecycle.runtime.compose)
             implementation(libs.lifecycle.viewmodel.compose)
-            implementation(libs.navigation.compose)
+            implementation(libs.navigation3.ui)
+            implementation(libs.lifecycle.viewmodel.navigation3)
             implementation(libs.navigationevent.compose)
             api(libs.androidx.room.runtime)
         }
