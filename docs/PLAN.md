@@ -350,7 +350,7 @@ data class Inspection(                                     // one item checked o
   answers: List<InspectionAnswer>)
 data class InspectionAnswer(questionId, questionTextSnapshot, valueBool?, valueNumber?, valueText?, valueChoice?,
   failed: Boolean,                                         // this answer made the check fail, as it was judged on that day
-  partId?, partNameSnapshot?)                              // null = the item itself; used from M5b on
+  partId?, partNameSnapshot?)                              // null = the item itself
 
 data class UserSettings(                                   // contract.account; one per user, synced
   id /* = userId */, owner: OwnerRef, dueSoonWindowDays: Int = 30, timezone: String /* IANA */,
@@ -382,11 +382,11 @@ assisted-braking device with a metal body, a textile sling and a carabiner that 
   lifetime within `MAX_DAYS`, limited text lengths, and at most 10 parts. The server also refuses a part whose
   material does not exist, because the database cannot check a reference inside JSON. It checks the form of the id
   before looking it up, so that a malformed id is `REJECTED` and does not fail the whole push.
-- *(Proposed by Claude on 2026-12-30, not confirmed yet, part of M5b)* A check of the item also asks about its parts: first the
-  questions for the item's category, then those for the category of each part, under the part's name. So checking a
-  belay device also asks about its sling and its carabiner. It stays one check with one outcome: a failing answer for
-  any part suggests FAIL for the whole item. The answer stores the part's id and name, so old checks stay readable after
-  a part was renamed or removed. "Mark as checked" stays available and asks nothing.
+- A check of the item also asks about its parts (confirmed 2027-01-01): first the questions for the item's category,
+  then those for the category of each part, under the part's name. So checking a belay device also asks about its
+  sling and its carabiner. It stays one check with one outcome: a failing answer for any part suggests FAIL for the
+  whole item. The answer stores the part's id and name, so old checks stay readable after a part was renamed or
+  removed. "Mark as checked" stays available and asks nothing.
 - Fields of `GearPart` cannot be extended freely later: an older app that edits the list would delete a field it does
   not know. A new field there needs a higher `minClientVersion`.
 
@@ -715,13 +715,13 @@ Screens (v1), grouped by owning slice:
    that can be continued first. Starting one: title, notes, and the items, found by search, kit, category or "check due"
    (overdue, due soon, or unknown because of a missing date). Retired items are not offered, nor are
    those with a condition that only a newer app knows.
-   Then item by item, identical ones after each other: category questions, outcome (auto from answers, editable), resulting
-   condition, notes. As long as nothing has been entered, an item can be
-   skipped. It comes again at the end. "Use the answers of A1" takes over what was chosen for
-   the last item of the same model, but no numbers and texts, because they belong to one item only. Parts of an item are not
-   asked about before M5b. What the item did not have when the question was asked last, such as a loop, is selected
-   again (`remembered` in §4.2). A note says so, and the user can change it. Then the new answer counts for the next check.
-   "Use the answers of A1" does not replace it.
+   Then item by item, identical ones after each other: category questions, outcome (auto from answers, editable),
+   resulting condition, notes. As long as nothing has been entered, an item can be skipped. It comes again at the end.
+   "Use the answers of A1" takes over what was chosen for the last item of the same model, but no numbers and texts,
+   because they belong to one item only. It is only offered if both items have the same parts by name and category.
+   The questions about a part follow those about the item, under its name. What the item did not have when the
+   question was asked last, such as a loop, is selected again (`remembered` in §4.2). A note says so, and the user can
+   change it. Then the new answer counts for the next check. "Use the answers of A1" does not replace it.
    The session shows its progress, can be left and continued at any time and on another device, finished with items left
    over, and opened again. Deleting it keeps the inspections.
    A single item can be checked with its questions from its detail page as well, without a session; "Mark as checked"
@@ -1232,7 +1232,7 @@ Needs only the item editor of M4, so it can be moved forward.
 - Raise `minClientVersion` to the first app version that shows parts, before the editor is released on web or Android.
   An app that is too old stops synchronising but still shows its local dates, which can be too late or missing, so its
   "update required" message has to say so. An app checks the version only when it starts.
-- Inspection wizard: ask the questions for the parts as well (§4.3, proposed). M5 asks only those of the item itself. The
+- Inspection wizard: ask the questions for the parts as well (§4.3). M5 asks only those of the item itself. The
   answers of an identical item are then only offered if both have the same parts by name and category. Answers are
   remembered per part, and forgotten when the part is replaced.
 - Not included: a history of replaced parts, a separate condition or check per part.
@@ -1382,4 +1382,3 @@ Needs only the item editor of M4, so it can be moved forward.
   in M7; one CloudNativePG cluster with two databases instead of two clusters; lifetimes in months
   or years instead of days; apply the realm
   declaratively (keycloak-config-cli) instead of a one-time import.
-- To confirm: an inspection also asks the checklist questions for the parts of an item (§4.3, proposed by Claude).

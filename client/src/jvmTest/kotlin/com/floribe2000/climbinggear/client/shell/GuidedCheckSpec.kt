@@ -10,12 +10,14 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.isToggleable
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.test.waitUntilDoesNotExist
 import com.floribe2000.climbinggear.client.FakeServer
 import com.floribe2000.climbinggear.client.gearItem
+import com.floribe2000.climbinggear.client.gearPart
 import com.floribe2000.climbinggear.client.inspection
 import com.floribe2000.climbinggear.client.inspections.api.CheckRoute
 import com.floribe2000.climbinggear.client.inspections.api.SessionRoute
@@ -281,6 +283,26 @@ class GuidedCheckSpec :
                 .sortedBy { it.createdAt }
                 .map { it.answers.single().valueChoice } shouldContainExactly
                 listOf("It has no loop", "It has no loop", "Intact")
+        }
+
+        test("a check also asks about the parts, and the history names them") {
+            val server = server()
+            server.put(question("q4", "Is it free of cuts?", Category.SLING))
+            server.put(gearItem("i1", tagId = "A1").copy(parts = listOf(gearPart("Sling"))))
+            appTest(server, openedRoute = ItemRoute("i1")) {
+                click(button(Res.string.inspections_check_with_questions))
+                waitUntilAtLeastOneExists(hasText("Is it free of cuts?"), TIMEOUT)
+                onNode(hasText("Sling")).assertExists()
+                click(button(Res.string.core_yes))
+                onAllNodes(button(Res.string.core_no)).onLast().performSemanticsAction(SemanticsActions.OnClick)
+                waitUntilAtLeastOneExists(hasText(text(Res.string.inspections_answer_fails)), TIMEOUT)
+                click(button(Res.string.inspections_check_save))
+
+                val failed = text(Res.string.inspections_outcome_fail)
+                click(hasText(failed, substring = true) and hasClickAction())
+                waitUntilAtLeastOneExists(hasText("Sling: Is it free of cuts?"), TIMEOUT)
+                waitUntil(timeoutMillis = TIMEOUT) { server.item("i1")?.condition == Condition.DAMAGED }
+            }
         }
 
         test("what was answered is not lost without asking") {

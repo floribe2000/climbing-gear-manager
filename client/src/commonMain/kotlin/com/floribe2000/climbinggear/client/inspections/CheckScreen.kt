@@ -19,6 +19,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.floribe2000.climbinggear.client.clubs.api.OwnerNote
 import com.floribe2000.climbinggear.client.core.ui.ChoiceField
@@ -52,6 +54,7 @@ import com.floribe2000.climbinggear.client.resources.inventory_errors
 import com.floribe2000.climbinggear.client.resources.inventory_not_found
 import com.floribe2000.climbinggear.contract.inspections.InspectionOutcome
 import com.floribe2000.climbinggear.contract.inventory.GearItemRules
+import com.floribe2000.climbinggear.contract.inventory.GearPart
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
@@ -156,20 +159,15 @@ private fun CheckFields(
         ItemSummary(check)
         state.similar?.let { similar ->
             OutlinedButton(
-                onClick = { onChange { it.answerLike(similar.inspection?.answers.orEmpty()) } },
+                onClick = { onChange { it.answerLike(similar.row.item, similar.inspection?.answers.orEmpty()) } },
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(stringResource(Res.string.inspections_check_answer_like, similar.row.item.tagId))
             }
         }
-        check.questions.forEach { question ->
-            QuestionField(
-                question,
-                answer = check.selected[question.id] ?: AnswerForm(),
-                isRemembered = question.id in check.remembered && question.id !in check.form.answers,
-                isFailing = question.id in check.failing,
-                isInvalid = question.id in check.invalid,
-            ) { answer -> onChange { it.answer(question.id, answer) } }
+        check.questions.groupBy { it.part }.forEach { (part, questions) ->
+            part?.let { PartSummary(it) }
+            questions.forEach { Question(it, check, onChange) }
         }
         HorizontalDivider()
         ResultFields(state, onChange)
@@ -180,15 +178,40 @@ private fun CheckFields(
 }
 
 @Composable
+private fun Question(
+    asked: AskedQuestion,
+    check: Check,
+    onChange: ((Check) -> CheckForm) -> Unit,
+) = QuestionField(
+    asked.question,
+    answer = check.selected[asked.key] ?: AnswerForm(),
+    isRemembered = asked.key in check.remembered && asked.key !in check.form.answers,
+    isFailing = asked.key in check.failing,
+    isInvalid = asked.key in check.invalid,
+) { answer -> onChange { it.answer(asked.key, answer) } }
+
+/** Everything below it is about this part. */
+@Composable
+private fun PartSummary(part: GearPart) {
+    HorizontalDivider()
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(part.name, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
+        part.notes?.let { Notes(it) }
+    }
+}
+
+@Composable
+private fun Notes(text: String) =
+    Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+@Composable
 private fun ItemSummary(check: Check) {
     val item = check.item
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(itemTitle(item), style = MaterialTheme.typography.headlineSmall)
         OwnerNote(item.owner)
         Text(stringResource(Res.string.inspections_check_condition_before, conditionLabel(item.condition)))
-        item.notes?.let {
-            Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+        item.notes?.let { Notes(it) }
     }
 }
 
