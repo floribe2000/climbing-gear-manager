@@ -171,6 +171,14 @@ private fun ItemDetails(
                 ?: stringResource(Res.string.inventory_retire_by),
             row.retireBy?.let { dateLabel(it, row.isRetireByCertain) },
         )
+        if (row.partToReplace != null) {
+            val itself = row.components.first()
+            // A new part does not help if the item itself is almost as old.
+            Fact(
+                stringResource(Res.string.inventory_retire_by),
+                itself.retireBy?.let { dateLabel(it, isCertain = !row.isMissingData || !itself.isMissingData) },
+            )
+        }
         Fact(stringResource(Res.string.inventory_condition), conditionLabel(item.condition))
         Fact(stringResource(Res.string.inventory_retired_at), item.retiredAt?.let(::formatDate))
         Fact(stringResource(Res.string.inventory_retired_reason), item.retiredReason)

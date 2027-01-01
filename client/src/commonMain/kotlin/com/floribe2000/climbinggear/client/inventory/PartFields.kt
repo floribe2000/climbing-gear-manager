@@ -70,10 +70,8 @@ internal fun PartFields(
             PartCard(
                 state,
                 index,
-                onChange = { changed ->
-                    onChange { form -> form.copy(parts = form.parts.map { if (it.id == part.id) changed else it }) }
-                },
-                onMove = { distance -> onChange { it.withMovedPart(index, distance) } },
+                onChange = { change -> onChange { it.withChangedPart(part.id, change) } },
+                onMove = { distance -> onChange { it.withMovedPart(part.id, distance) } },
                 onRemove = { onChange { form -> form.copy(parts = form.parts.filter { it.id != part.id }) } },
             )
         }
@@ -100,7 +98,7 @@ internal fun PartFields(
 private fun PartCard(
     state: ItemEditorState,
     index: Int,
-    onChange: (PartForm) -> Unit,
+    onChange: ((PartForm) -> PartForm) -> Unit,
     onMove: (distance: Int) -> Unit,
     onRemove: () -> Unit,
 ) {
@@ -111,7 +109,11 @@ private fun PartCard(
     OutlinedCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                Text(
+                    title,
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.weight(1f).semantics { heading() },
+                )
                 if (parts.size > 1) {
                     MoveButtons(title, canMoveUp = index > 0, canMoveDown = index < parts.lastIndex, onMove)
                 }
@@ -126,36 +128,36 @@ private fun PartCard(
                 name = part.name,
                 category = part.category,
                 errors = errors,
-                onNameChange = { onChange(part.copy(name = it)) },
-                onCategoryChange = { onChange(part.copy(category = it)) },
+                onNameChange = { value -> onChange { it.copy(name = value) } },
+                onCategoryChange = { value -> onChange { it.copy(category = value) } },
             )
             MaterialField(
                 value = state.materialOf(part.materialId),
                 materials = state.materials.orEmpty(),
                 isMissing = PartFormError.MATERIAL_MISSING in errors,
-                onValueChange = { onChange(part.copy(materialId = it.id)) },
+                onValueChange = { value -> onChange { it.copy(materialId = value.id) } },
             )
             DateField(
                 label = stringResource(Res.string.inventory_manufacture_date),
                 value = part.manufactureDate,
                 latest = state.latestDate,
-                onValueChange = { onChange(part.copy(manufactureDate = it)) },
-                onClear = { onChange(part.copy(manufactureDate = null)) },
+                onValueChange = { value -> onChange { it.copy(manufactureDate = value) } },
+                onClear = { onChange { it.copy(manufactureDate = null) } },
             )
             DateField(
                 label = stringResource(Res.string.inventory_first_use_date),
                 value = part.firstUseDate,
                 latest = state.latestDate,
-                onValueChange = { onChange(part.copy(firstUseDate = it)) },
-                onClear = { onChange(part.copy(firstUseDate = null)) },
+                onValueChange = { value -> onChange { it.copy(firstUseDate = value) } },
+                onClear = { onChange { it.copy(firstUseDate = null) } },
             )
             LifetimeField(
                 value = part.lifetimeDays,
                 material = state.materialOf(part.materialId),
                 isInvalid = PartFormError.LIFETIME_INVALID in errors,
-                onValueChange = { onChange(part.copy(lifetimeDays = it)) },
+                onValueChange = { value -> onChange { it.copy(lifetimeDays = value) } },
             )
-            PartNotesField(part.notes) { onChange(part.copy(notes = it)) }
+            PartNotesField(part.notes) { value -> onChange { it.copy(notes = value) } }
         }
     }
 }

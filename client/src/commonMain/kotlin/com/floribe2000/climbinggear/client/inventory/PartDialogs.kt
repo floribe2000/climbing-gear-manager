@@ -80,6 +80,7 @@ internal fun EntryAsPartDialog(
 internal fun ReplacePartDialog(
     part: GearPart,
     today: LocalDate,
+    canConfirm: Boolean,
     onConfirm: (Replacement) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -88,7 +89,7 @@ internal fun ReplacePartDialog(
         title = "${stringResource(Res.string.inventory_part_replace)}: ${part.name}",
         hint = stringResource(Res.string.inventory_part_replace_hint),
         confirmLabel = stringResource(Res.string.core_save),
-        canConfirm = true,
+        canConfirm = canConfirm,
         onConfirm = { onConfirm(replacement) },
         onDismiss = onDismiss,
     ) {
