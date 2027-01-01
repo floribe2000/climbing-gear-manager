@@ -18,6 +18,8 @@ import kotlin.time.Instant
  * @property manufacturerSerial the serial number that the manufacturer gave this single piece, exactly as printed. It
  * exists next to the [tagId] and does not replace it.
  * @property attributes facts that depend on the category, see [AttributeSchema]
+ * @property parts what else belongs to the item, in the order chosen by the user. The other properties describe the
+ * item without its parts.
  * @property condition changed by the user in the editor, or by an inspection, see `InspectionRules.apply`
  * @property lastInspectionDate set by the server from the newest inspection; never sent by clients
  */
@@ -43,6 +45,7 @@ data class GearItem(
     val notes: String? = null,
     val retiredAt: LocalDate? = null,
     val retiredReason: String? = null,
+    val parts: List<GearPart> = emptyList(),
     override val createdAt: Instant,
     override val updatedAt: Instant,
     override val deletedAt: Instant? = null,

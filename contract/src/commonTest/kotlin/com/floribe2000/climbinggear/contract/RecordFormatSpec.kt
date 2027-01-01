@@ -18,6 +18,7 @@ import com.floribe2000.climbinggear.contract.inspections.InspectionSession
 import com.floribe2000.climbinggear.contract.inventory.Category
 import com.floribe2000.climbinggear.contract.inventory.Condition
 import com.floribe2000.climbinggear.contract.inventory.GearItem
+import com.floribe2000.climbinggear.contract.inventory.GearPart
 import com.floribe2000.climbinggear.contract.inventory.Kit
 import com.floribe2000.climbinggear.core.GearJson
 import com.floribe2000.climbinggear.core.ownership.OwnerRef
@@ -39,6 +40,7 @@ class RecordFormatSpec :
                 attributes = mapOf("carabiner.gateType" to "SCREW"),
                 purchaseDate = date("2026-01-01"),
                 notes = "First rack",
+                parts = listOf(GearPart("p1", "Sling", Category.SLING, MATERIAL_ID, firstUseDate = date("2026-01-01"))),
             )
         val question =
             ChecklistQuestion(
@@ -129,6 +131,7 @@ class RecordFormatSpec :
                     "notes",
                     "retiredAt",
                     "retiredReason",
+                    "parts",
                     "createdAt",
                     "updatedAt",
                     "deletedAt",

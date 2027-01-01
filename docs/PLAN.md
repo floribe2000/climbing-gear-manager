@@ -335,6 +335,7 @@ data class GearItem(
 
 data class GearPart(                              // embedded in the item, no record of its own
   id, name: String /* "Sling" */, category: Category /* which checklist questions apply */, materialId,
+  tagId: String?, manufacturerSerial: String?,             // only if the part has one of its own
   manufactureDate: LocalDate?, firstUseDate: LocalDate?,   // null = unknown; the item's dates are never used instead
   maxLifetimeFromManufactureDaysOverride: Int?, notes: String?)
 
@@ -370,16 +371,20 @@ assisted-braking device with a metal body, a textile sling and a carabiner that 
 
 - The item's own material, dates and lifetime describe the main body and **always count**. Parts are what else belongs
   to it. An item without parts works as before.
-- A part has no tag, condition, checks or owner of its own. A piece that is also used elsewhere, or that has to be
-  tagged and checked separately, is an item and belongs into a kit. Which part carries the tag can be written in the
-  notes.
-- Simple mixed gear, such as a quickdraw, does not need parts: the item's own lifetime is enough.
+- What decides is independence, not the tag: a piece that is ever used, checked or retired apart from the rest is an
+  item (and belongs into a kit), everything else is a part. A part never gets a condition, checks, a history or an owner of
+  its own. Otherwise it would become a second, incomplete kind of item.
+- A part can have a tag ID and a serial number of its own, for example the carabiner that stays with a belay device. The
+  search finds the item by them, and the warning about a tag that is used twice looks at them as well. They have to be
+  in the first release, because fields of `GearPart` are hard to add later (see below).
+- Simple mixed gear, such as a quickdraw, does not need parts: the item's own lifetime is enough, and the questions of
+  its category already cover the sling and both carabiners.
 - Replacing a part means entering the new part's dates. The item keeps its tag and its history. The condition does not
   change by itself: after a repair a new check decides, as for any other item.
 - `parts` is one field of the item (server: `JSONB`, client: JSON column), so the last change of the list wins as a
   whole (§6.2).
 - Parts follow the same validation as the item: valid ids that are unique within the item, no dates in the future,
-  lifetime within `MAX_DAYS`, limited text lengths, and a limited number of parts. The server also refuses a part whose
+  lifetime within `MAX_DAYS`, limited text lengths, and at most 10 parts. The server also refuses a part whose
   material does not exist, because the database cannot check a reference inside JSON. It checks the form of the id
   before looking it up, so that a malformed id is `REJECTED` and does not fail the whole push.
 - *(Proposed by Claude on 2026-12-30, not confirmed yet, part of M5b)* A check of the item also asks about its parts: first the
@@ -409,25 +414,28 @@ first use date, own lifetime):
 
 ```kotlin
 object CheckRules {
-  // With parts (M5b) the functions get all materials instead of one, see above
-  fun nextCheckDate(item: GearItem, material: Material): LocalDate? {
+  // materials: those of the item and of its parts, others do not matter
+  fun nextCheckDate(item: GearItem, materials: List<Material>): LocalDate? {
     if (item.condition == RETIRED) return null
     val base = item.lastInspectionDate ?: item.firstUseDate ?: item.purchaseDate ?: return null
-    val interval = when (item.condition) {
+    val interval = the shortest of all materials: when (item.condition) {
       WORN -> the shortest of: material.wornCheckIntervalDays, half of the item's override, the regular interval;
               half of material.checkIntervalDays if neither of the first two is set    // wear never lengthens an interval
       else -> item.checkIntervalDaysOverride ?: material.checkIntervalDays
     }
     return base.plus(interval, DAY)
   }
-  fun retireByDate(item, material): LocalDate? = listOfNotNull(
-      (item.maxLifetimeFromManufactureDaysOverride ?: material.maxLifetimeFromManufactureDays)?.let { d -> item.manufactureDate?.plus(d, DAY) },
-      material.maxLifetimeFromFirstUseDays?.let { d -> item.firstUseDate?.plus(d, DAY) }
-  ).minOrNull()
-  fun status(item, material, today, dueSoonWindowDays): DerivedStatus   // precedence: RETIRED > DO_NOT_USE(DAMAGED) > RETIRE_DUE > CHECK_OVERDUE > RETIRE_DUE_SOON > CHECK_DUE_SOON > MISSING_DATA > OK
-  fun missingData(item, material): Boolean   // a rule cannot be evaluated: no base date for the next check, or the lifetime is limited but
+  fun components(item, materials): List<ItemComponent>   // the item itself, then its parts: part (null for the item), material,
+                                                         // retireBy, isMissingData
+    // retireBy = listOfNotNull(
+    //   (component.maxLifetimeFromManufactureDaysOverride ?: material.maxLifetimeFromManufactureDays)?.let { d -> component.manufactureDate?.plus(d, DAY) },
+    //   material.maxLifetimeFromFirstUseDays?.let { d -> component.firstUseDate?.plus(d, DAY) }
+    // ).minOrNull()
+  fun firstToRetire(components): ItemComponent?          // the earliest retireBy, and the component it belongs to
+  fun status(item, materials, today, dueSoonWindowDays): DerivedStatus   // precedence: RETIRED > DO_NOT_USE(DAMAGED) > RETIRE_DUE > CHECK_OVERDUE > RETIRE_DUE_SOON > CHECK_DUE_SOON > MISSING_DATA > OK
+  fun missingData(item, materials): Boolean  // a rule cannot be evaluated: no base date for the next check, or the lifetime is limited but
                                              // manufactureDate is missing, or it counts from the first use and a used item has no
-                                             // firstUseDate, or the condition is UNKNOWN. Shown as a marker next to the status, never hidden by it
+                                             // firstUseDate, or a material or the condition is unknown. Shown as a marker next to the status, never hidden by it
 }
 object InspectionRules {
   fun isFailing(question, answer): Boolean                         // stored with the answer as `failed` (YES_NO: value == failAnswer; CHOICE: the chosen text belongs to a choice that fails)
@@ -1231,7 +1239,8 @@ Needs only the item editor of M4, so it can be moved forward.
 - Inspection wizard: ask the questions for the parts as well (§4.3, proposed). M5 asks only those of the item itself. The
   answers of an identical item are then only offered if both have the same parts by name and category. Answers are
   remembered per part, and forgotten when the part is replaced.
-- Not included: a history of replaced parts, a separate condition or check per part.
+- Not included: a history of replaced parts. A condition or checks per part are ruled out (§4.3). Turning an existing
+  item into a part is left out as well, because it would cut the item off from its checks.
 - Tests: an item without parts gets the same dates as before; the earliest component wins; a part with a limited
   lifetime and no manufacture date → missing data; a replaced sling moves the date; worn gear with several materials;
   unknown material of a part → missing data; turning the current entry into a part keeps the retire-by date; migrations
@@ -1247,6 +1256,7 @@ Needs only the item editor of M4, so it can be moved forward.
   Scanning (on-device, supports both) runs next to the OCR in the `TagScanner` Android actual. Scanning a known serial
   opens the item (if several items have it, the user picks one), an unknown one offers to create an item with the serial prefilled. In the item editor, a button next to
   the serial number reads the code into the field. The field itself (`GearItem.manufacturerSerial`, §4.3) exists already.
+  A tag or a serial number of a part opens the item that the part belongs to.
   Check during implementation what the manufacturers encode: some codes may contain a link or more than the serial
   number, and only the serial number should be stored. *(Proposed by Claude: this was under "Later" before and can move
   back there or into a milestone of its own if M6 gets too large. It does not depend on the OCR part.)*
@@ -1285,6 +1295,23 @@ Needs only the item editor of M4, so it can be moved forward.
 - **Moving gear between inventories**, for example to hand own gear over to a club. The owner of a record is fixed
   (§7), because a record that changes streams would have to be removed from the old one. This needs its own operation
   on the server that also moves the inspections. Until then, enter the item again in the other inventory and retire the old one.
+- **Bundles of independent items** (idea of 2027-01-01, left out of M5b on purpose): a synthetic entry for items that
+  are always used together but stay items of their own, for example a dogbone and its two carabiners.
+  - The gear list shows the bundle as one entry with its items nested below it and hides them as single entries by
+    default. It is found by the tag IDs and serial numbers of all its items. If the sling is retired, the carabiners are
+    free again and keep their history.
+  - How it differs from a part (§4.3): the pieces are used, checked or retired separately.
+  - To decide then:
+    - Where the link is stored. On the item ("belongs to bundle X"), an item is in one bundle at most, also if two
+      devices change it while offline. A list on the bundle, like that of a kit, cannot guarantee this.
+    - What a bundle is: a kit with a flag, which already has an owner, a list of items, sync and a combined status, or
+      an entry of its own. It needs a name and a category either way, and it has to appear where items do: in the gear
+      list, in kits, in check sessions, on the dashboard, in reminders and in the export.
+    - Whether it has questions of its own, and how it is checked. Presumably in one pass with one check per item.
+    - What happens to its items when it is taken apart. All of them have the same owner.
+    - Whether its items may lack a tag, which every item needs today.
+  - Nothing stored has to be converted for it. A quickdraw that was entered as one item stays one until somebody splits
+    it. Older apps would probably show the items one by one, so they need no forced update.
 - **Attachments/photos**: `Attachment` entity, server disk/S3 storage, upload in outbox.
 - **CSV import** with column mapping and preview.
 - **Trip planning (multi-user)**: `Trip`, `TripMember`, `Team`, `GearRequirement(scope:

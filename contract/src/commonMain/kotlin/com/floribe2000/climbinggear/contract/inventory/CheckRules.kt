@@ -19,27 +19,96 @@ enum class DerivedStatus {
     MISSING_DATA,
 }
 
-/** Computes when an item has to be checked and when it has to be taken out of service. */
+/**
+ * What ages on its own: the item itself, or one of its parts.
+ *
+ * @property part null for the item itself
+ * @property material null if it is not known, for example before the first synchronisation
+ * @property retireBy the day on which it has to be taken out of service, or null if there is no limit or it is not
+ * known
+ * @property isMissingData it may have to be taken out of service earlier than [retireBy] says, because a date or the
+ * material is not known
+ */
+data class ItemComponent(
+    val part: GearPart?,
+    val material: Material?,
+    val retireBy: LocalDate?,
+    val isMissingData: Boolean,
+)
+
+/**
+ * Computes when an item has to be checked and when it has to be taken out of service.
+ *
+ * All functions need the materials of the item and of its parts. Others in the list do not matter.
+ */
 object CheckRules {
-    /** The day by which the item has to be checked, or null if it is retired or no date to count from is known. */
+    /**
+     * The day by which the item has to be checked, or null if it is retired, no date to count from is known, or none of
+     * its materials is.
+     */
     fun nextCheckDate(
         item: GearItem,
-        material: Material,
+        materials: List<Material>,
     ): LocalDate? {
         if (item.condition == Condition.RETIRED) return null
         val base = item.lastInspectionDate ?: item.firstUseDate ?: item.purchaseDate ?: return null
-        return base.plusDays(checkIntervalDays(item, material))
+        val known = components(item, materials).mapNotNull { it.material }
+        return known.minOfOrNull { checkIntervalDays(item, it) }?.let { base.plusDays(it) }
     }
 
-    /** The day on which the item has to be taken out of service, or null if there is no limit or it is not known. */
-    fun retireByDate(
+    /** What has to be taken out of service first, or null if there is no limit or it is not known. */
+    fun firstToRetire(components: List<ItemComponent>): ItemComponent? =
+        components.filter { it.retireBy != null }.minByOrNull { it.retireBy!! }
+
+    /** The item itself, followed by its parts. */
+    fun components(
         item: GearItem,
-        material: Material,
-    ): LocalDate? =
-        listOfNotNull(
-            lifetimeFromManufacture(item, material)?.let { item.manufactureDate?.plusDays(it) },
-            material.maxLifetimeFromFirstUseDays?.let { item.firstUseDate?.plusDays(it) },
-        ).minOrNull()
+        materials: List<Material>,
+    ): List<ItemComponent> {
+        fun component(
+            part: GearPart?,
+            materialId: String,
+            manufactureDate: LocalDate?,
+            firstUseDate: LocalDate?,
+            lifetimeOverride: Int?,
+        ): ItemComponent {
+            val material = materials.find { it.id == materialId } ?: return ItemComponent(part, null, null, true)
+            val lifetime = lifetimeOverride ?: material.maxLifetimeFromManufactureDays
+            val lifetimeInUse = material.maxLifetimeFromFirstUseDays
+            // In use, although nobody entered since when.
+            val lacksFirstUseDate = firstUseDate == null && item.condition != Condition.NEW
+            return ItemComponent(
+                part = part,
+                material = material,
+                retireBy =
+                    listOfNotNull(
+                        lifetime?.let { manufactureDate?.plusDays(it) },
+                        lifetimeInUse?.let { firstUseDate?.plusDays(it) },
+                    ).minOrNull(),
+                isMissingData =
+                    (lifetime != null && manufactureDate == null) || (lifetimeInUse != null && lacksFirstUseDate),
+            )
+        }
+
+        val itself =
+            component(
+                part = null,
+                materialId = item.materialId,
+                manufactureDate = item.manufactureDate,
+                firstUseDate = item.firstUseDate,
+                lifetimeOverride = item.maxLifetimeFromManufactureDaysOverride,
+            )
+        return listOf(itself) +
+            item.parts.map {
+                component(
+                    part = it,
+                    materialId = it.materialId,
+                    manufactureDate = it.manufactureDate,
+                    firstUseDate = it.firstUseDate,
+                    lifetimeOverride = it.maxLifetimeFromManufactureDaysOverride,
+                )
+            }
+    }
 
     /**
      * The most urgent thing to say about the item. The order of the cases is their precedence.
@@ -48,12 +117,12 @@ object CheckRules {
      */
     fun status(
         item: GearItem,
-        material: Material,
+        materials: List<Material>,
         today: LocalDate,
         dueSoonWindowDays: Int,
     ): DerivedStatus {
-        val nextCheck = nextCheckDate(item, material)
-        val retireBy = retireByDate(item, material)
+        val nextCheck = nextCheckDate(item, materials)
+        val retireBy = firstToRetire(components(item, materials))?.retireBy
         val soon = today.plusDays(dueSoonWindowDays)
         return when {
             item.condition == Condition.RETIRED -> DerivedStatus.RETIRED
@@ -62,7 +131,7 @@ object CheckRules {
             nextCheck != null && nextCheck < today -> DerivedStatus.CHECK_OVERDUE
             retireBy != null && retireBy <= soon -> DerivedStatus.RETIRE_DUE_SOON
             nextCheck != null && nextCheck <= soon -> DerivedStatus.CHECK_DUE_SOON
-            missingData(item, material) -> DerivedStatus.MISSING_DATA
+            missingData(item, materials) -> DerivedStatus.MISSING_DATA
             else -> DerivedStatus.OK
         }
     }
@@ -73,31 +142,16 @@ object CheckRules {
      */
     fun missingData(
         item: GearItem,
-        material: Material,
+        materials: List<Material>,
     ): Boolean =
         when (item.condition) {
-            Condition.RETIRED -> {
-                false
-            }
+            Condition.RETIRED -> false
 
             // Possibly something that forbids using the item, so it must not be reported as fine.
-            Condition.UNKNOWN -> {
-                true
-            }
+            Condition.UNKNOWN -> true
 
-            else -> {
-                nextCheckDate(item, material) == null ||
-                    (lifetimeFromManufacture(item, material) != null && item.manufactureDate == null) ||
-                    lacksFirstUseDate(item, material)
-            }
+            else -> nextCheckDate(item, materials) == null || components(item, materials).any { it.isMissingData }
         }
-
-    /** The lifetime counts from the first use, and the item is in use although nobody entered since when. */
-    private fun lacksFirstUseDate(
-        item: GearItem,
-        material: Material,
-    ): Boolean =
-        material.maxLifetimeFromFirstUseDays != null && item.firstUseDate == null && item.condition != Condition.NEW
 
     /**
      * Worn gear is checked after half of the regular interval, unless the material says otherwise. If the item has an
@@ -113,11 +167,6 @@ object CheckRules {
         val half = (regular / 2).takeIf { override != null || material.wornCheckIntervalDays == null }
         return listOfNotNull(material.wornCheckIntervalDays, half, regular).min().coerceAtLeast(1)
     }
-
-    private fun lifetimeFromManufacture(
-        item: GearItem,
-        material: Material,
-    ): Int? = item.maxLifetimeFromManufactureDaysOverride ?: material.maxLifetimeFromManufactureDays
-
-    private fun LocalDate.plusDays(days: Int): LocalDate = plus(days, DateTimeUnit.DAY)
 }
+
+private fun LocalDate.plusDays(days: Int): LocalDate = plus(days, DateTimeUnit.DAY)

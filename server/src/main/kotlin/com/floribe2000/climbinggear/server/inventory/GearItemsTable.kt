@@ -3,6 +3,7 @@ package com.floribe2000.climbinggear.server.inventory
 import com.floribe2000.climbinggear.contract.inventory.Category
 import com.floribe2000.climbinggear.contract.inventory.Condition
 import com.floribe2000.climbinggear.contract.inventory.GearItem
+import com.floribe2000.climbinggear.contract.inventory.GearPart
 import com.floribe2000.climbinggear.core.GearJson
 import com.floribe2000.climbinggear.core.ownership.OwnerRef
 import com.floribe2000.climbinggear.server.core.sync.OwnedSyncTable
@@ -38,6 +39,7 @@ internal object GearItemsTable : OwnedSyncTable<GearItem>("gear_items") {
     private val notes = text("notes").nullable()
     private val retiredAt = date("retired_at").nullable()
     private val retiredReason = text("retired_reason").nullable()
+    private val parts = jsonb<List<GearPart>>("parts", GearJson)
 
     /** Whether one of the items belongs to somebody else. Items that do not exist belong to nobody. */
     fun anyBelongsToOthers(
@@ -71,6 +73,7 @@ internal object GearItemsTable : OwnedSyncTable<GearItem>("gear_items") {
             notes = row[notes],
             retiredAt = row[retiredAt],
             retiredReason = row[retiredReason],
+            parts = row[parts],
             createdAt = row[createdAt],
             updatedAt = row[updatedAt],
             deletedAt = row[deletedAt],
@@ -98,5 +101,6 @@ internal object GearItemsTable : OwnedSyncTable<GearItem>("gear_items") {
         row[notes] = record.notes
         row[retiredAt] = record.retiredAt
         row[retiredReason] = record.retiredReason
+        row[parts] = record.parts
     }
 }
