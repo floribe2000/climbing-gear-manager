@@ -6,7 +6,9 @@ import com.floribe2000.climbinggear.contract.date
 import com.floribe2000.climbinggear.contract.inspections.Inspection
 import com.floribe2000.climbinggear.contract.inspections.InspectionOutcome
 import com.floribe2000.climbinggear.contract.inspections.InspectionSession
+import com.floribe2000.climbinggear.contract.inventory.Category
 import com.floribe2000.climbinggear.contract.inventory.Condition
+import com.floribe2000.climbinggear.contract.inventory.GearPart
 import com.floribe2000.climbinggear.contract.inventory.Kit
 import com.floribe2000.climbinggear.contract.metal
 import com.floribe2000.climbinggear.contract.timestamp
@@ -58,11 +60,13 @@ class GearExportSpec :
                 createdAt = timestamp,
                 updatedAt = timestamp,
             )
+        val textile = metal.copy(id = "textile")
+        val item = carabiner.copy(parts = listOf(GearPart("p1", "Sling", Category.SLING, textile.id)))
         val export =
             GearExport.of(
                 exportedAt = timestamp,
-                materials = listOf(metal, metal.copy(id = "unused")),
-                items = listOf(carabiner),
+                materials = listOf(metal, metal.copy(id = "unused"), textile),
+                items = listOf(item),
                 kits = listOf(kit),
                 inspections =
                     listOf(
@@ -74,8 +78,8 @@ class GearExportSpec :
             )
 
         test("the file contains what belongs to the items, with the oldest inspection first") {
-            export.materials shouldContainExactly listOf(metal)
-            export.items shouldContainExactly listOf(carabiner)
+            export.materials shouldContainExactly listOf(metal, textile)
+            export.items shouldContainExactly listOf(item)
             export.kits shouldContainExactly listOf(kit)
             export.inspections.map { it.id } shouldContainExactly listOf("old", "new")
             export.sessions.map { it.id } shouldContainExactly listOf("last year", "this year")

@@ -2,6 +2,8 @@ package com.floribe2000.climbinggear.server.inventory
 
 import com.floribe2000.climbinggear.contract.inventory.GearItem
 import com.floribe2000.climbinggear.contract.inventory.GearItemRules
+import com.floribe2000.climbinggear.contract.inventory.dates
+import com.floribe2000.climbinggear.contract.inventory.materialIds
 import com.floribe2000.climbinggear.core.ownership.OwnerRef
 import com.floribe2000.climbinggear.server.core.sync.OwnedSyncHandler
 import com.floribe2000.climbinggear.server.core.sync.StoredRecord
@@ -20,12 +22,9 @@ class GearItemSync(
         previous: GearItem?,
     ): Boolean =
         GearItemRules.problems(record, write.today, previous).isEmpty() &&
-            hasStorableDates(record) &&
-            (record.materialId == previous?.materialId || materials.exists(record.materialId))
-
-    private fun hasStorableDates(item: GearItem) =
-        listOfNotNull(item.purchaseDate, item.manufactureDate, item.firstUseDate, item.retiredAt)
-            .all { it.isStorable }
+            record.dates.all { it.isStorable } &&
+            // The database cannot check the materials of the parts, because they are inside of JSON.
+            (record.materialIds - previous?.materialIds.orEmpty()).all(materials::exists)
 
     override fun ownerOf(itemId: String): OwnerRef? = table.find(itemId)?.record?.owner
 

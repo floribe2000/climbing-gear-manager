@@ -379,7 +379,7 @@ assisted-braking device with a metal body, a textile sling and a carabiner that 
 - `parts` is one field of the item (server: `JSONB`, client: JSON column), so the last change of the list wins as a
   whole (§6.2).
 - Parts follow the same validation as the item: valid ids that are unique within the item, no dates in the future,
-  lifetime within `MAX_DAYS`, limited text lengths, and a limited number of parts. The server also refuses a part whose
+  lifetime within `MAX_DAYS`, limited text lengths, and at most 10 parts. The server also refuses a part whose
   material does not exist, because the database cannot check a reference inside JSON. It checks the form of the id
   before looking it up, so that a malformed id is `REJECTED` and does not fail the whole push.
 - *(Proposed by Claude on 2026-12-30, not confirmed yet, part of M5b)* A check of the item also asks about its parts: first the
@@ -409,25 +409,28 @@ first use date, own lifetime):
 
 ```kotlin
 object CheckRules {
-  // With parts (M5b) the functions get all materials instead of one, see above
-  fun nextCheckDate(item: GearItem, material: Material): LocalDate? {
+  // materials: those of the item and of its parts, others do not matter
+  fun nextCheckDate(item: GearItem, materials: List<Material>): LocalDate? {
     if (item.condition == RETIRED) return null
     val base = item.lastInspectionDate ?: item.firstUseDate ?: item.purchaseDate ?: return null
-    val interval = when (item.condition) {
+    val interval = the shortest of all materials: when (item.condition) {
       WORN -> the shortest of: material.wornCheckIntervalDays, half of the item's override, the regular interval;
               half of material.checkIntervalDays if neither of the first two is set    // wear never lengthens an interval
       else -> item.checkIntervalDaysOverride ?: material.checkIntervalDays
     }
     return base.plus(interval, DAY)
   }
-  fun retireByDate(item, material): LocalDate? = listOfNotNull(
-      (item.maxLifetimeFromManufactureDaysOverride ?: material.maxLifetimeFromManufactureDays)?.let { d -> item.manufactureDate?.plus(d, DAY) },
-      material.maxLifetimeFromFirstUseDays?.let { d -> item.firstUseDate?.plus(d, DAY) }
-  ).minOrNull()
-  fun status(item, material, today, dueSoonWindowDays): DerivedStatus   // precedence: RETIRED > DO_NOT_USE(DAMAGED) > RETIRE_DUE > CHECK_OVERDUE > RETIRE_DUE_SOON > CHECK_DUE_SOON > MISSING_DATA > OK
-  fun missingData(item, material): Boolean   // a rule cannot be evaluated: no base date for the next check, or the lifetime is limited but
+  fun components(item, materials): List<ItemComponent>   // the item itself, then its parts: part (null for the item), material,
+                                                         // retireBy, isMissingData
+    // retireBy = listOfNotNull(
+    //   (component.maxLifetimeFromManufactureDaysOverride ?: material.maxLifetimeFromManufactureDays)?.let { d -> component.manufactureDate?.plus(d, DAY) },
+    //   material.maxLifetimeFromFirstUseDays?.let { d -> component.firstUseDate?.plus(d, DAY) }
+    // ).minOrNull()
+  fun firstToRetire(components): ItemComponent?          // the earliest retireBy, and the component it belongs to
+  fun status(item, materials, today, dueSoonWindowDays): DerivedStatus   // precedence: RETIRED > DO_NOT_USE(DAMAGED) > RETIRE_DUE > CHECK_OVERDUE > RETIRE_DUE_SOON > CHECK_DUE_SOON > MISSING_DATA > OK
+  fun missingData(item, materials): Boolean  // a rule cannot be evaluated: no base date for the next check, or the lifetime is limited but
                                              // manufactureDate is missing, or it counts from the first use and a used item has no
-                                             // firstUseDate, or the condition is UNKNOWN. Shown as a marker next to the status, never hidden by it
+                                             // firstUseDate, or a material or the condition is unknown. Shown as a marker next to the status, never hidden by it
 }
 object InspectionRules {
   fun isFailing(question, answer): Boolean                         // stored with the answer as `failed` (YES_NO: value == failAnswer; CHOICE: the chosen text belongs to a choice that fails)

@@ -3,9 +3,11 @@ package com.floribe2000.climbinggear.server.inventory
 import com.floribe2000.climbinggear.contract.inventory.Category
 import com.floribe2000.climbinggear.contract.inventory.Condition
 import com.floribe2000.climbinggear.contract.inventory.GearItem
+import com.floribe2000.climbinggear.contract.inventory.GearPart
 import com.floribe2000.climbinggear.core.Ids
 import com.floribe2000.climbinggear.core.sync.MutationStatus.APPLIED
 import com.floribe2000.climbinggear.core.sync.RejectionReason
+import com.floribe2000.climbinggear.server.ALUMINIUM
 import com.floribe2000.climbinggear.server.NYLON
 import com.floribe2000.climbinggear.server.create
 import com.floribe2000.climbinggear.server.newUser
@@ -41,6 +43,20 @@ class GearItemSyncSpec :
                         notes = "Line 1\nLine 2",
                         retiredAt = LocalDate(2026, 12, 1),
                         retiredReason = "Fall",
+                        parts =
+                            listOf(
+                                GearPart(
+                                    id = Ids.new(),
+                                    name = "Seilende ✂",
+                                    category = Category.SLING,
+                                    materialId = ALUMINIUM,
+                                    manufactureDate = LocalDate(2022, 1, 1),
+                                    firstUseDate = LocalDate(2022, 2, 1),
+                                    maxLifetimeFromManufactureDaysOverride = 500,
+                                    notes = "Cut off",
+                                ),
+                                GearPart(Ids.new(), "Rope bag", Category.OTHER, NYLON),
+                            ),
                         createdAt = Instant.parse("2024-02-29T23:59:59.123456Z"),
                     )
 
@@ -51,10 +67,11 @@ class GearItemSyncSpec :
             }
         }
 
-        test("an app that does not know the serial number keeps it when it edits the item") {
+        test("an app that does not know the serial number and the parts keeps them when it edits the item") {
             withServer {
                 val user = newUser()
-                val item = user.newItem().copy(manufacturerSerial = "21K 0034567")
+                val sling = GearPart(Ids.new(), "Sling", Category.SLING, NYLON)
+                val item = user.newItem().copy(manufacturerSerial = "21K 0034567", parts = listOf(sling))
                 val edit = update(GearItem.ENTITY, item.id, null, "brand" to JsonPrimitive("Petzl"))
 
                 user.push(create(item), edit).map { it.result } shouldContainExactly listOf(APPLIED, APPLIED)
@@ -62,6 +79,7 @@ class GearItemSyncSpec :
                 val stored = user.items().single()
                 stored.brand shouldBe "Petzl"
                 stored.manufacturerSerial shouldBe "21K 0034567"
+                stored.parts shouldContainExactly listOf(sling)
             }
         }
 
@@ -70,6 +88,24 @@ class GearItemSyncSpec :
                 val user = newUser()
                 user.push(create(user.newItem("A1")), create(user.newItem("A1"))).map { it.result } shouldContainExactly
                     listOf(APPLIED, APPLIED)
+            }
+        }
+
+        test("parts with an unknown material or a malformed id are rejected without failing the rest of the push") {
+            withServer {
+                val user = newUser()
+                val sling = GearPart(Ids.new(), "Sling", Category.SLING, NYLON)
+                val item = user.newItem().copy(parts = listOf(sling))
+                user
+                    .push(
+                        create(user.newItem().copy(parts = listOf(sling.copy(materialId = Ids.new())))),
+                        create(user.newItem().copy(parts = listOf(sling.copy(materialId = "nylon")))),
+                        create(user.newItem().copy(parts = listOf(sling.copy(id = "sling")))),
+                        create(item),
+                    ).map { it.reason } shouldContainExactly
+                    List(3) { RejectionReason.INVALID_PAYLOAD } + null
+
+                user.items() shouldContainExactly listOf(item.copy(updatedAt = user.items().single().updatedAt))
             }
         }
 

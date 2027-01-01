@@ -5,6 +5,7 @@ import com.floribe2000.climbinggear.contract.inspections.Inspection
 import com.floribe2000.climbinggear.contract.inspections.InspectionSession
 import com.floribe2000.climbinggear.contract.inventory.GearItem
 import com.floribe2000.climbinggear.contract.inventory.Kit
+import com.floribe2000.climbinggear.contract.inventory.materialIds
 import kotlinx.serialization.Serializable
 import kotlin.time.Instant
 
@@ -23,7 +24,7 @@ object ExportApi {
  * always has the real value.
  *
  * @property formatVersion raised if a program that reads older files would misunderstand the new ones
- * @property materials only those that an item is made of
+ * @property materials only those that an item or one of its parts is made of
  */
 @Serializable
 data class GearExport(
@@ -48,7 +49,7 @@ data class GearExport(
             sessions: List<InspectionSession>,
         ): GearExport {
             val itemIds = items.map { it.id }.toSet()
-            val materialIds = items.map { it.materialId }.toSet()
+            val materialIds = items.flatMap { it.materialIds }.toSet()
             return GearExport(
                 exportedAt = exportedAt,
                 materials = materials.filter { it.id in materialIds },

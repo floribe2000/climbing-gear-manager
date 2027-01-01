@@ -1,7 +1,9 @@
 package com.floribe2000.climbinggear.contract.inventory
 
+import com.floribe2000.climbinggear.contract.MATERIAL_ID
 import com.floribe2000.climbinggear.contract.carabiner
 import com.floribe2000.climbinggear.contract.date
+import com.floribe2000.climbinggear.core.Ids
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.datatest.withData
 import io.kotest.matchers.shouldBe
@@ -9,9 +11,14 @@ import io.kotest.matchers.shouldBe
 class GearItemRulesSpec :
     FunSpec({
         val today = date("2026-06-01")
+        val sling = GearPart(Ids.new(), "Sling", Category.SLING, MATERIAL_ID, manufactureDate = date("2026-01-01"))
+
+        fun withPart(part: GearPart) = carabiner.copy(parts = listOf(part))
 
         test("a complete item has no problems") {
             GearItemRules.problems(carabiner, today) shouldBe emptySet()
+            GearItemRules.problems(carabiner.copy(parts = List(10) { sling.copy(id = Ids.new()) }), today) shouldBe
+                emptySet()
         }
 
         test("it can already be tomorrow where the user is") {
@@ -42,6 +49,17 @@ class GearItemRulesSpec :
                     carabiner.copy(attributes = mapOf("carabiner.gateType" to "MAGIC")),
                 GearItemProblem.TEXT_TOO_LONG to carabiner.copy(manufacturerSerial = "1".repeat(201)),
                 GearItemProblem.TEXT_TOO_LONG to carabiner.copy(notes = "x".repeat(10_001)),
+                GearItemProblem.INVALID_ID to withPart(sling.copy(id = "sling")),
+                GearItemProblem.INVALID_ID to withPart(sling.copy(materialId = "nylon")),
+                GearItemProblem.UNKNOWN_CATEGORY to withPart(sling.copy(category = Category.UNKNOWN)),
+                GearItemProblem.INVALID_LIFETIME to withPart(sling.copy(maxLifetimeFromManufactureDaysOverride = 0)),
+                GearItemProblem.DATE_IN_FUTURE to withPart(sling.copy(manufactureDate = date("2062-06-01"))),
+                GearItemProblem.DATE_IN_FUTURE to withPart(sling.copy(firstUseDate = date("2062-06-01"))),
+                GearItemProblem.TEXT_TOO_LONG to withPart(sling.copy(name = "x".repeat(201))),
+                GearItemProblem.TEXT_TOO_LONG to withPart(sling.copy(notes = "x".repeat(1_001))),
+                GearItemProblem.INVALID_PARTS to withPart(sling.copy(name = " ")),
+                GearItemProblem.INVALID_PARTS to carabiner.copy(parts = listOf(sling, sling)),
+                GearItemProblem.INVALID_PARTS to carabiner.copy(parts = List(11) { sling.copy(id = Ids.new()) }),
             ) { (problem, item) -> GearItemRules.problems(item, today) shouldBe setOf(problem) }
         }
     })

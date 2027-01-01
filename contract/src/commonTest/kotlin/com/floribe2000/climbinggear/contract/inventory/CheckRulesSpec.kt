@@ -4,6 +4,7 @@ import com.floribe2000.climbinggear.contract.carabiner
 import com.floribe2000.climbinggear.contract.date
 import com.floribe2000.climbinggear.contract.gearconfig.Material
 import com.floribe2000.climbinggear.contract.metal
+import com.floribe2000.climbinggear.core.Ids
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.datatest.withData
 import io.kotest.matchers.shouldBe
@@ -21,7 +22,7 @@ class CheckRulesSpec :
 
         context("next check date") {
             test("is unknown without any date to count from") {
-                CheckRules.nextCheckDate(carabiner, metal) shouldBe null
+                CheckRules.nextCheckDate(carabiner, listOf(metal)) shouldBe null
             }
 
             test("counts from the last inspection, then the first use, then the purchase") {
@@ -29,15 +30,15 @@ class CheckRulesSpec :
                 val used = purchased.copy(firstUseDate = date("2026-02-01"))
                 val inspected = used.copy(lastInspectionDate = date("2026-03-01"))
 
-                CheckRules.nextCheckDate(purchased, metal) shouldBe date("2026-04-11")
-                CheckRules.nextCheckDate(used, metal) shouldBe date("2026-05-12")
-                CheckRules.nextCheckDate(inspected, metal) shouldBe date("2026-06-09")
+                CheckRules.nextCheckDate(purchased, listOf(metal)) shouldBe date("2026-04-11")
+                CheckRules.nextCheckDate(used, listOf(metal)) shouldBe date("2026-05-12")
+                CheckRules.nextCheckDate(inspected, listOf(metal)) shouldBe date("2026-06-09")
             }
 
             test("does not exist for retired items") {
                 val retired = carabiner.copy(condition = Condition.RETIRED, purchaseDate = date("2026-01-01"))
 
-                CheckRules.nextCheckDate(retired, metal) shouldBe null
+                CheckRules.nextCheckDate(retired, listOf(metal)) shouldBe null
             }
         }
 
@@ -55,7 +56,7 @@ class CheckRulesSpec :
                         lastInspectionDate = LocalDate(2026, 1, 1),
                     )
                 val material = metal.copy(checkIntervalDays = regular, wornCheckIntervalDays = worn)
-                val next = CheckRules.nextCheckDate(item, material)!!
+                val next = CheckRules.nextCheckDate(item, listOf(material))!!
                 return (next.toEpochDays() - LocalDate(2026, 1, 1).toEpochDays()).toInt()
             }
 
@@ -87,23 +88,28 @@ class CheckRulesSpec :
         }
 
         context("retire-by date") {
+            fun retireByDate(
+                item: GearItem,
+                material: Material,
+            ) = CheckRules.firstToRetire(CheckRules.components(item, listOf(material)))?.retireBy
+
             val textile = metal.copy(maxLifetimeFromManufactureDays = 1000, maxLifetimeFromFirstUseDays = 100)
             val item = carabiner.copy(manufactureDate = date("2025-01-01"), firstUseDate = date("2026-01-01"))
 
             test("is the earlier one of both limits") {
-                CheckRules.retireByDate(item, textile) shouldBe date("2026-04-11")
-                CheckRules.retireByDate(item.copy(firstUseDate = date("2027-09-01")), textile) shouldBe
+                retireByDate(item, textile) shouldBe date("2026-04-11")
+                retireByDate(item.copy(firstUseDate = date("2027-09-01")), textile) shouldBe
                     date("2027-09-28")
             }
 
             test("the item wins over the material") {
-                CheckRules.retireByDate(item.copy(maxLifetimeFromManufactureDaysOverride = 10), textile) shouldBe
+                retireByDate(item.copy(maxLifetimeFromManufactureDaysOverride = 10), textile) shouldBe
                     date("2025-01-11")
             }
 
             test("does not exist for unlimited materials or missing dates") {
-                CheckRules.retireByDate(item, metal) shouldBe null
-                CheckRules.retireByDate(carabiner, textile) shouldBe null
+                retireByDate(item, metal) shouldBe null
+                retireByDate(carabiner, textile) shouldBe null
             }
         }
 
@@ -161,7 +167,7 @@ class CheckRulesSpec :
                     "checked today" to StatusCase(DerivedStatus.OK, checked),
                 ),
             ) { (expected, item, material) ->
-                CheckRules.status(item, material, today, dueSoonWindowDays = 30) shouldBe expected
+                CheckRules.status(item, listOf(material), today, dueSoonWindowDays = 30) shouldBe expected
             }
         }
 
@@ -171,21 +177,94 @@ class CheckRulesSpec :
             test("is reported although the status shows something more urgent") {
                 val overdue = carabiner.copy(lastInspectionDate = date("2020-01-01"))
 
-                CheckRules.status(overdue, textile, today, dueSoonWindowDays = 30) shouldBe DerivedStatus.CHECK_OVERDUE
-                CheckRules.missingData(overdue, textile) shouldBe true
+                CheckRules.status(overdue, listOf(textile), today, dueSoonWindowDays = 30) shouldBe
+                    DerivedStatus.CHECK_OVERDUE
+                CheckRules.missingData(overdue, listOf(textile)) shouldBe true
             }
 
             test("includes the first use if the lifetime counts from it") {
                 val limited = metal.copy(maxLifetimeFromFirstUseDays = 100)
                 val checked = carabiner.copy(lastInspectionDate = today)
 
-                CheckRules.missingData(checked, limited) shouldBe true
-                CheckRules.missingData(checked.copy(condition = Condition.NEW), limited) shouldBe false
-                CheckRules.missingData(checked.copy(firstUseDate = today), limited) shouldBe false
+                CheckRules.missingData(checked, listOf(limited)) shouldBe true
+                CheckRules.missingData(checked.copy(condition = Condition.NEW), listOf(limited)) shouldBe false
+                CheckRules.missingData(checked.copy(firstUseDate = today), listOf(limited)) shouldBe false
             }
 
             test("does not matter for retired items") {
-                CheckRules.missingData(carabiner.copy(condition = Condition.RETIRED), textile) shouldBe false
+                CheckRules.missingData(carabiner.copy(condition = Condition.RETIRED), listOf(textile)) shouldBe false
+            }
+        }
+
+        context("parts") {
+            val textile = metal.copy(id = Ids.new(), checkIntervalDays = 60, maxLifetimeFromManufactureDays = 100)
+            val materials = listOf(metal, textile)
+            val sling = GearPart(Ids.new(), "Sling", Category.SLING, textile.id, manufactureDate = date("2026-03-01"))
+            val device = carabiner.copy(lastInspectionDate = today, parts = listOf(sling))
+
+            fun firstToRetire(item: GearItem) = CheckRules.firstToRetire(CheckRules.components(item, materials))
+
+            fun status(item: GearItem) = CheckRules.status(item, materials, today, dueSoonWindowDays = 30)
+
+            test("the part that ages first decides, and is named") {
+                val newerSling = sling.copy(id = Ids.new(), manufactureDate = date("2026-05-01"))
+
+                firstToRetire(device.copy(parts = listOf(newerSling, sling))) shouldBe
+                    ItemComponent(sling, textile, date("2026-06-09"), isMissingData = false)
+                status(device) shouldBe DerivedStatus.RETIRE_DUE_SOON
+            }
+
+            test("the item itself still counts") {
+                val old = device.copy(materialId = textile.id, manufactureDate = date("2026-02-21"))
+
+                firstToRetire(old)?.part shouldBe null
+                status(old) shouldBe DerivedStatus.RETIRE_DUE
+            }
+
+            test("a part can have a lifetime of its own") {
+                firstToRetire(
+                    device.copy(parts = listOf(sling.copy(maxLifetimeFromManufactureDaysOverride = 50))),
+                )?.retireBy shouldBe date("2026-04-20")
+            }
+
+            test("a new sling moves the date") {
+                val replaced = device.copy(parts = listOf(sling.copy(manufactureDate = today)))
+
+                firstToRetire(replaced)?.retireBy shouldBe date("2026-09-09")
+                status(replaced) shouldBe DerivedStatus.OK
+            }
+
+            test("the shortest interval of all materials counts, unless the item has its own") {
+                CheckRules.nextCheckDate(device, materials) shouldBe date("2026-07-31")
+                CheckRules.nextCheckDate(device.copy(checkIntervalDaysOverride = 200), materials) shouldBe
+                    date("2026-12-18")
+            }
+
+            test("for worn gear, the rule for worn gear is applied to every material") {
+                val worn = device.copy(condition = Condition.WORN)
+                val strict = metal.copy(wornCheckIntervalDays = 10)
+
+                CheckRules.nextCheckDate(worn, materials) shouldBe date("2026-07-01")
+                CheckRules.nextCheckDate(worn, listOf(strict, textile)) shouldBe date("2026-06-11")
+            }
+
+            test("a part without a manufacture date is missing data, and the dates of the item do not replace it") {
+                val undated = device.copy(manufactureDate = today, parts = listOf(sling.copy(manufactureDate = null)))
+
+                firstToRetire(undated) shouldBe null
+                CheckRules.components(undated, materials).map { it.isMissingData } shouldBe listOf(false, true)
+                status(undated) shouldBe DerivedStatus.MISSING_DATA
+            }
+
+            test("an unknown material is missing data, but does not hide what follows from the others") {
+                val unknown = device.copy(parts = listOf(sling, sling.copy(id = Ids.new(), materialId = Ids.new())))
+
+                CheckRules.missingData(unknown, materials) shouldBe true
+                firstToRetire(unknown)?.retireBy shouldBe date("2026-06-09")
+                status(unknown) shouldBe DerivedStatus.RETIRE_DUE_SOON
+                CheckRules.nextCheckDate(unknown, materials) shouldBe date("2026-07-31")
+                CheckRules.status(device, emptyList(), today, dueSoonWindowDays = 30) shouldBe
+                    DerivedStatus.MISSING_DATA
             }
         }
     })
