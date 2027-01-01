@@ -141,6 +141,7 @@
     <string name="inventory_error_tag_number">To count up, the ID needs a number, for example A12.</string>
     <string name="inventory_errors">Not saved yet: please check the marked fields.</string>
     <string name="inventory_first_use_date">First used on</string>
+    <string name="inventory_gate_ball_lock">Ball-Lock</string>
     <string name="inventory_gate_screw">Screw gate</string>
     <string name="inventory_gate_solid">Solid gate</string>
     <string name="inventory_gate_triple_lock">Triple lock</string>

@@ -27,6 +27,7 @@ import com.floribe2000.climbinggear.client.resources.inventory_condition_new
 import com.floribe2000.climbinggear.client.resources.inventory_condition_retired
 import com.floribe2000.climbinggear.client.resources.inventory_condition_unknown
 import com.floribe2000.climbinggear.client.resources.inventory_condition_worn
+import com.floribe2000.climbinggear.client.resources.inventory_gate_ball_lock
 import com.floribe2000.climbinggear.client.resources.inventory_gate_screw
 import com.floribe2000.climbinggear.client.resources.inventory_gate_solid
 import com.floribe2000.climbinggear.client.resources.inventory_gate_triple_lock
@@ -91,6 +92,7 @@ internal fun attributeValueLabel(value: String): String =
         "SCREW" -> stringResource(Res.string.inventory_gate_screw)
         "TWIST_LOCK" -> stringResource(Res.string.inventory_gate_twist_lock)
         "TRIPLE_LOCK" -> stringResource(Res.string.inventory_gate_triple_lock)
+        "BALL_LOCK" -> stringResource(Res.string.inventory_gate_ball_lock)
         else -> decimalLabel(value)
     }
 

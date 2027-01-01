@@ -22,6 +22,7 @@ class AttributeSchemaSpec :
 
         test("a gate type has to be one of the choices") {
             invalid(Category.CARABINER, "carabiner.gateType" to "SCREW") shouldBe emptySet()
+            invalid(Category.CARABINER, "carabiner.gateType" to "BALL_LOCK") shouldBe emptySet()
             invalid(Category.CARABINER, "carabiner.gateType" to "screw") shouldBe setOf("carabiner.gateType")
         }
 

@@ -53,6 +53,7 @@ import com.floribe2000.climbinggear.client.resources.export_failed
 import com.floribe2000.climbinggear.client.resources.inspections_check_action
 import com.floribe2000.climbinggear.client.resources.inspections_outcome_pass
 import com.floribe2000.climbinggear.client.resources.inventory_add
+import com.floribe2000.climbinggear.client.resources.inventory_attribute_gate_type
 import com.floribe2000.climbinggear.client.resources.inventory_attribute_rope_diameter
 import com.floribe2000.climbinggear.client.resources.inventory_category
 import com.floribe2000.climbinggear.client.resources.inventory_category_quickdraw
@@ -66,6 +67,7 @@ import com.floribe2000.climbinggear.client.resources.inventory_edit
 import com.floribe2000.climbinggear.client.resources.inventory_empty
 import com.floribe2000.climbinggear.client.resources.inventory_error_required
 import com.floribe2000.climbinggear.client.resources.inventory_errors
+import com.floribe2000.climbinggear.client.resources.inventory_gate_ball_lock
 import com.floribe2000.climbinggear.client.resources.inventory_group_by_model
 import com.floribe2000.climbinggear.client.resources.inventory_group_title
 import com.floribe2000.climbinggear.client.resources.inventory_items_title
@@ -242,6 +244,23 @@ class AppSpec :
                 waitUntilAtLeastOneExists(hasText("9.8"), TIMEOUT)
                 waitUntil(timeoutMillis = TIMEOUT) {
                     server.item("i1")?.attributes == mapOf("rope.diameterMm" to "9.8")
+                }
+            }
+        }
+
+        test("the gate type of a carabiner can be chosen") {
+            val server = FakeServer()
+            server.put(gearItem("i1", tagId = "A1"))
+            appTest(server) {
+                click(hasText("A1"))
+                click(hasContentDescription(text(Res.string.inventory_edit)))
+                choose(Res.string.inventory_attribute_gate_type, text(Res.string.inventory_gate_ball_lock))
+                click(button(Res.string.core_save))
+
+                waitUntilAtLeastOneExists(button(Res.string.inspections_check_action), TIMEOUT)
+                waitUntilAtLeastOneExists(hasText(text(Res.string.inventory_gate_ball_lock)), TIMEOUT)
+                waitUntil(timeoutMillis = TIMEOUT) {
+                    server.item("i1")?.attributes == mapOf("carabiner.gateType" to "BALL_LOCK")
                 }
             }
         }
