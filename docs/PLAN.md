@@ -295,7 +295,8 @@ text that the user saw, not a key, for the same reason as the text of the questi
 whatever happens to the question.
 
 `remembered` is for answers such as "It has no loop": a belay device does not grow one between two inspections. The first
-questions set it for all answers of this kind. Nothing that has to be looked at again may be remembered.
+questions set it for all answers of this kind. Admins should not set it for anything that has to be looked at again, and the
+editor says so. Like all answers, it is found by its text, so a reworded answer has to be chosen once more.
 
 Which answer to a yes/no question is the bad one depends on the question, so it is set per
 question through `failAnswer`. Questions are worded naturally and never negated just to make
@@ -704,8 +705,11 @@ Screens (v1), grouped by owning slice:
    condition, notes. As long as nothing has been entered, an item can be
    skipped. It comes again at the end. "Use the answers of A1" takes over what was chosen for
    the last item of the same model, but no numbers and texts, because they belong to one item only. Parts of an item are not
-   asked about before M5b. The session shows its progress, can be left and continued at any time and on
-   another device, finished with items left over, and opened again. Deleting it keeps the inspections.
+   asked about before M5b. What the item did not have when the question was asked last, such as a loop, is selected
+   again (`remembered` in §4.2). A note says so, and the user can change it. Then the new answer counts for the next check.
+   "Use the answers of A1" does not replace it.
+   The session shows its progress, can be left and continued at any time and on another device, finished with items left
+   over, and opened again. Deleting it keeps the inspections.
    A single item can be checked with its questions from its detail page as well, without a session; "Mark as checked"
    stays the quick way. Reads items via `inventory.api`, questions via `gearconfig.api`.
    - A check in the history of an item opens a page with its questions and answers, as they were worded on that day, and the
@@ -1199,7 +1203,8 @@ Needs only the item editor of M4, so it can be moved forward.
   An app that is too old stops synchronising but still shows its local dates, which can be too late or missing, so its
   "update required" message has to say so. An app checks the version only when it starts.
 - Inspection wizard: ask the questions for the parts as well (§4.3, proposed). M5 asks only those of the item itself. The
-  answers of an identical item are then only offered if both have the same parts by name and category.
+  answers of an identical item are then only offered if both have the same parts by name and category. Answers are
+  remembered per part, and forgotten when the part is replaced.
 - Not included: a history of replaced parts, a separate condition or check per part.
 - Tests: an item without parts gets the same dates as before; the earliest component wins; a part with a limited
   lifetime and no manufacture date → missing data; a replaced sling moves the date; worn gear with several materials;

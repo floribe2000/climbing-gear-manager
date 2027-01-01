@@ -87,6 +87,7 @@
     <string name="inspections_answer_failed">%1$s (speaks against using it)</string>
     <string name="inspections_answer_fails">This speaks against using the item.</string>
     <string name="inspections_answer_not_a_number">Please enter a number.</string>
+    <string name="inspections_answer_remembered">Selected because of an earlier check. Change it if it is wrong.</string>
     <string name="inspections_check_action">Mark as checked</string>
     <string name="inspections_check_answer_like">Use the answers of %1$s</string>
     <string name="inspections_check_condition_before">Condition so far: %1$s</string>
@@ -288,6 +289,8 @@
     <string name="gearconfig_choice_de">Answer %1$d in German</string>
     <string name="gearconfig_choice_en">Answer %1$d in English</string>
     <string name="gearconfig_choice_fails">The check fails with this answer</string>
+    <string name="gearconfig_choice_remembered">The next check starts with this answer</string>
+    <string name="gearconfig_choice_remembered_hint">Only for what an item does not have, like “It has no loop”. Everything else has to be looked at again every time.</string>
     <string name="gearconfig_choice_remove">Remove answer</string>
     <string name="gearconfig_choices_equal">No two answers may have the same text, not even in different languages.</string>
     <string name="gearconfig_choices_title">Answers</string>

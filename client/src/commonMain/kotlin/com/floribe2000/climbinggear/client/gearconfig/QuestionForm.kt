@@ -19,6 +19,7 @@ internal data class TextForm(
 internal data class ChoiceForm(
     val text: TextForm = TextForm(),
     val fails: Boolean = false,
+    val remembered: Boolean = false,
 )
 
 /**
@@ -84,7 +85,7 @@ internal data class QuestionForm(
                 choices
                     .takeIf { type == QuestionType.CHOICE }
                     .orEmpty()
-                    .map { QuestionChoice(it.text.toText(), it.fails) },
+                    .map { QuestionChoice(it.text.toText(), it.fails, it.remembered) },
         )
     }
 }
@@ -106,7 +107,7 @@ internal fun ChecklistQuestion.toForm() =
         type = type,
         failAnswer = failAnswer,
         choices =
-            choices.map { ChoiceForm(it.text.toForm(), it.fails) }.ifEmpty { QuestionForm().choices },
+            choices.map { ChoiceForm(it.text.toForm(), it.fails, it.remembered) }.ifEmpty { QuestionForm().choices },
         archived = archived,
     )
 

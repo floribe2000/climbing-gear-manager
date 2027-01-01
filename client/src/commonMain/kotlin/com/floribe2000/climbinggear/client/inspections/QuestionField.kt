@@ -25,6 +25,7 @@ import com.floribe2000.climbinggear.client.resources.core_yes
 import com.floribe2000.climbinggear.client.resources.inspections_answer
 import com.floribe2000.climbinggear.client.resources.inspections_answer_fails
 import com.floribe2000.climbinggear.client.resources.inspections_answer_not_a_number
+import com.floribe2000.climbinggear.client.resources.inspections_answer_remembered
 import com.floribe2000.climbinggear.contract.gearconfig.ChecklistQuestion
 import com.floribe2000.climbinggear.contract.gearconfig.QuestionType
 import com.floribe2000.climbinggear.contract.inspections.InspectionRules
@@ -36,11 +37,14 @@ private const val MAX_NUMBER_LENGTH = 20
  * One question and its answer.
  *
  * "Yes" is not good and "no" is not bad: that depends on the question. So only an answer that is failing stands out.
+ *
+ * @param isRemembered whether the [answer] comes from an earlier check. Touching it then confirms it.
  */
 @Composable
 internal fun QuestionField(
     question: ChecklistQuestion,
     answer: AnswerForm,
+    isRemembered: Boolean,
     isFailing: Boolean,
     isInvalid: Boolean,
     onChange: (AnswerForm) -> Unit,
@@ -72,7 +76,7 @@ internal fun QuestionField(
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 question.choices.forEach { (text) ->
                     AnswerChip(text.localized, answer.choice == text.en, isFailing) {
-                        onChange(AnswerForm(choice = text.en.takeIf { answer.choice != text.en }))
+                        onChange(AnswerForm(choice = text.en.takeIf { isRemembered || answer.choice != text.en }))
                     }
                 }
             }
@@ -102,6 +106,13 @@ internal fun QuestionField(
         QuestionType.UNKNOWN -> {
             // Not asked.
         }
+    }
+    if (isRemembered) {
+        Text(
+            stringResource(Res.string.inspections_answer_remembered),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
     if (isFailing) {
         Text(
