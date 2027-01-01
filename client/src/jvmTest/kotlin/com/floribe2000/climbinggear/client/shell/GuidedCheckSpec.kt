@@ -33,6 +33,7 @@ import com.floribe2000.climbinggear.client.resources.core_yes
 import com.floribe2000.climbinggear.client.resources.inspections_answer
 import com.floribe2000.climbinggear.client.resources.inspections_answer_failed
 import com.floribe2000.climbinggear.client.resources.inspections_answer_fails
+import com.floribe2000.climbinggear.client.resources.inspections_answer_remembered
 import com.floribe2000.climbinggear.client.resources.inspections_check_action
 import com.floribe2000.climbinggear.client.resources.inspections_check_answer_like
 import com.floribe2000.climbinggear.client.resources.inspections_check_damaged
@@ -66,6 +67,8 @@ import com.floribe2000.climbinggear.client.resources.inventory_condition_retired
 import com.floribe2000.climbinggear.client.resources.inventory_errors
 import com.floribe2000.climbinggear.client.resources.inventory_kit_select_shown
 import com.floribe2000.climbinggear.client.session
+import com.floribe2000.climbinggear.contract.gearconfig.LocalizedText
+import com.floribe2000.climbinggear.contract.gearconfig.QuestionChoice
 import com.floribe2000.climbinggear.contract.gearconfig.QuestionType
 import com.floribe2000.climbinggear.contract.inspections.InspectionAnswer
 import com.floribe2000.climbinggear.contract.inspections.InspectionOutcome
@@ -239,6 +242,45 @@ class GuidedCheckSpec :
             inspection.resultingCondition shouldBe Condition.WORN
             inspection.notes shouldBe "Scratched"
             inspection.answers.map { it.valueNumber } shouldContainExactly listOf(null, 12.5)
+        }
+
+        test("what an item does not have is selected again in its next check") {
+            val noLoop = QuestionChoice(LocalizedText("It has no loop", "Es hat keinen Bügel"), remembered = true)
+            val intact = QuestionChoice(LocalizedText("Intact", "Intakt"))
+            val server = FakeServer()
+            server.put(gearItem("i1", tagId = "A1"))
+            server.put(
+                question("q1", "Is the loop intact?")
+                    .copy(type = QuestionType.CHOICE, failAnswer = null, choices = listOf(intact, noLoop)),
+            )
+            appTest(server, openedRoute = ItemRoute("i1")) {
+                val note = hasText(text(Res.string.inspections_answer_remembered))
+                click(button(Res.string.inspections_check_with_questions))
+                click(hasText("It has no loop"))
+                onNode(note).assertDoesNotExist()
+                click(button(Res.string.inspections_check_save))
+
+                click(button(Res.string.inspections_check_with_questions))
+                waitUntilAtLeastOneExists(note, TIMEOUT)
+                // Nothing was entered, so nothing is lost.
+                click(hasContentDescription(text(Res.string.core_back)))
+                click(button(Res.string.inspections_check_with_questions))
+                waitUntilAtLeastOneExists(note, TIMEOUT)
+                click(hasText("It has no loop"))
+                waitUntilDoesNotExist(note, TIMEOUT)
+                click(button(Res.string.inspections_check_save))
+
+                click(button(Res.string.inspections_check_with_questions))
+                click(hasText("Intact"))
+                waitUntilDoesNotExist(note, TIMEOUT)
+                click(button(Res.string.inspections_check_save))
+                waitUntil(timeoutMillis = TIMEOUT) { server.inspections().size == 3 }
+            }
+            server
+                .inspections()
+                .sortedBy { it.createdAt }
+                .map { it.answers.single().valueChoice } shouldContainExactly
+                listOf("It has no loop", "It has no loop", "Intact")
         }
 
         test("what was answered is not lost without asking") {

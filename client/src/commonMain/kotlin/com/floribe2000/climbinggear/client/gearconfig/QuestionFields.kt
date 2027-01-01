@@ -27,6 +27,8 @@ import com.floribe2000.climbinggear.client.resources.gearconfig_choice_add
 import com.floribe2000.climbinggear.client.resources.gearconfig_choice_de
 import com.floribe2000.climbinggear.client.resources.gearconfig_choice_en
 import com.floribe2000.climbinggear.client.resources.gearconfig_choice_fails
+import com.floribe2000.climbinggear.client.resources.gearconfig_choice_remembered
+import com.floribe2000.climbinggear.client.resources.gearconfig_choice_remembered_hint
 import com.floribe2000.climbinggear.client.resources.gearconfig_choice_remove
 import com.floribe2000.climbinggear.client.resources.gearconfig_choices_equal
 import com.floribe2000.climbinggear.client.resources.gearconfig_choices_title
@@ -197,6 +199,12 @@ private fun ChoiceCard(
                 label = stringResource(Res.string.gearconfig_choice_fails),
                 checked = choice.fails,
                 onCheckedChange = { onChange(choice.copy(fails = it)) },
+            )
+            SwitchField(
+                label = stringResource(Res.string.gearconfig_choice_remembered),
+                hint = stringResource(Res.string.gearconfig_choice_remembered_hint),
+                checked = choice.remembered,
+                onCheckedChange = { onChange(choice.copy(remembered = it)) },
             )
             TextButton(onClick = onRemove) { Text(stringResource(Res.string.gearconfig_choice_remove)) }
         }

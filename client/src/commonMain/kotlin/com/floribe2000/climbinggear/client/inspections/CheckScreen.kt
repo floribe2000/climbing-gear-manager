@@ -165,7 +165,8 @@ private fun CheckFields(
         check.questions.forEach { question ->
             QuestionField(
                 question,
-                answer = check.form.answers[question.id] ?: AnswerForm(),
+                answer = check.selected[question.id] ?: AnswerForm(),
+                isRemembered = question.id in check.remembered && question.id !in check.form.answers,
                 isFailing = question.id in check.failing,
                 isInvalid = question.id in check.invalid,
             ) { answer -> onChange { it.answer(question.id, answer) } }

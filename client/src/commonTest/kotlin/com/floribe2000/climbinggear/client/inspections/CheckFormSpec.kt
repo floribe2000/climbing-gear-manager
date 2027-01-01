@@ -1,6 +1,7 @@
 package com.floribe2000.climbinggear.client.inspections
 
 import com.floribe2000.climbinggear.client.gearItem
+import com.floribe2000.climbinggear.client.inspection
 import com.floribe2000.climbinggear.client.question
 import com.floribe2000.climbinggear.client.testDay
 import com.floribe2000.climbinggear.contract.gearconfig.LocalizedText
@@ -152,5 +153,57 @@ class CheckFormSpec :
                 )
             // An answer that is not offered any more.
             empty.answerLike(listOf(InspectionAnswer("q2", "", valueChoice = "Rusty"))).answers shouldBe emptyMap()
+        }
+
+        test("the next check starts with what the item did not have, and the user can change it") {
+            val lock =
+                question("q5", "Does the lock work?").copy(
+                    type = QuestionType.CHOICE,
+                    failAnswer = null,
+                    choices =
+                        listOf(
+                            QuestionChoice(LocalizedText("Yes", "Ja")),
+                            QuestionChoice(
+                                LocalizedText("It has no lock", "Er hat keine Verriegelung"),
+                                remembered = true,
+                            ),
+                        ),
+                )
+            val questions = listOf(lock, wear)
+
+            fun earlier(vararg answers: InspectionAnswer) = inspection("n", "i1").copy(answers = answers.toList())
+            val withoutLock =
+                earlier(
+                    InspectionAnswer("q5", "", valueChoice = "Er hat keine Verriegelung"),
+                    InspectionAnswer("q2", "", valueChoice = "Hardly"),
+                )
+            val remembered = rememberedAnswers(questions, listOf(earlier(), withoutLock))
+            remembered shouldBe mapOf("q5" to AnswerForm(choice = "It has no lock"))
+
+            val check = Check(item, questions, CheckForm(), remembered)
+            check.unanswered shouldBe 1
+            check.answers.first().valueChoice shouldBe "It has no lock"
+            val changed = check.with(check.answer("q5", AnswerForm(choice = "Yes")))
+            changed.answers.first().valueChoice shouldBe "Yes"
+            check.with(check.answer("q5", AnswerForm())).unanswered shouldBe 2
+
+            // An identical item says nothing about what is known of this one.
+            val likeOther =
+                check.answerLike(
+                    listOf(
+                        InspectionAnswer("q5", "", valueChoice = "Yes"),
+                        InspectionAnswer("q2", "", valueChoice = "Hardly"),
+                    ),
+                )
+            check.with(likeOther).answers.map { it.valueChoice } shouldContainExactly listOf("It has no lock", "Hardly")
+
+            // A wrong answer does not come back after it was corrected or taken back.
+            for (corrected in listOf("Yes", null)) {
+                val last = earlier(InspectionAnswer("q5", "", valueChoice = corrected))
+                rememberedAnswers(questions, listOf(last, withoutLock)) shouldBe emptyMap()
+            }
+            // A reworded answer has to be chosen again.
+            val reworded = lock.copy(choices = lock.choices.map { it.copy(text = LocalizedText("None", "Keine")) })
+            rememberedAnswers(listOf(reworded), listOf(withoutLock)) shouldBe emptyMap()
         }
     })

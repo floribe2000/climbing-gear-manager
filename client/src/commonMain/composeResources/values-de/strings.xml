@@ -87,6 +87,7 @@
     <string name="inspections_answer_failed">%1$s (spricht gegen die Verwendung)</string>
     <string name="inspections_answer_fails">Das spricht gegen die Verwendung.</string>
     <string name="inspections_answer_not_a_number">Bitte gib eine Zahl ein.</string>
+    <string name="inspections_answer_remembered">Ausgewählt aufgrund einer früheren Prüfung. Ändere es, falls es nicht stimmt.</string>
     <string name="inspections_check_action">Als geprüft markieren</string>
     <string name="inspections_check_answer_like">Antworten von %1$s übernehmen</string>
     <string name="inspections_check_condition_before">Bisheriger Zustand: %1$s</string>
@@ -288,6 +289,8 @@
     <string name="gearconfig_choice_de">Antwort %1$d auf Deutsch</string>
     <string name="gearconfig_choice_en">Antwort %1$d auf Englisch</string>
     <string name="gearconfig_choice_fails">Mit dieser Antwort ist die Prüfung nicht bestanden</string>
+    <string name="gearconfig_choice_remembered">Die nächste Prüfung beginnt mit dieser Antwort</string>
+    <string name="gearconfig_choice_remembered_hint">Nur für etwas, das ein Gegenstand nicht hat, wie „Es hat keinen Bügel“. Alles andere muss jedes Mal neu angesehen werden.</string>
     <string name="gearconfig_choice_remove">Antwort entfernen</string>
     <string name="gearconfig_choices_equal">Keine zwei Antworten dürfen den gleichen Text haben, auch nicht in verschiedenen Sprachen.</string>
     <string name="gearconfig_choices_title">Antworten</string>

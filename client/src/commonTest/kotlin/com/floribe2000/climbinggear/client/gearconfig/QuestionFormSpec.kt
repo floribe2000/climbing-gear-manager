@@ -38,6 +38,22 @@ class QuestionFormSpec :
                 question().copy(type = QuestionType.TEXT, failAnswer = null)
         }
 
+        test("editing an answer keeps what the admin has set for it") {
+            val lock = ChoiceForm(TextForm("It has no lock", "Er hat keine Verriegelung"), remembered = true)
+            val stored = choice.copy(choices = listOf(none, lock)).applyTo(question(), question().toForm())
+            val renamed = lock.copy(text = TextForm("No lock", "Keine Verriegelung"))
+
+            stored
+                .toForm()
+                .copy(choices = listOf(none, renamed))
+                .applyTo(stored, stored.toForm())
+                .choices shouldContainExactly
+                listOf(
+                    QuestionChoice(LocalizedText("none", "keine")),
+                    QuestionChoice(LocalizedText("No lock", "Keine Verriegelung"), remembered = true),
+                )
+        }
+
         test("the help can be removed again") {
             val stored = question().copy(helpText = LocalizedText("Look", "Sieh"))
 

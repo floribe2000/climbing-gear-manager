@@ -4,6 +4,7 @@ import com.floribe2000.climbinggear.client.gearconfig.api.localized
 import com.floribe2000.climbinggear.contract.gearconfig.ChecklistQuestion
 import com.floribe2000.climbinggear.contract.gearconfig.QuestionChoice
 import com.floribe2000.climbinggear.contract.gearconfig.QuestionType
+import com.floribe2000.climbinggear.contract.inspections.Inspection
 import com.floribe2000.climbinggear.contract.inspections.InspectionAnswer
 import com.floribe2000.climbinggear.contract.inspections.InspectionOutcome
 import com.floribe2000.climbinggear.contract.inspections.InspectionRules
@@ -55,16 +56,21 @@ internal enum class Doubt(
  * A [form] together with what it is about.
  *
  * @property questions those that are asked for the item, in this order
+ * @property remembered what is selected as long as the user has not answered the question, see [rememberedAnswers]
  */
 internal data class Check(
     val item: GearItem,
     val questions: List<ChecklistQuestion>,
     val form: CheckForm,
+    val remembered: Map<String, AnswerForm> = emptyMap(),
 ) {
+    /** What is selected for every question that has an answer, by question id. */
+    val selected: Map<String, AnswerForm> = remembered + form.answers
+
     /** Includes questions that the user has forgotten, without a value, so that the history shows them. */
     val answers: List<InspectionAnswer> =
         questions.mapNotNull { question ->
-            val answer = (form.answers[question.id] ?: AnswerForm()).toAnswer(question)
+            val answer = (selected[question.id] ?: AnswerForm()).toAnswer(question)
             answer.takeIf { it.hasValue || question.type.isExpected }
         }
 
@@ -113,12 +119,12 @@ internal data class Check(
 
     /**
      * Takes over what was chosen in another check. Numbers and texts are left out, because they belong to one item
-     * only, and so is what the questions do not allow any more.
+     * only, and so is what the questions do not allow any more. What is [remembered] about this item stays.
      */
     fun answerLike(other: List<InspectionAnswer>): CheckForm =
         withAnswers(
             form.answers +
-                questions.mapNotNull { question ->
+                questions.filter { it.id !in remembered }.mapNotNull { question ->
                     other.find { it.questionId == question.id }?.toForm(question)?.let { question.id to it }
                 },
         )
@@ -139,6 +145,25 @@ internal data class Check(
             CheckResult(form.pickedDate ?: today, outcome, it, form.notes, answers)
         }
 }
+
+/**
+ * What the next check of an item starts with: the answers that are [QuestionChoice.remembered], if the question still
+ * offers them. Only the last check that asked a question counts for it, so a wrong answer is corrected only once.
+ *
+ * @param earlier the inspections of the item, the newest one first
+ */
+internal fun rememberedAnswers(
+    questions: List<ChecklistQuestion>,
+    earlier: List<Inspection>,
+): Map<String, AnswerForm> =
+    questions
+        .mapNotNull { question ->
+            val last = earlier.firstNotNullOfOrNull { it.answers.find { answer -> answer.questionId == question.id } }
+            question
+                .choice(last?.valueChoice)
+                ?.takeIf { it.remembered }
+                ?.let { question.id to AnswerForm(choice = it.text.en) }
+        }.toMap()
 
 /** Whether the item may be used after this. */
 internal val InspectionOutcome.passes: Boolean

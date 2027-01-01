@@ -54,6 +54,7 @@ internal class CheckViewModel(
     private data class Subject(
         val item: GearItem,
         val questions: List<ChecklistQuestion>,
+        val remembered: Map<String, AnswerForm>,
         val hasNoQuestions: Boolean,
         val session: SessionProgress?,
     )
@@ -74,9 +75,9 @@ internal class CheckViewModel(
     /** Null while the item is loading, or if it [isMissing]. */
     val state: CheckState?
         get() =
-            subject?.let { (item, questions, hasNoQuestions, session) ->
+            subject?.let { (item, questions, remembered, hasNoQuestions, session) ->
                 CheckState(
-                    check = Check(item, questions, form),
+                    check = Check(item, questions, form, remembered),
                     hasNoQuestions = hasNoQuestions,
                     session = session,
                     similar = session?.similarTo(item)?.takeIf { form.answers.isEmpty() },
@@ -93,11 +94,14 @@ internal class CheckViewModel(
                 statuses.allItemsWithStatus(),
                 questions.questions(),
                 sessionsWithProgress(sessions, inspections, statuses),
-            ) { items, allQuestions, allSessions ->
+                inspections.inspectionsOf(route.itemId),
+            ) { items, allQuestions, allSessions, earlier ->
                 items.find { it.item.id == route.itemId }?.item?.let { item ->
+                    val asked = allQuestions.filter { it.category == item.category && it.isAsked }
                     Subject(
                         item,
-                        allQuestions.filter { it.category == item.category && it.isAsked },
+                        asked,
+                        rememberedAnswers(asked, earlier),
                         hasNoQuestions = allQuestions.isEmpty(),
                         allSessions.find { it.session.id == route.sessionId },
                     )

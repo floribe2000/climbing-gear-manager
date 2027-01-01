@@ -28,6 +28,7 @@ import com.floribe2000.climbinggear.client.resources.gearconfig_check_interval
 import com.floribe2000.climbinggear.client.resources.gearconfig_choice_de
 import com.floribe2000.climbinggear.client.resources.gearconfig_choice_en
 import com.floribe2000.climbinggear.client.resources.gearconfig_choice_fails
+import com.floribe2000.climbinggear.client.resources.gearconfig_choice_remembered
 import com.floribe2000.climbinggear.client.resources.gearconfig_fail_answer
 import com.floribe2000.climbinggear.client.resources.gearconfig_fail_row
 import com.floribe2000.climbinggear.client.resources.gearconfig_lifetime
@@ -152,6 +153,8 @@ class GearConfigAdminSpec :
                 }
                 onAllNodes(hasText(text(Res.string.gearconfig_choice_fails)) and isToggleable())[1]
                     .performSemanticsAction(SemanticsActions.OnClick)
+                onAllNodes(hasText(text(Res.string.gearconfig_choice_remembered)) and isToggleable())[0]
+                    .performSemanticsAction(SemanticsActions.OnClick)
                 click(button(Res.string.core_save))
                 waitUntilAtLeastOneExists(hasText(text(Res.string.gearconfig_fail_row, "deep")), TIMEOUT)
 
@@ -161,7 +164,7 @@ class GearConfigAdminSpec :
                 new.category shouldBe old.category
                 new.choices shouldContainExactly
                     listOf(
-                        QuestionChoice(LocalizedText("none", "keine")),
+                        QuestionChoice(LocalizedText("none", "keine"), remembered = true),
                         QuestionChoice(LocalizedText("deep", "tief"), fails = true),
                     )
             }
