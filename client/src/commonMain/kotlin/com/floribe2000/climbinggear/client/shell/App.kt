@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import androidx.navigation.NavController
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -41,6 +42,7 @@ import com.floribe2000.climbinggear.client.account.api.AccountRoute
 import com.floribe2000.climbinggear.client.account.api.AuthState
 import com.floribe2000.climbinggear.client.account.api.LoginScreen
 import com.floribe2000.climbinggear.client.account.api.accountGraph
+import com.floribe2000.climbinggear.client.clubs.api.Inventories
 import com.floribe2000.climbinggear.client.clubs.api.KeepChosenInventory
 import com.floribe2000.climbinggear.client.clubs.api.clubGraph
 import com.floribe2000.climbinggear.client.core.sync.SyncEngine
@@ -52,15 +54,21 @@ import com.floribe2000.climbinggear.client.dashboard.api.dashboardGraph
 import com.floribe2000.climbinggear.client.gearconfig.api.gearConfigGraph
 import com.floribe2000.climbinggear.client.inspections.api.inspectionGraph
 import com.floribe2000.climbinggear.client.inventory.api.inventoryGraph
+import com.floribe2000.climbinggear.client.reminders.api.ReminderTarget
 import com.floribe2000.climbinggear.client.resources.Res
 import com.floribe2000.climbinggear.client.resources.account_title
 import com.floribe2000.climbinggear.client.resources.ic_account
 import com.floribe2000.climbinggear.client.resources.sync_notice_overwrote
 import com.floribe2000.climbinggear.client.resources.sync_notice_rejected
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.KoinIsolatedContext
+import org.koin.compose.koinInject
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * Root of the user interface, shared by the Android and the web app.
@@ -134,7 +142,7 @@ private fun SignedInApp(
                 if (hasRail) MainNavigationRail(navigation, currentPage)
                 val sideInsets = if (hasRail) systemInsets(WindowInsetsSides.Start) else WindowInsets(0)
                 Box(Modifier.weight(1f).consumeWindowInsets(sideInsets)) {
-                    NavHost(navigation, startDestination = DashboardRoute) {
+                    NavHost(navigation, startDestination = DashboardRoute()) {
                         val accountButton =
                             @Composable { AccountButton(sync.rejectedChanges) { navigation.navigate(AccountRoute) } }
                         dashboardGraph(navigation, actions = accountButton)
@@ -168,8 +176,31 @@ private fun SignedInApp(
             )
         }
         LaunchedEffect(navigation) { onNavigationReady(navigation) }
+        OpenRequestedPage(container, navigation)
     }
 }
+
+/** Opens what the user has touched outside the app. */
+@Composable
+private fun OpenRequestedPage(
+    container: AppContainer,
+    navigation: NavController,
+) {
+    val inventories = koinInject<Inventories>()
+    LaunchedEffect(navigation) {
+        container.requestedPage.filterNotNull().collect { page ->
+            if (page is ReminderTarget.Dashboard) {
+                inventories.choose(page.clubId)
+                // The clubs are empty until they are loaded. The user may also have left the club in the meantime.
+                withTimeoutOrNull(longestLoading) { inventories.chosen.first { it.clubId == page.clubId } }
+            }
+            navigation.open(page)
+            container.onPageOpened(page)
+        }
+    }
+}
+
+private val longestLoading = 2.seconds
 
 /** Not the sides, because in landscape the buttons of the system can be there. */
 @Composable

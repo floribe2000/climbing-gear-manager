@@ -82,6 +82,7 @@ values for `gradle/libs.versions.toml` and the image tags; Renovate keeps them c
 | Room | 3.0.3 | KMP targets Android/JVM/iOS/JS/WasmJS; `androidx.sqlite:sqlite-web` 2.7.1 Web-Worker driver, used with an in-memory database on the web (no OPFS file, §6.1); all DAO functions are `suspend` or return `Flow`. 3.1.0 is at rc01 |
 | Navigation Compose, Lifecycle (JetBrains builds) | 2.10.0, 2.11.0 | Multiplatform navigation and view models |
 | CameraX | 1.7.0 | Android scanner preview and `ImageAnalysis` |
+| WorkManager | 2.12.0 | The daily job for reminders on Android (§11, M5a) |
 | ML Kit Text Recognition | 16.0.1 (`com.google.mlkit:text-recognition`) | Bundled Latin model, on-device |
 | kotlin-multiplatform-oidc (kalinjul) | 0.18.4 | Auth Code + PKCE + discovery, used on **Android only** (its wasmJs support is not needed, see §6.3) |
 | Exposed, Flyway | 1.6.2, 13.15.0 | Server persistence + migrations; Flyway needs `flyway-database-postgresql` as well |
@@ -652,8 +653,11 @@ Navigation Compose (multiplatform) with type-safe routes, each slice exposing it
 objects in `api` and a `NavGraphBuilder.<slice>Graph()` extension that the app shell calls;
 every route has a stable deep link (`https://gear.floribe2000.com/app/items/<id>`,
 `/app/dashboard?status=OVERDUE`, Android intent filter for the same paths plus
-`climbinggear://…`) so future notifications and shared links can open a screen directly. Until notifications need
-them, only the web app has addresses for its screens, as `/app/#item/<id>`.
+`climbinggear://…`) so future notifications and shared links can open a screen directly. Today the web app has addresses for its screens, as
+`/app/#item/<id>`, and the reminders on Android use `climbinggear://item/<id>` and
+`climbinggear://dashboard?status=CHECK_OVERDUE&club=<id>` (both parameters are optional). They are only sent to the app
+itself. An intent filter for links from elsewhere is still missing: the login library already listens to every
+`climbinggear://` address, so its filter has to be limited to `climbinggear://auth` first.
 
 The main pages (dashboard, items, kits and checks) are entries of a navigation bar at the bottom, or at the side if the window is
 at least 600 dp wide. It is only shown on these pages. Changing between them keeps their filters and their position.
@@ -742,7 +746,7 @@ Screens (v1), grouped by owning slice:
     as well, but not shown: the app follows the device, and only messages of the server will need them (§11, R2). They
     get their fields together with these messages. Until then every user has `UTC` and `en`, so the app can then replace
     these with the values of the device. The server accepts 0 to 365 days, so that the choices can change. The only
-    option for a single device will be the switch for reminders (§11, M5a). The account page also names the version of the app.
+    option for a single device is the switch for reminders, which only the Android app shows (§11, M5a). The account page also names the version of the app.
 11. **Clubs** (`clubs`) – the title of the main pages becomes a menu ("My gear", then the clubs) as soon as the user
     belongs to a club. The choice applies to all screens with gear (dashboard, list, kits, checks, export);
     everything below works the same in either inventory. Search, filters and position start anew after switching.
@@ -1181,14 +1185,25 @@ synchronised data.
 - New slice `reminders` with `client.reminders`. Android only, because the browser cannot schedule anything itself. The web
   app gets no banner of its own: its first page is the dashboard, which already shows what is due.
 - It reminds of checks and of the day on which an item has to be replaced, both when they come close and when they have
-  passed.
-- A daily `WorkManager` job asks `ItemStatuses` for the local replica, which respects the due-soon window, and posts one
-  grouped notification ("3 items due for inspection, 1 overdue"). It opens the dashboard filtered by status, or the item
-  when it is a single one. Works offline. This needs a status in the route of the dashboard, and addresses that Android can
+  passed. An item that must not be used anyway leads to no reminder.
+- A daily `WorkManager` job asks `ItemStatuses` for the local replica, which respects the due-soon window, and posts a
+  notification ("1 check overdue, 3 checks due soon"). It opens the dashboard, filtered if all items have the same status,
+  or the item when it is a single one. This needs a status in the route of the dashboard, and addresses that Android can
   open (§6.4).
+- The job runs around 9:00 in the time zone of the device and plans the next run itself, because the time of a periodic job
+  otherwise moves a little every day. Android may delay it.
+- It synchronises first, for at most 30 seconds, because the gear may have been checked on another device. Works
+  offline, with what the phone knows. Before the first complete synchronisation there are no reminders, because
+  inspections arrive after the items and everything could look overdue.
+- Clubs: every member is reminded of the gear of the club as well, with a separate notification per inventory.
+- Everything is mentioned once per status and date: when it comes close, and again when it has passed. A notification lists
+  everything that is due, not only what is new, because it replaces the previous one. It disappears when nothing is due
+  any more, and when the user signs out.
 - The notification permission of Android 13 and later is asked for when the user switches reminders on, not at the first
-  start.
-- The switch, and what the user was reminded of last, are only stored on the device, not in `UserSettings`.
+  start. If notifications are off, the account page says so and leads to the system settings, and nothing counts as
+  mentioned.
+- The switch, and what each user was reminded of, are only stored on the device, not in `UserSettings`. The switch applies
+  to the device, whoever is signed in.
 - Tests: which items lead to a reminder, and that the same state does not remind every day, as pure functions; the job with
   `WorkManagerTestInitHelper`.
 

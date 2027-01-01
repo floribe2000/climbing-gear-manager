@@ -109,6 +109,7 @@ play {
 dependencies {
     implementation(projects.client)
     implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.work.runtime)
 
     testImplementation(libs.kotest.assertions)
     testImplementation(libs.kotest.runner.junit5)
@@ -116,5 +117,6 @@ dependencies {
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.test.junit)
     androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.work.testing)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 }

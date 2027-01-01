@@ -74,11 +74,15 @@ class SyncEngine(
     private val networkAvailable: Flow<Boolean>,
     scope: CoroutineScope,
 ) {
-    /** @property networkLosses how often the network was lost so far */
+    /**
+     * @property networkLosses how often the network was lost so far
+     * @property attempts how many synchronisations have ended so far, successful or not
+     */
     private data class Progress(
         val isSyncing: Boolean = false,
         val problem: SyncProblem? = null,
         val networkLosses: Int = 0,
+        val attempts: Int = 0,
     )
 
     private val requests = Channel<Unit>(Channel.CONFLATED)
@@ -116,6 +120,13 @@ class SyncEngine(
     /** Synchronises as soon as possible, also if the last attempt has just failed. */
     fun requestSync() {
         requests.trySend(Unit)
+    }
+
+    /** Like [requestSync], but returns after the attempt has ended, whether it worked or not. */
+    suspend fun sync() {
+        val before = progress.value.attempts
+        requestSync()
+        progress.first { it.attempts > before }
     }
 
     private suspend fun run(): Unit =
@@ -184,7 +195,11 @@ class SyncEngine(
                 .updateAndGet {
                     // Success says nothing about the connection if the network was lost in the meantime.
                     val lostMeanwhile = SyncProblem.OFFLINE.takeIf { _ -> it.networkLosses != lossesBefore }
-                    it.copy(isSyncing = false, problem = ownProblem ?: lostMeanwhile)
+                    it.copy(
+                        isSyncing = false,
+                        problem = ownProblem ?: lostMeanwhile,
+                        attempts = it.attempts + 1,
+                    )
                 }.problem
         return problem == null || problem == SyncProblem.UPDATE_REQUIRED
     }

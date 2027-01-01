@@ -14,6 +14,7 @@ Everything the Android and the web app have in common, in `com.floribe2000.climb
 | `scanning` | Reads tag ids with the camera (Android only) |
 | `export` | Saves all gear of the chosen inventory in a JSON file: share sheet on Android, download in the browser |
 | `dashboard` | What is due |
+| `reminders` | Notifications about what is due, from a daily job on the phone (Android only) |
 
 A slice may use `core`, any contract, and the `api` package of other slices. `ArchitectureSpec` enforces this.
 

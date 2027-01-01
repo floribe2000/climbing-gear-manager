@@ -38,6 +38,7 @@ kotlin {
         }
         androidMain.dependencies {
             implementation(libs.androidx.sqlite.bundled)
+            implementation(libs.androidx.work.runtime)
             implementation(libs.ktor.client.okhttp)
             implementation(libs.oidc.appsupport)
         }

@@ -11,6 +11,7 @@ import com.floribe2000.climbinggear.client.account.WindowLocation
 import com.floribe2000.climbinggear.client.core.net.ApiClient
 import com.floribe2000.climbinggear.client.core.net.networkAvailable
 import com.floribe2000.climbinggear.client.core.sync.SyncPolicy
+import com.floribe2000.climbinggear.client.dashboard.api.DashboardRoute
 import com.floribe2000.climbinggear.client.export.BrowserDownload
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.js.Js
@@ -48,6 +49,7 @@ class WebApp(
                     versionName = versionName,
                     versionCode = null,
                     files = BrowserDownload,
+                    reminders = null,
                     openDatabase = { openDatabase() },
                 ),
             scope = scope,
@@ -69,7 +71,10 @@ class WebApp(
         val hash = window.location.hash.removePrefix("#")
         try {
             val route = decodeURIComponent(hash)
-            if (route.isNotEmpty() && route != currentDestination?.route) navigate(route)
+            if (route.isEmpty()) return
+            // The start page is replaced, so that it is not there twice.
+            val isStartPage = route.substringBefore('?') == currentDestination?.route?.substringBefore('?')
+            navigate(route) { if (isStartPage) popUpTo<DashboardRoute> { inclusive = true } }
         } catch (malformed: JsException) {
             log.i { "The address is malformed: ${malformed::class.simpleName}" }
         } catch (unknown: IllegalArgumentException) {
