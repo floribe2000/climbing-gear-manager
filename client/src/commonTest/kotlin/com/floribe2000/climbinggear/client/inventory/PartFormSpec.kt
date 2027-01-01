@@ -47,13 +47,26 @@ class PartFormSpec :
 
         test("nothing is lost when a part is edited, and the rules of the contract are met") {
             val initial = item.toForm()
-            val edited = initial.copy(parts = initial.parts.map { it.copy(name = " ${it.name} ") }).withMovedPart(0, 1)
+            val edited =
+                initial
+                    .copy(
+                        parts = initial.parts.map { it.copy(name = " ${it.name} ") },
+                    ).withMovedPart(sling.id, 1)
 
             val saved = edited.applyTo(item, initial, testDay)
 
             edited.errors(initial).shouldBeEmpty()
             saved shouldBe item.copy(parts = item.parts.reversed())
             GearItemRules.problems(saved, testDay).shouldBeEmpty()
+        }
+
+        test("a part cannot be moved out of the list, and one that is gone changes nothing") {
+            val form = item.toForm()
+
+            form.withMovedPart(sling.id, -1) shouldBe form
+            form.withMovedPart(item.parts.last().id, 1) shouldBe form
+            form.withMovedPart("gone", 1) shouldBe form
+            form.withChangedPart("gone") { it.copy(name = "x") } shouldBe form
         }
 
         test("parts that were not edited keep what another device has changed") {

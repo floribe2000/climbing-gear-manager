@@ -75,14 +75,10 @@ data class ItemForm(
         }
 
     /** What prevents saving the parts, by the id of the part. */
-    fun partErrors(initial: ItemForm = ItemForm()): Map<String, Set<PartFormError>> =
-        if (parts ==
-            initial.parts
-        ) {
-            emptyMap()
-        } else {
-            parts.associate { it.id to it.errors }.filterValues { it.isNotEmpty() }
-        }
+    fun partErrors(initial: ItemForm = ItemForm()): Map<String, Set<PartFormError>> {
+        if (parts == initial.parts) return emptyMap()
+        return parts.associate { it.id to it.errors }.filterValues { it.isNotEmpty() }
+    }
 
     /** Without text the attribute is the same as one that was never entered. */
     fun withAttribute(

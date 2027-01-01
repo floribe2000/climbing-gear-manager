@@ -8,35 +8,45 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.isEnabled
+import androidx.compose.ui.test.isNotEnabled
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import com.floribe2000.climbinggear.client.FakeServer
+import com.floribe2000.climbinggear.client.core.sync.SyncEngine
 import com.floribe2000.climbinggear.client.core.ui.formatDate
 import com.floribe2000.climbinggear.client.gearItem
 import com.floribe2000.climbinggear.client.gearPart
 import com.floribe2000.climbinggear.client.inventory.api.ItemEditorRoute
 import com.floribe2000.climbinggear.client.material
 import com.floribe2000.climbinggear.client.resources.Res
+import com.floribe2000.climbinggear.client.resources.core_move_up
 import com.floribe2000.climbinggear.client.resources.core_save
+import com.floribe2000.climbinggear.client.resources.inspections_check_action
 import com.floribe2000.climbinggear.client.resources.inventory_at_latest
 import com.floribe2000.climbinggear.client.resources.inventory_category
 import com.floribe2000.climbinggear.client.resources.inventory_category_sling
 import com.floribe2000.climbinggear.client.resources.inventory_edit
+import com.floribe2000.climbinggear.client.resources.inventory_error_required
 import com.floribe2000.climbinggear.client.resources.inventory_errors
 import com.floribe2000.climbinggear.client.resources.inventory_material
 import com.floribe2000.climbinggear.client.resources.inventory_part_add
 import com.floribe2000.climbinggear.client.resources.inventory_part_name
+import com.floribe2000.climbinggear.client.resources.inventory_part_remove
 import com.floribe2000.climbinggear.client.resources.inventory_part_replace
 import com.floribe2000.climbinggear.client.resources.inventory_parts_title
 import com.floribe2000.climbinggear.client.resources.inventory_replace_part
 import com.floribe2000.climbinggear.client.resources.inventory_replace_part_row
 import com.floribe2000.climbinggear.client.resources.inventory_split_action
 import com.floribe2000.climbinggear.client.resources.inventory_split_confirm
+import com.floribe2000.climbinggear.client.resources.inventory_tag_id
 import com.floribe2000.climbinggear.client.textile
 import com.floribe2000.climbinggear.contract.gearconfig.Material
+import com.floribe2000.climbinggear.contract.inventory.Category
 import com.floribe2000.climbinggear.contract.inventory.GearItem
+import com.floribe2000.climbinggear.core.Ids
 import io.kotest.assertions.nondeterministic.eventually
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.nulls.shouldNotBeNull
@@ -131,11 +141,72 @@ class PartsSpec :
                 old.manufactureDate shouldBe null
                 old.parts.single().manufactureDate shouldBe LocalDate(2016, 6, 1)
 
-                click(button(Res.string.inventory_part_replace))
+                click(hasContentDescription(text(Res.string.inventory_part_replace), substring = true))
                 click(button(Res.string.core_save) and hasAnyAncestor(isDialog()))
 
                 val new = server.pushedItem { it.parts.single().manufactureDate == null }
                 new.parts.single().firstUseDate shouldNotBe null
+            }
+        }
+
+        test("a replacement cannot be confirmed without a connection, so that it does not get lost") {
+            val server = server()
+            server.put(gearItem("i1", tagId = "A1").copy(parts = listOf(gearPart("Sling"), gearPart("Loop"))))
+            lateinit var container: AppContainer
+            appTest(server, onCreated = { container = it }) {
+                click(hasText("A1"))
+                click(hasContentDescription("${text(Res.string.inventory_part_replace)}: Loop"))
+                val confirm = button(Res.string.core_save) and hasAnyAncestor(isDialog())
+                waitUntilAtLeastOneExists(confirm and isEnabled(), TIMEOUT)
+                server.isOnline = false
+                container.userSession.value
+                    .shouldNotBeNull()
+                    .koin.koin
+                    .get<SyncEngine>()
+                    .requestSync()
+                waitUntilAtLeastOneExists(confirm and isNotEnabled(), TIMEOUT)
+            }
+        }
+
+        test("nothing can be replaced while a part has a category that only a newer app knows") {
+            val server = server()
+            val parts = listOf(gearPart("Sling"), gearPart("Loop").copy(category = Category.UNKNOWN))
+            server.put(gearItem("i1", tagId = "A1").copy(parts = parts))
+            appTest(server) {
+                click(hasText("A1"))
+                val replace = hasContentDescription("${text(Res.string.inventory_part_replace)}: Sling")
+                waitUntilAtLeastOneExists(replace and isNotEnabled(), TIMEOUT)
+            }
+        }
+
+        test("parts can be moved and removed, and keep an archived material") {
+            val hemp = material(id = Ids.new(), name = "Hemp").copy(archived = true)
+            val server = server()
+            server.put(Material.ENTITY, Material.serializer(), hemp)
+            val (sling, loop, cord) = listOf("Sling", "Loop", "Cord").map { gearPart(it).copy(materialId = hemp.id) }
+            server.put(gearItem("i1", tagId = "A1").copy(parts = listOf(sling, loop, cord)))
+            appTest(server, openedRoute = ItemEditorRoute("i1")) {
+                click(hasContentDescription(text(Res.string.core_move_up, "Cord")))
+                click(hasContentDescription(text(Res.string.inventory_part_remove, "Sling")))
+                click(button(Res.string.core_save))
+
+                server.pushedItem { it.parts.size == 2 }.parts shouldBe listOf(cord, loop)
+            }
+        }
+
+        test("a copy needs another material if that of a part is archived") {
+            val hemp = material(id = Ids.new(), name = "Hemp").copy(archived = true)
+            val server = server()
+            server.put(Material.ENTITY, Material.serializer(), hemp)
+            server.put(gearItem("i1", tagId = "A1").copy(parts = listOf(gearPart("Loop").copy(materialId = hemp.id))))
+            appTest(server, openedRoute = ItemEditorRoute(copyOf = "i1")) {
+                type(field(Res.string.inventory_tag_id), "A2")
+                click(button(Res.string.core_save))
+                waitUntilAtLeastOneExists(hasText(text(Res.string.inventory_error_required)), TIMEOUT)
+
+                chooseLast(Res.string.inventory_material, textile().name)
+                click(button(Res.string.core_save))
+                waitUntilAtLeastOneExists(button(Res.string.inspections_check_action), TIMEOUT)
             }
         }
     })

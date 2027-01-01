@@ -78,11 +78,20 @@ internal fun GearPart.toFormOfCopy() =
 internal fun ItemForm.withNewPart(): ItemForm =
     copy(parts = parts + PartForm(Ids.new(), manufactureDate = manufactureDate, firstUseDate = firstUseDate))
 
-/** Moves the part at [index] by [distance] places. */
+internal fun ItemForm.withChangedPart(
+    id: String,
+    change: (PartForm) -> PartForm,
+): ItemForm = copy(parts = parts.map { if (it.id == id) change(it) else it })
+
+/** Changes nothing if there is no such place. */
 internal fun ItemForm.withMovedPart(
-    index: Int,
+    id: String,
     distance: Int,
-): ItemForm = copy(parts = parts.toMutableList().apply { add(index + distance, removeAt(index)) })
+): ItemForm {
+    val index = parts.indexOfFirst { it.id == id }
+    if (index < 0 || index + distance !in parts.indices) return this
+    return copy(parts = parts.toMutableList().apply { add(index + distance, removeAt(index)) })
+}
 
 /** Whether the entry ages. Then it may describe a part, see [EntryAsPart]. */
 internal fun ItemForm.isLimited(material: Material?): Boolean =
