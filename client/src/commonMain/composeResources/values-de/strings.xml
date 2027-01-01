@@ -15,6 +15,8 @@
     <string name="core_discard_title">Änderungen verwerfen?</string>
     <string name="core_expand">Aufklappen</string>
     <string name="core_loading">Wird geladen…</string>
+    <string name="core_move_down">Nach unten: %1$s</string>
+    <string name="core_move_up">Nach oben: %1$s</string>
     <string name="core_no">Nein</string>
     <string name="core_none">Keine Angabe</string>
     <string name="core_ok">OK</string>
@@ -240,6 +242,17 @@
     <string name="inventory_not_checked">Noch nicht geprüft</string>
     <string name="inventory_not_found">Diesen Gegenstand gibt es nicht mehr.</string>
     <string name="inventory_notes">Notizen</string>
+    <string name="inventory_part_add">Teil hinzufügen</string>
+    <string name="inventory_part_name">Name des Teils</string>
+    <string name="inventory_part_name_hint">Zum Beispiel: Schlinge</string>
+    <string name="inventory_part_number">Teil %1$d</string>
+    <string name="inventory_part_remove">Entfernen: %1$s</string>
+    <string name="inventory_part_replace">Teil ersetzen</string>
+    <string name="inventory_part_replace_hint">Gib die Daten des neuen Teils ein. Der Zustand des Gegenstands bleibt gleich, prüfe ihn also danach.</string>
+    <string name="inventory_part_serial">Seriennummer des Teils</string>
+    <string name="inventory_part_tag">ID des Teils</string>
+    <string name="inventory_part_tag_hint">Nur wenn dieses Teil eine eigene ID hat</string>
+    <string name="inventory_parts_hint">Nur für Ausrüstung, deren Teile unterschiedlich schnell altern, zum Beispiel ein Sicherungsgerät mit Schlinge. Die Angaben oben beschreiben den Gegenstand ohne seine Teile.</string>
     <string name="inventory_parts_title">Teile</string>
     <string name="inventory_purchase_date">Gekauft am</string>
     <string name="inventory_replace_by">Ersetzen bis</string>
@@ -256,6 +269,10 @@
     <string name="inventory_serial">Seriennummer</string>
     <string name="inventory_serial_hint">Die Nummer vom Hersteller, nicht deine eigene ID</string>
     <string name="inventory_sort_by_next_check">Nächste Prüfung zuerst</string>
+    <string name="inventory_split_action">Diesen Eintrag in ein Teil umwandeln</string>
+    <string name="inventory_split_body">Der Gegenstand ohne dieses Teil</string>
+    <string name="inventory_split_confirm">Umwandeln</string>
+    <string name="inventory_split_hint">Für Einträge, die das Teil beschreiben, das zuerst altert. Material, Daten und Lebensdauer wandern vom Gegenstand zu einem neuen Teil.</string>
     <string name="inventory_status">Status</string>
     <string name="inventory_status_check_due_soon">Bald prüfen</string>
     <string name="inventory_status_check_overdue">Prüfung überfällig</string>
@@ -316,8 +333,6 @@
     <string name="gearconfig_material_name">Name</string>
     <string name="gearconfig_materials_hint">Materialien sind für alle gleich. Eine Änderung verschiebt die Termine aller Gegenstände aus diesem Material, außer ein Gegenstand hat eigene Regeln.</string>
     <string name="gearconfig_materials_title">Materialien</string>
-    <string name="gearconfig_move_down">Nach unten: %1$s</string>
-    <string name="gearconfig_move_up">Nach oben: %1$s</string>
     <string name="gearconfig_no_limit">Leer bedeutet, dass es keine Grenze gibt.</string>
     <string name="gearconfig_question_add">Frage hinzufügen</string>
     <string name="gearconfig_question_archived_hint">Wird nicht mehr gestellt. Frühere Prüfungen behalten sie.</string>

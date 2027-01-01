@@ -3,14 +3,11 @@ package com.floribe2000.climbinggear.client.gearconfig
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -21,13 +18,10 @@ import androidx.lifecycle.viewModelScope
 import com.floribe2000.climbinggear.client.core.net.ApiException
 import com.floribe2000.climbinggear.client.core.sync.SyncEngine
 import com.floribe2000.climbinggear.client.core.ui.Loading
+import com.floribe2000.climbinggear.client.core.ui.MoveButtons
 import com.floribe2000.climbinggear.client.resources.Res
 import com.floribe2000.climbinggear.client.resources.gearconfig_archived_title
-import com.floribe2000.climbinggear.client.resources.gearconfig_move_down
-import com.floribe2000.climbinggear.client.resources.gearconfig_move_up
 import com.floribe2000.climbinggear.client.resources.gearconfig_save_failed
-import com.floribe2000.climbinggear.client.resources.ic_down
-import com.floribe2000.climbinggear.client.resources.ic_up
 import com.floribe2000.climbinggear.contract.gearconfig.ConfigRecord
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -37,7 +31,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -183,22 +176,5 @@ internal fun <T : ConfigRecord> ConfigList(
             }
         }
         items(state.archived, key = { it.id }) { row(it, null) }
-    }
-}
-
-@Composable
-private fun MoveButtons(
-    name: String,
-    canMoveUp: Boolean,
-    canMoveDown: Boolean,
-    onMove: (distance: Int) -> Unit,
-) {
-    Row {
-        IconButton(onClick = { onMove(-1) }, enabled = canMoveUp) {
-            Icon(painterResource(Res.drawable.ic_up), stringResource(Res.string.gearconfig_move_up, name))
-        }
-        IconButton(onClick = { onMove(1) }, enabled = canMoveDown) {
-            Icon(painterResource(Res.drawable.ic_down), stringResource(Res.string.gearconfig_move_down, name))
-        }
     }
 }

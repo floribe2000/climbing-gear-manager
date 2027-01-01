@@ -18,7 +18,7 @@ fun inventoryModule() =
         single { KitSyncHandler(get()) } bind SyncHandler::class
         single<ItemStatuses> { LocalItemStatuses(get(), get(), get(), get()) }
         viewModel { ItemListViewModel(get(), get(), get(), get(), get(), get()) }
-        viewModel { (itemId: String) -> ItemDetailViewModel(itemId, get(), get(), get(), get(), get()) }
+        viewModel { (itemId: String) -> ItemDetailViewModel(itemId, get(), get(), get(), get(), get(), get()) }
         viewModel { params ->
             ItemEditorViewModel(params.get<ItemEditorRoute>(), get(), get(), get(), get(), get(), get(), get(), get())
         }

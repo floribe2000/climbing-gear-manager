@@ -15,6 +15,8 @@
     <string name="core_discard_title">Discard changes?</string>
     <string name="core_expand">Expand</string>
     <string name="core_loading">Loading…</string>
+    <string name="core_move_down">Move down: %1$s</string>
+    <string name="core_move_up">Move up: %1$s</string>
     <string name="core_no">No</string>
     <string name="core_none">None</string>
     <string name="core_ok">OK</string>
@@ -240,6 +242,17 @@
     <string name="inventory_not_checked">Not checked yet</string>
     <string name="inventory_not_found">This item does not exist any more.</string>
     <string name="inventory_notes">Notes</string>
+    <string name="inventory_part_add">Add part</string>
+    <string name="inventory_part_name">Name of the part</string>
+    <string name="inventory_part_name_hint">For example: sling</string>
+    <string name="inventory_part_number">Part %1$d</string>
+    <string name="inventory_part_remove">Remove: %1$s</string>
+    <string name="inventory_part_replace">Replace part</string>
+    <string name="inventory_part_replace_hint">Enter the dates of the new part. The condition of the item stays the same, so check it afterwards.</string>
+    <string name="inventory_part_serial">Serial number of the part</string>
+    <string name="inventory_part_tag">Tag ID of the part</string>
+    <string name="inventory_part_tag_hint">Only if this part has a tag of its own</string>
+    <string name="inventory_parts_hint">Only for gear whose parts age at different speeds, such as a belay device with a sling. What you enter above describes the item without its parts.</string>
     <string name="inventory_parts_title">Parts</string>
     <string name="inventory_purchase_date">Bought on</string>
     <string name="inventory_replace_by">Replace by</string>
@@ -256,6 +269,10 @@
     <string name="inventory_serial">Serial number</string>
     <string name="inventory_serial_hint">The number from the manufacturer, not your own tag</string>
     <string name="inventory_sort_by_next_check">Next check first</string>
+    <string name="inventory_split_action">Turn this entry into a part</string>
+    <string name="inventory_split_body">The item without this part</string>
+    <string name="inventory_split_confirm">Turn into a part</string>
+    <string name="inventory_split_hint">For entries that describe the part that ages first. Its material, dates and lifetime move from the item to a new part.</string>
     <string name="inventory_status">Status</string>
     <string name="inventory_status_check_due_soon">Check soon</string>
     <string name="inventory_status_check_overdue">Check overdue</string>
@@ -316,8 +333,6 @@
     <string name="gearconfig_material_name">Name</string>
     <string name="gearconfig_materials_hint">Materials are the same for everybody. A change moves the dates of all items made of the material, unless an item has rules of its own.</string>
     <string name="gearconfig_materials_title">Materials</string>
-    <string name="gearconfig_move_down">Move down: %1$s</string>
-    <string name="gearconfig_move_up">Move up: %1$s</string>
     <string name="gearconfig_no_limit">Empty means that there is no limit.</string>
     <string name="gearconfig_question_add">Add question</string>
     <string name="gearconfig_question_archived_hint">Is not asked any more. Checks from the past keep it.</string>

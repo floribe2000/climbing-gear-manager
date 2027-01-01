@@ -708,8 +708,9 @@ Screens (v1), grouped by owning slice:
    the section also offers "Turn the current entry into a part", because an entry made before parts existed usually
    describes its fastest-ageing part. This creates a part with the item's material, dates and lifetime, lets the user
    name it, and asks for the material, manufacture date and lifetime of the main body. Bulk create gives every new item
-   the same parts. Copy takes over the parts without their dates.
-   The item detail lists the parts with their retire-by dates and offers "Replace part", which asks for the new dates.
+   the same parts. Copy takes over the parts without their tags, serial numbers, dates and notes.
+   The item detail lists the parts with their retire-by dates and offers "Replace part", which asks for the new dates and
+   shows the notes, because they may only be true for the old part. The new part gets an id of its own.
 5. **Kits** (`inventory`) – list, editor (multi-select items, with search and "select all shown"), kit detail. List and
    detail show the most urgent status of the items. Retired items only count if there are no others, and can only be added
    while they are not retired. Changes that

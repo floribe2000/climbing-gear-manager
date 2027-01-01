@@ -6,10 +6,16 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -25,20 +31,34 @@ import com.floribe2000.climbinggear.client.resources.inventory_lifetime
 import com.floribe2000.climbinggear.client.resources.inventory_manufacture_date
 import com.floribe2000.climbinggear.client.resources.inventory_material
 import com.floribe2000.climbinggear.client.resources.inventory_notes
+import com.floribe2000.climbinggear.client.resources.inventory_part_replace
 import com.floribe2000.climbinggear.client.resources.inventory_parts_title
 import com.floribe2000.climbinggear.client.resources.inventory_replace_by
 import com.floribe2000.climbinggear.client.resources.inventory_serial
 import com.floribe2000.climbinggear.client.resources.inventory_tag_id
+import com.floribe2000.climbinggear.contract.inventory.Category
 import com.floribe2000.climbinggear.contract.inventory.DerivedStatus
 import com.floribe2000.climbinggear.contract.inventory.GearPart
 import com.floribe2000.climbinggear.contract.inventory.ItemComponent
+import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.stringResource
 
-/** The parts of an item, each with the day on which it has to be replaced. Shows nothing if there are none. */
+/**
+ * The parts of an item, each with the day on which it has to be replaced. Shows nothing if there are none.
+ *
+ * @param onReplace null while nothing can be changed
+ */
 @Composable
-internal fun PartList(row: ItemWithStatus) {
+internal fun PartList(
+    row: ItemWithStatus,
+    today: LocalDate,
+    onReplace: ((partId: String, replacement: Replacement) -> Unit)?,
+) {
+    var replacing by rememberSaveable { mutableStateOf<String?>(null) }
     val parts = row.components.mapNotNull { component -> component.part?.let { it to component } }
     if (parts.isEmpty()) return
+    // The server refuses a changed list with a category that this app version does not know.
+    val replace = onReplace.takeIf { parts.none { (part) -> part.category == Category.UNKNOWN } }
     HorizontalDivider()
     Text(
         stringResource(Res.string.inventory_parts_title),
@@ -48,6 +68,24 @@ internal fun PartList(row: ItemWithStatus) {
     parts.forEach { (part, component) ->
         // Nothing is missing any more once the item is retired.
         PartDetails(part, component, isMissingData = row.isMissingData && component.isMissingData)
+        val action = stringResource(Res.string.inventory_part_replace)
+        OutlinedButton(
+            onClick = { replacing = part.id },
+            enabled = replace != null,
+            // Otherwise a screen reader could not tell the buttons of the parts apart.
+            modifier = Modifier.semantics { contentDescription = "$action: ${part.name}" },
+        ) {
+            Text(action)
+        }
+    }
+    parts.find { (part) -> part.id == replacing }?.let { (part) ->
+        ReplacePartDialog(
+            part,
+            today,
+            canConfirm = replace != null,
+            onConfirm = { replace?.invoke(part.id, it) },
+            onDismiss = { replacing = null },
+        )
     }
 }
 

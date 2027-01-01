@@ -77,6 +77,7 @@ private fun EditorFields(
         ConditionFields(state, onChange)
         DateFields(state, onChange)
         RuleFields(state, onChange)
+        PartFields(state, onChange)
         FormTextField(
             label = stringResource(Res.string.inventory_notes),
             value = state.form.notes,

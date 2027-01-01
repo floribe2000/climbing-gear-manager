@@ -19,6 +19,7 @@ import kotlin.time.Instant
  *
  * @property count how many items to create, with consecutive tag ids. Only used for new items.
  * @property manufacturerSerial belongs to a single piece, so it is not used if several items are created
+ * @property parts as a whole, because the last change of the list wins
  * @property attributes by [AttributeSpec.key]. Also has those that belong to another category.
  */
 @Serializable
@@ -41,6 +42,7 @@ data class ItemForm(
     val checkIntervalDays: String = "",
     val lifetimeDays: String = "",
     val notes: String = "",
+    val parts: List<PartForm> = emptyList(),
 ) {
     /**
      * What prevents saving. The input fields already limit the length of the other texts.
@@ -50,13 +52,8 @@ data class ItemForm(
      */
     fun errors(initial: ItemForm = ItemForm()): Set<ItemFormError> =
         buildSet {
-            val tag = TagIds.normalise(tagId)
-            if (tag.isEmpty()) add(ItemFormError.TAG_MISSING)
+            addAll(tagErrors(initial))
             if (parsedCount == null) add(ItemFormError.COUNT_INVALID)
-            if (tag.isNotEmpty() && tagIds() == null) add(ItemFormError.TAG_WITHOUT_NUMBER)
-            if (tagId != initial.tagId && tagIds().orEmpty().any { it.length > GearItemRules.MAX_TAG_ID_LENGTH }) {
-                add(ItemFormError.TAG_TOO_LONG)
-            }
             if (category == null) add(ItemFormError.CATEGORY_MISSING)
             if (materialId == null) add(ItemFormError.MATERIAL_MISSING)
             if (checkIntervalDays != initial.checkIntervalDays && !isValidDays(checkIntervalDays)) {
@@ -64,7 +61,24 @@ data class ItemForm(
             }
             if (lifetimeDays != initial.lifetimeDays && !isValidDays(lifetimeDays)) add(ItemFormError.LIFETIME_INVALID)
             if (invalidAttributes(initial).isNotEmpty()) add(ItemFormError.ATTRIBUTE_INVALID)
+            if (partErrors(initial).isNotEmpty()) add(ItemFormError.PART_INVALID)
         }
+
+    private fun tagErrors(initial: ItemForm): Set<ItemFormError> =
+        buildSet {
+            val isEmpty = TagIds.normalise(tagId).isEmpty()
+            if (isEmpty) add(ItemFormError.TAG_MISSING)
+            if (!isEmpty && tagIds() == null) add(ItemFormError.TAG_WITHOUT_NUMBER)
+            if (tagId != initial.tagId && tagIds().orEmpty().any { it.length > GearItemRules.MAX_TAG_ID_LENGTH }) {
+                add(ItemFormError.TAG_TOO_LONG)
+            }
+        }
+
+    /** What prevents saving the parts, by the id of the part. */
+    fun partErrors(initial: ItemForm = ItemForm()): Map<String, Set<PartFormError>> {
+        if (parts == initial.parts) return emptyMap()
+        return parts.associate { it.id to it.errors }.filterValues { it.isNotEmpty() }
+    }
 
     /** Without text the attribute is the same as one that was never entered. */
     fun withAttribute(
@@ -88,9 +102,6 @@ data class ItemForm(
     val isForSeveralItems: Boolean get() = (parsedCount ?: 1) > 1
 
     private val parsedCount: Int? get() = count.trim().toIntOrNull()?.takeIf { it in 1..MAX_COUNT }
-
-    private fun isValidDays(text: String) =
-        text.isBlank() || text.trim().toIntOrNull()?.let { it in 1..GearItemRules.MAX_DAYS } ?: false
 
     /**
      * The attributes of the chosen category that the user has changed. Numbers may be typed with a comma.
@@ -127,7 +138,16 @@ data class ItemForm(
         val prototype = applyTo(item, initial = ItemForm(), today)
         val serial = prototype.manufacturerSerial.takeUnless { isForSeveralItems }
         return requireNotNull(tagIds()).map {
-            prototype.copy(id = Ids.new(), tagId = it, manufacturerSerial = serial)
+            prototype.copy(
+                id = Ids.new(),
+                tagId = it,
+                manufacturerSerial = serial,
+                parts =
+                    prototype.parts.map { part ->
+                        val own = if (isForSeveralItems) part.copy(tagId = null, manufacturerSerial = null) else part
+                        own.copy(id = Ids.new())
+                    },
+            )
         }
     }
 
@@ -178,6 +198,7 @@ data class ItemForm(
             maxLifetimeFromManufactureDaysOverride =
                 days(ItemForm::lifetimeDays, item.maxLifetimeFromManufactureDaysOverride),
             notes = text(ItemForm::notes, item.notes),
+            parts = if (parts == initial.parts) item.parts else parts.map { it.toPart() },
         )
     }
 
@@ -202,7 +223,7 @@ data class ItemForm(
 
 /**
  * For another item of the same kind. What differs from piece to piece is left out: tag, serial number, dates,
- * condition and notes.
+ * condition and notes, also of the parts.
  *
  * Attributes that this app version does not know, or that belong to another category, are not saved with the copy.
  */
@@ -216,7 +237,12 @@ internal fun GearItem.toFormOfCopy() =
         attributes = attributes,
         checkIntervalDays = checkIntervalDaysOverride?.toString().orEmpty(),
         lifetimeDays = maxLifetimeFromManufactureDaysOverride?.toString().orEmpty(),
+        parts = parts.map { it.toFormOfCopy() },
     )
+
+/** Without a text the rule of the material applies. */
+internal fun isValidDays(text: String): Boolean =
+    text.isBlank() || text.trim().toIntOrNull()?.let { it in 1..GearItemRules.MAX_DAYS } ?: false
 
 enum class ItemFormError {
     TAG_MISSING,
@@ -230,6 +256,9 @@ enum class ItemFormError {
     ATTRIBUTE_INVALID,
     CHECK_INTERVAL_INVALID,
     LIFETIME_INVALID,
+
+    /** See [ItemForm.partErrors]. */
+    PART_INVALID,
 }
 
 internal fun GearItem.toForm() =
@@ -251,4 +280,5 @@ internal fun GearItem.toForm() =
         checkIntervalDays = checkIntervalDaysOverride?.toString().orEmpty(),
         lifetimeDays = maxLifetimeFromManufactureDaysOverride?.toString().orEmpty(),
         notes = notes.orEmpty(),
+        parts = parts.map { it.toForm() },
     )
