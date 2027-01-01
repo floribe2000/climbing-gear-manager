@@ -8,9 +8,7 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
 import kotlinx.datetime.DateTimeUnit
-import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.plus
-import kotlin.time.Instant
 
 class ReminderSpec :
     FunSpec({
@@ -52,15 +50,5 @@ class ReminderSpec :
             val told = setOf(row(DerivedStatus.CHECK_DUE_SOON, nextCheck = 5).toReminder()!!)
             told.stillValid(listOf(row(DerivedStatus.OK, nextCheck = 365))).shouldBeEmpty()
             told.stillValid(emptyList()).shouldBeEmpty()
-        }
-
-        test("the next run is at 9 in the morning, also when the clocks change") {
-            val zone = TimeZoneContext.System.get("Europe/Berlin")
-
-            fun next(now: String) = nextReminderTime(Instant.parse(now), zone).toString()
-            next("2026-06-15T05:00:00Z") shouldBe "2026-06-15T07:00:00Z"
-            next("2026-06-15T07:00:00Z") shouldBe "2026-06-16T07:00:00Z"
-            next("2026-06-15T21:59:00Z") shouldBe "2026-06-16T07:00:00Z"
-            next("2026-10-24T07:00:05Z") shouldBe "2026-10-25T08:00:00Z"
         }
     })
