@@ -1,6 +1,7 @@
 package com.floribe2000.climbinggear.client.inspections
 
 import com.floribe2000.climbinggear.client.gearItem
+import com.floribe2000.climbinggear.client.gearPart
 import com.floribe2000.climbinggear.client.inspection
 import com.floribe2000.climbinggear.client.inventory.api.ItemWithStatus
 import com.floribe2000.climbinggear.client.inventory.withStatus
@@ -89,12 +90,14 @@ class SessionProgressSpec :
             val soon = row(gearItem("soon").copy(firstUseDate = LocalDate(2026, 1, 1)))
             val later = row(gearItem("later").copy(firstUseDate = testDay))
             val unknown = row(gearItem("unknown"))
-            val all = listOf(soon, later, unknown)
+            // Its sling may have to be checked earlier, because the material is not known.
+            val uncertain = row(gearItem("uncertain").copy(firstUseDate = testDay, parts = listOf(gearPart("Sling"))))
+            val all = listOf(soon, later, unknown, uncertain)
             val kits = listOf(kit("k1", itemIds = arrayOf("later")))
             val nextCheck = checkNotNull(soon.nextCheck)
 
             SessionFilter(isDueOnly = true).select(all, kits, nextCheck).ids() shouldContainExactly
-                listOf("soon", "unknown")
+                listOf("soon", "unknown", "uncertain")
             SessionFilter(kitId = "k1").select(all, kits, testDay).ids() shouldContainExactly listOf("later")
             SessionFilter(category = Category.ROPE).select(all, kits, testDay).ids() shouldContainExactly emptyList()
         }

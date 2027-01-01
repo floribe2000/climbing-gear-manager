@@ -56,7 +56,11 @@ private fun PartDetails(
     isMissingData: Boolean,
 ) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(part.name, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+        Text(
+            part.name,
+            style = MaterialTheme.typography.titleSmall,
+            modifier = Modifier.weight(1f).semantics { heading() },
+        )
         if (isMissingData) StatusChip(DerivedStatus.MISSING_DATA)
     }
     Fact(
