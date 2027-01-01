@@ -43,8 +43,8 @@ class DueReminders(
     }
 
     private suspend fun remindOfNews() {
-        // The gear may have been checked on another device, or by another member of the club. Without a connection, what is
-        // stored here has to do.
+        // The gear may have been checked on another device, or by another member of the club. Without a connection, what
+        // is stored here has to do.
         withTimeoutOrNull(longestSync) { engine.sync() }
         // Inspections arrive after the items, so everything could look overdue.
         if (syncDao.observeState().first()?.syncedAt == null) return

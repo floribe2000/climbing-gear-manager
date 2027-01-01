@@ -15,7 +15,7 @@ import kotlinx.serialization.Serializable
 /**
  * What needs the user's attention. The first page of the app.
  *
- * @property status name of the [DerivedStatus] to show first, or null for everything. The user can change it on the page.
+ * @property status name of the [DerivedStatus] to show first, or null for everything. The user can change it there.
  */
 @Serializable
 @SerialName("dashboard")
