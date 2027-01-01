@@ -40,10 +40,8 @@ private val ChecklistQuestion.isAsked get() = !archived && type != QuestionType.
  */
 internal fun GearItem.partsLike(other: GearItem): Map<String, String>? {
     val (own, others) = listOf(this, other).map { item -> item.parts.sortedBy { it.kind } }
-    return own.zip(others) { mine, same -> mine.id to same.id }.toMap().takeIf {
-        own.map { it.kind } ==
-            others.map { it.kind }
-    }
+    if (own.map { it.kind } != others.map { it.kind }) return null
+    return own.zip(others) { mine, same -> mine.id to same.id }.toMap()
 }
 
 /** Capital letters do not make another part. */

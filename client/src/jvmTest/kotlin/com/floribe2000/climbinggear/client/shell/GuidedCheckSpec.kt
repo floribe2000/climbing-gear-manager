@@ -40,6 +40,7 @@ import com.floribe2000.climbinggear.client.resources.inspections_check_action
 import com.floribe2000.climbinggear.client.resources.inspections_check_answer_like
 import com.floribe2000.climbinggear.client.resources.inspections_check_damaged
 import com.floribe2000.climbinggear.client.resources.inspections_check_impossible
+import com.floribe2000.climbinggear.client.resources.inspections_check_no_questions
 import com.floribe2000.climbinggear.client.resources.inspections_check_notes
 import com.floribe2000.climbinggear.client.resources.inspections_check_save
 import com.floribe2000.climbinggear.client.resources.inspections_check_title
@@ -302,6 +303,15 @@ class GuidedCheckSpec :
                 click(hasText(failed, substring = true) and hasClickAction())
                 waitUntilAtLeastOneExists(hasText("Sling: Is it free of cuts?"), TIMEOUT)
                 waitUntil(timeoutMillis = TIMEOUT) { server.item("i1")?.condition == Condition.DAMAGED }
+            }
+        }
+
+        test("a part without questions is mentioned") {
+            val server = server()
+            server.put(gearItem("i1", tagId = "A1").copy(parts = listOf(gearPart("Sling"))))
+            appTest(server, openedRoute = CheckRoute("i1")) {
+                waitUntilAtLeastOneExists(hasText("Sling"), TIMEOUT)
+                onNode(hasText(text(Res.string.inspections_check_no_questions))).assertExists()
             }
         }
 

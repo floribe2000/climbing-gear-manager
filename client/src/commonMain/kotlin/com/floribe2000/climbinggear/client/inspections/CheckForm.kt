@@ -132,14 +132,9 @@ internal data class Check(
         return withAnswers(
             form.answers +
                 questions.filter { it.key !in remembered }.mapNotNull { asked ->
-                    answers
-                        .to(
-                            asked.question,
-                            partId = asked.part?.let { otherParts[it.id] },
-                        )?.toForm(asked.question)
-                        ?.let {
-                            asked.key to it
-                        }
+                    val otherPartId = asked.part?.let { otherParts[it.id] }
+                    val taken = answers.answerTo(asked.question, otherPartId)?.toForm(asked.question)
+                    taken?.let { asked.key to it }
                 },
         )
     }
@@ -174,14 +169,14 @@ internal fun rememberedAnswers(
 ): Map<String, AnswerForm> =
     questions
         .mapNotNull { asked ->
-            val last = earlier.firstNotNullOfOrNull { it.answers.to(asked.question, asked.part?.id) }
+            val last = earlier.firstNotNullOfOrNull { it.answers.answerTo(asked.question, asked.part?.id) }
             asked.question
                 .choice(last?.valueChoice)
                 ?.takeIf { it.remembered }
                 ?.let { asked.key to AnswerForm(choice = it.text.en) }
         }.toMap()
 
-private fun List<InspectionAnswer>.to(
+private fun List<InspectionAnswer>.answerTo(
     question: ChecklistQuestion,
     partId: String?,
 ): InspectionAnswer? = find { it.questionId == question.id && it.partId == partId }

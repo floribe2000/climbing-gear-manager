@@ -165,9 +165,14 @@ private fun CheckFields(
                 Text(stringResource(Res.string.inspections_check_answer_like, similar.row.item.tagId))
             }
         }
-        check.questions.groupBy { it.part }.forEach { (part, questions) ->
-            part?.let { PartSummary(it) }
-            questions.forEach { Question(it, check, onChange) }
+        val questions = check.questions.groupBy { it.part?.id }
+        questions[null].orEmpty().forEach { Question(it, check, onChange) }
+        check.item.parts.forEach { part ->
+            PartSummary(part)
+            val aboutPart = questions[part.id].orEmpty()
+            // Otherwise the user would not notice that nothing was asked about this part.
+            if (aboutPart.isEmpty()) Text(stringResource(Res.string.inspections_check_no_questions))
+            aboutPart.forEach { Question(it, check, onChange) }
         }
         HorizontalDivider()
         ResultFields(state, onChange)
