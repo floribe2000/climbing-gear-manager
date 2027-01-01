@@ -5,15 +5,21 @@ import com.floribe2000.climbinggear.client.account.toSettings
 import com.floribe2000.climbinggear.client.core.database.OutboxEntity
 import com.floribe2000.climbinggear.client.core.database.SyncStateEntity
 import com.floribe2000.climbinggear.client.gearItem
+import com.floribe2000.climbinggear.client.gearconfig.toEntity
+import com.floribe2000.climbinggear.client.gearconfig.toQuestion
 import com.floribe2000.climbinggear.client.inspections.toEntity
 import com.floribe2000.climbinggear.client.inspections.toInspection
 import com.floribe2000.climbinggear.client.inventory.toEntity
 import com.floribe2000.climbinggear.client.inventory.toItem
 import com.floribe2000.climbinggear.client.inventory.toKit
+import com.floribe2000.climbinggear.client.question
 import com.floribe2000.climbinggear.client.testDay
 import com.floribe2000.climbinggear.client.testTime
 import com.floribe2000.climbinggear.client.testUser
 import com.floribe2000.climbinggear.client.userSettings
+import com.floribe2000.climbinggear.contract.gearconfig.LocalizedText
+import com.floribe2000.climbinggear.contract.gearconfig.QuestionChoice
+import com.floribe2000.climbinggear.contract.gearconfig.QuestionType
 import com.floribe2000.climbinggear.contract.inspections.Inspection
 import com.floribe2000.climbinggear.contract.inspections.InspectionAnswer
 import com.floribe2000.climbinggear.contract.inspections.InspectionOutcome
@@ -95,6 +101,26 @@ class AppDatabaseSpec :
                 database.gearItemDao().save(item.toEntity(serverUpdatedAt = testTime))
 
                 database.gearItemDao().find("i1")?.toItem(lastInspectionDate = testDay) shouldBe item
+            }
+        }
+
+        test("a question keeps all values") {
+            withDatabase { database ->
+                val question =
+                    question().copy(
+                        helpText = LocalizedText("Look closely", "Sieh genau hin"),
+                        type = QuestionType.CHOICE,
+                        choices = listOf(QuestionChoice(LocalizedText("deep", "tief"), fails = true)),
+                        failAnswer = null,
+                        archived = true,
+                    )
+                val dao = database.questionDao()
+
+                dao.save(question.toEntity())
+                dao.save(question().copy(id = "q2").toEntity())
+
+                dao.all().first().map { it.toQuestion() } shouldContainExactly
+                    listOf(question, question().copy(id = "q2"))
             }
         }
 

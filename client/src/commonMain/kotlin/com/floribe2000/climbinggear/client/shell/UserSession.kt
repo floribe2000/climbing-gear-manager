@@ -82,6 +82,7 @@ class UserSession(
             }
             single { database.syncDao() }
             single { database.materialDao() }
+            single { database.questionDao() }
             single { database.gearItemDao() }
             single { database.inspectionDao() }
             single { database.kitDao() }

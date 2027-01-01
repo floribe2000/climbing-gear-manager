@@ -59,7 +59,7 @@ internal data class ConfigListState<T>(
  */
 internal abstract class ConfigListViewModel<T : ConfigRecord>(
     records: Flow<List<T>>,
-    engine: SyncEngine,
+    private val engine: SyncEngine,
     scope: CoroutineScope,
     private val save: suspend (List<T>) -> Unit,
     private val withSortOrder: (record: T, sortOrder: Int) -> T,
@@ -102,6 +102,8 @@ internal abstract class ConfigListViewModel<T : ConfigRecord>(
                     save(changed)
                     Saving()
                 } catch (_: ApiException) {
+                    // Another admin may have changed one of the records. Then the next attempt starts from there.
+                    engine.requestSync()
                     Saving(hasFailed = true)
                 }
         }
@@ -136,6 +138,7 @@ internal fun <T : ConfigRecord> List<T>.moved(
  * The content of a page with such a list.
  *
  * @param hint what applies to the whole list
+ * @param name what a screen reader calls a record
  * @param onMove called with -1 for up and 1 for down
  * @param row gets the buttons for moving, or null for archived records
  */
@@ -143,6 +146,7 @@ internal fun <T : ConfigRecord> List<T>.moved(
 internal fun <T : ConfigRecord> ConfigList(
     state: ConfigListState<T>,
     hint: String,
+    name: @Composable (record: T) -> String,
     onMove: (record: T, distance: Int) -> Unit,
     row: @Composable (record: T, buttons: (@Composable () -> Unit)?) -> Unit,
 ) {
@@ -161,6 +165,7 @@ internal fun <T : ConfigRecord> ConfigList(
             itemsIndexed(state.active, key = { _, record -> record.id }) { index, record ->
                 row(record) {
                     MoveButtons(
+                        name(record),
                         canMoveUp = index > 0 && !state.isSaving,
                         canMoveDown = index < state.active.lastIndex && !state.isSaving,
                         onMove = { onMove(record, it) },
@@ -183,16 +188,17 @@ internal fun <T : ConfigRecord> ConfigList(
 
 @Composable
 private fun MoveButtons(
+    name: String,
     canMoveUp: Boolean,
     canMoveDown: Boolean,
     onMove: (distance: Int) -> Unit,
 ) {
     Row {
         IconButton(onClick = { onMove(-1) }, enabled = canMoveUp) {
-            Icon(painterResource(Res.drawable.ic_up), stringResource(Res.string.gearconfig_move_up))
+            Icon(painterResource(Res.drawable.ic_up), stringResource(Res.string.gearconfig_move_up, name))
         }
         IconButton(onClick = { onMove(1) }, enabled = canMoveDown) {
-            Icon(painterResource(Res.drawable.ic_down), stringResource(Res.string.gearconfig_move_down))
+            Icon(painterResource(Res.drawable.ic_down), stringResource(Res.string.gearconfig_move_down, name))
         }
     }
 }

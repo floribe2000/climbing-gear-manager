@@ -35,6 +35,8 @@ import com.floribe2000.climbinggear.client.core.ui.Screen
 import com.floribe2000.climbinggear.client.inventory.api.ItemRow
 import com.floribe2000.climbinggear.client.inventory.api.ItemWithStatus
 import com.floribe2000.climbinggear.client.inventory.api.StatusChips
+import com.floribe2000.climbinggear.client.inventory.api.categoryLabel
+import com.floribe2000.climbinggear.client.inventory.api.modelTitle
 import com.floribe2000.climbinggear.client.inventory.api.statusLabel
 import com.floribe2000.climbinggear.client.inventory.api.statusesByUrgency
 import com.floribe2000.climbinggear.client.resources.Res

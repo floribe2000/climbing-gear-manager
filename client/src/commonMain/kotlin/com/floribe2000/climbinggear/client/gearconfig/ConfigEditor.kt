@@ -6,6 +6,8 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.floribe2000.climbinggear.client.core.net.ApiException
+import com.floribe2000.climbinggear.client.core.sync.SyncEngine
+import com.floribe2000.climbinggear.core.Ids
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -28,8 +30,12 @@ internal data class ConfigDraft<F>(
 
 /** What the editors for the global configuration have in common. They save on the server, so they need a connection. */
 internal abstract class ConfigEditorViewModel<F>(
+    protected val engine: SyncEngine,
     scope: CoroutineScope,
 ) : ViewModel(scope) {
+    /** The id of a new record. Always the same, so that saving again after a lost answer does not add a second one. */
+    protected val newId = Ids.new()
+
     /** Null while loading. Compose state, because text fields lose the cursor if their text comes back late. */
     var draft by mutableStateOf<ConfigDraft<F>?>(null)
         protected set
@@ -60,6 +66,8 @@ internal abstract class ConfigEditorViewModel<F>(
                 onSaved()
             } catch (_: ApiException) {
                 draft = current.copy(hasFailed = true)
+                // Another admin may have changed the record. Then the next attempt starts from there.
+                engine.requestSync()
             }
         }
     }

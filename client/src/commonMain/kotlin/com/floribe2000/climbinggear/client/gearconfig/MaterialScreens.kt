@@ -68,7 +68,9 @@ internal fun MaterialListScreen(
         onBack = onBack,
         floatingActionButton = { AddButton(stringResource(Res.string.gearconfig_material_add), onAdd) },
     ) {
-        ConfigList(state, stringResource(Res.string.gearconfig_materials_hint), viewModel::move) { material, buttons ->
+        ConfigList(state, stringResource(Res.string.gearconfig_materials_hint), {
+            it.name
+        }, viewModel::move) { material, buttons ->
             MaterialRow(material, onClick = { onEdit(material.id) }, buttons)
         }
     }

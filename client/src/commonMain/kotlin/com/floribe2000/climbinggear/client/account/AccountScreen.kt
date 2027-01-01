@@ -32,6 +32,7 @@ import com.floribe2000.climbinggear.client.resources.account_logout_pending
 import com.floribe2000.climbinggear.client.resources.account_logout_pending_web
 import com.floribe2000.climbinggear.client.resources.account_manage_clubs
 import com.floribe2000.climbinggear.client.resources.account_manage_materials
+import com.floribe2000.climbinggear.client.resources.account_manage_questions
 import com.floribe2000.climbinggear.client.resources.account_never_synced
 import com.floribe2000.climbinggear.client.resources.account_pending_changes
 import com.floribe2000.climbinggear.client.resources.account_reason_exists
@@ -66,6 +67,7 @@ internal fun AccountScreen(
     onBack: () -> Unit,
     onManageClubs: () -> Unit,
     onManageMaterials: () -> Unit,
+    onManageQuestions: () -> Unit,
 ) {
     val viewModel = koinViewModel<AccountViewModel>()
     val isAdmin by viewModel.isAdmin.collectAsStateWithLifecycle()
@@ -93,6 +95,9 @@ internal fun AccountScreen(
                 OutlinedButton(onClick = onManageClubs) { Text(stringResource(Res.string.account_manage_clubs)) }
                 OutlinedButton(onClick = onManageMaterials) {
                     Text(stringResource(Res.string.account_manage_materials))
+                }
+                OutlinedButton(onClick = onManageQuestions) {
+                    Text(stringResource(Res.string.account_manage_questions))
                 }
             }
             OutlinedButton(onClick = { if (sync.pendingChanges > 0) signingOut = true else viewModel.logout() }) {
