@@ -12,7 +12,9 @@ import com.floribe2000.climbinggear.contract.inspections.InspectionSession
 import com.floribe2000.climbinggear.contract.inventory.Category
 import com.floribe2000.climbinggear.contract.inventory.Condition
 import com.floribe2000.climbinggear.contract.inventory.GearItem
+import com.floribe2000.climbinggear.contract.inventory.GearPart
 import com.floribe2000.climbinggear.contract.inventory.Kit
+import com.floribe2000.climbinggear.core.Ids
 import com.floribe2000.climbinggear.core.ownership.OwnerRef
 import kotlinx.datetime.LocalDate
 import kotlin.time.Clock
@@ -31,6 +33,23 @@ fun material(
     id: String = "4d9c1df6-55a0-4c37-9f16-b5b0d4e8a001",
     name: String = "Aluminium",
 ) = Material(id = id, name = name, updatedAt = testTime)
+
+/** Ages after 10 years, unlike the one of [material]. */
+fun textile() =
+    material(id = "4d9c1df6-55a0-4c37-9f16-b5b0d4e8a002", name = "Polyamide")
+        .copy(maxLifetimeFromManufactureDays = 3650)
+
+fun gearPart(
+    name: String = "Sling",
+    manufactureDate: LocalDate? = testDay,
+    id: String = Ids.new(),
+) = GearPart(
+    id = id,
+    name = name,
+    category = Category.SLING,
+    materialId = textile().id,
+    manufactureDate = manufactureDate,
+)
 
 fun question(
     id: String = "q1",

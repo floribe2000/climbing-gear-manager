@@ -52,10 +52,9 @@ internal fun GearItem.withStatus(
     val components = CheckRules.components(this, materials)
     return ItemWithStatus(
         item = this,
-        material = components.first().material,
+        components = components,
         status = CheckRules.status(this, materials, today, dueSoonWindowDays),
         nextCheck = CheckRules.nextCheckDate(this, materials),
-        retireBy = CheckRules.firstToRetire(components)?.retireBy,
         isMissingData = CheckRules.missingData(this, materials),
     )
 }

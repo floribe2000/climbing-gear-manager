@@ -5,6 +5,7 @@ import com.floribe2000.climbinggear.client.gearItem
 import com.floribe2000.climbinggear.client.inventory.api.ItemWithStatus
 import com.floribe2000.climbinggear.client.testDay
 import com.floribe2000.climbinggear.contract.inventory.DerivedStatus
+import com.floribe2000.climbinggear.contract.inventory.ItemComponent
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
@@ -21,10 +22,19 @@ class DueSectionSpec :
             isMissingData: Boolean = false,
         ) = ItemWithStatus(
             item = gearItem(tag, tagId = tag),
-            material = null,
+            components =
+                listOf(
+                    ItemComponent(
+                        null,
+                        null,
+                        retireBy?.let {
+                            testDay.plus(it, DateTimeUnit.DAY)
+                        },
+                        isMissingData = false,
+                    ),
+                ),
             status = status,
             nextCheck = nextCheck?.let { testDay.plus(it, DateTimeUnit.DAY) },
-            retireBy = retireBy?.let { testDay.plus(it, DateTimeUnit.DAY) },
             isMissingData = isMissingData,
         )
 

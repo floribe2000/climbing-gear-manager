@@ -57,7 +57,7 @@ internal suspend fun notice(
         clubName = club?.name,
         title = single?.item?.shortTitle() ?: getString(Res.string.reminders_notice_title),
         text =
-            single?.let { getString(texts.getValue(it.status).on, formatDate(it.dateOf(it.status)!!)) }
+            single?.text()
                 ?: byStatus
                     .map { (status, same) -> getPluralString(texts.getValue(status).count, same.size, same.size) }
                     .joinToString(", "),
@@ -71,6 +71,12 @@ internal suspend fun notice(
                         .item.owner.clubId,
                 ),
     )
+}
+
+private suspend fun ItemWithStatus.text(): String {
+    val text = getString(texts.getValue(status).on, formatDate(dateOf(status)!!))
+    val isReplacement = status == DerivedStatus.RETIRE_DUE || status == DerivedStatus.RETIRE_DUE_SOON
+    return partToReplace?.takeIf { isReplacement }?.let { "${it.name}: $text" } ?: text
 }
 
 private fun GearItem.shortTitle() =

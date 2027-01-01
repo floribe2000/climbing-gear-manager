@@ -5,6 +5,7 @@ import com.floribe2000.climbinggear.client.account.toSettings
 import com.floribe2000.climbinggear.client.core.database.OutboxEntity
 import com.floribe2000.climbinggear.client.core.database.SyncStateEntity
 import com.floribe2000.climbinggear.client.gearItem
+import com.floribe2000.climbinggear.client.gearPart
 import com.floribe2000.climbinggear.client.gearconfig.toEntity
 import com.floribe2000.climbinggear.client.gearconfig.toQuestion
 import com.floribe2000.climbinggear.client.inspections.toEntity
@@ -100,6 +101,7 @@ class AppDatabaseSpec :
                         manufactureDate = testDay,
                         retiredAt = testDay,
                         lastInspectionDate = testDay,
+                        parts = listOf(gearPart("Sling"), gearPart("Carabiner", manufactureDate = null)),
                     )
 
                 database.gearItemDao().save(item.toEntity(serverUpdatedAt = testTime))

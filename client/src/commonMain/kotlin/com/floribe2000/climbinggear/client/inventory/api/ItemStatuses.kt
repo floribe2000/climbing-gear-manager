@@ -1,25 +1,40 @@
 package com.floribe2000.climbinggear.client.inventory.api
 
-import com.floribe2000.climbinggear.contract.gearconfig.Material
+import com.floribe2000.climbinggear.contract.inventory.CheckRules
 import com.floribe2000.climbinggear.contract.inventory.DerivedStatus
 import com.floribe2000.climbinggear.contract.inventory.GearItem
+import com.floribe2000.climbinggear.contract.inventory.GearPart
+import com.floribe2000.climbinggear.contract.inventory.ItemComponent
 import kotlinx.coroutines.flow.Flow
 import kotlinx.datetime.LocalDate
 
 /**
  * An item together with everything that follows from its dates.
  *
- * @property material null if this device does not know the material, for example before the first synchronisation
+ * @property components the item itself, followed by its parts
  * @property isMissingData a date is missing, so the app may not notice that something is due
  */
 data class ItemWithStatus(
     val item: GearItem,
-    val material: Material?,
+    val components: List<ItemComponent>,
     val status: DerivedStatus,
     val nextCheck: LocalDate?,
-    val retireBy: LocalDate?,
     val isMissingData: Boolean,
 ) {
+    /** What has to be replaced first, which can be a part. */
+    private val firstToRetire = CheckRules.firstToRetire(components)
+
+    val retireBy: LocalDate? get() = firstToRetire?.retireBy
+
+    /** The part that has to be replaced at [retireBy], or null if that is the whole item. */
+    val partToReplace: GearPart? get() = firstToRetire?.part
+
+    /** Otherwise something that is not known can make it earlier. */
+    val isRetireByCertain: Boolean get() = !isMissingData || components.none { it.isMissingData }
+
+    /** Like [isRetireByCertain]. An unknown material may have to be checked more often. */
+    val isNextCheckCertain: Boolean get() = components.none { it.material == null }
+
     /** An overdue check, for example, must not hide that the age is unknown as well. */
     val shownStatuses: Set<DerivedStatus>
         get() = if (isMissingData) setOf(status, DerivedStatus.MISSING_DATA) else setOf(status)

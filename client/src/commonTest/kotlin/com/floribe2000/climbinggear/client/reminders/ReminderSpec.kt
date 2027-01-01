@@ -4,6 +4,7 @@ import com.floribe2000.climbinggear.client.gearItem
 import com.floribe2000.climbinggear.client.inventory.api.ItemWithStatus
 import com.floribe2000.climbinggear.client.testDay
 import com.floribe2000.climbinggear.contract.inventory.DerivedStatus
+import com.floribe2000.climbinggear.contract.inventory.ItemComponent
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
@@ -20,10 +21,9 @@ class ReminderSpec :
             retireBy: Int? = null,
         ) = ItemWithStatus(
             item = gearItem("i1"),
-            material = null,
+            components = listOf(ItemComponent(null, null, retireBy?.let(::day), isMissingData = false)),
             status = status,
             nextCheck = nextCheck?.let(::day),
-            retireBy = retireBy?.let(::day),
             isMissingData = false,
         )
 

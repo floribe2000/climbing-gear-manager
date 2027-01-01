@@ -1,5 +1,7 @@
 package com.floribe2000.climbinggear.client.inventory
 
+import androidx.room3.ColumnInfo
+import androidx.room3.ColumnTypeConverter
 import androidx.room3.Dao
 import androidx.room3.Entity
 import androidx.room3.Insert
@@ -9,6 +11,8 @@ import androidx.room3.Query
 import com.floribe2000.climbinggear.contract.inventory.Category
 import com.floribe2000.climbinggear.contract.inventory.Condition
 import com.floribe2000.climbinggear.contract.inventory.GearItem
+import com.floribe2000.climbinggear.contract.inventory.GearPart
+import com.floribe2000.climbinggear.core.GearJson
 import com.floribe2000.climbinggear.core.ownership.OwnerRef
 import com.floribe2000.climbinggear.core.ownership.OwnerType
 import kotlinx.coroutines.flow.Flow
@@ -44,9 +48,18 @@ data class GearItemEntity(
     val notes: String?,
     val retiredAt: LocalDate?,
     val retiredReason: String?,
+    @ColumnInfo(defaultValue = "[]") val parts: List<GearPart>,
     val createdAt: Instant,
     val serverUpdatedAt: Instant?,
 )
+
+object GearPartConverters {
+    @ColumnTypeConverter
+    fun partsToJson(parts: List<GearPart>): String = GearJson.encodeToString(parts)
+
+    @ColumnTypeConverter
+    fun jsonToParts(json: String): List<GearPart> = GearJson.decodeFromString(json)
+}
 
 @Dao
 interface GearItemDao {
@@ -97,6 +110,7 @@ internal fun GearItem.toEntity(serverUpdatedAt: Instant?) =
         notes = notes,
         retiredAt = retiredAt,
         retiredReason = retiredReason,
+        parts = parts,
         createdAt = createdAt,
         serverUpdatedAt = serverUpdatedAt,
     )
@@ -123,6 +137,7 @@ internal fun GearItemEntity.toItem(lastInspectionDate: LocalDate?) =
         notes = notes,
         retiredAt = retiredAt,
         retiredReason = retiredReason,
+        parts = parts,
         createdAt = createdAt,
         updatedAt = serverUpdatedAt ?: createdAt,
     )

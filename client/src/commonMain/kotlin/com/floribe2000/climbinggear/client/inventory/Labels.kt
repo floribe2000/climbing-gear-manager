@@ -13,7 +13,14 @@ import com.floribe2000.climbinggear.client.resources.inventory_gate_solid
 import com.floribe2000.climbinggear.client.resources.inventory_gate_triple_lock
 import com.floribe2000.climbinggear.client.resources.inventory_gate_twist_lock
 import com.floribe2000.climbinggear.client.resources.inventory_gate_wire
+import com.floribe2000.climbinggear.client.resources.inventory_unknown_material
+import com.floribe2000.climbinggear.contract.gearconfig.Material
 import org.jetbrains.compose.resources.stringResource
+
+/** @param material null if this device does not know it, for example before the first synchronisation */
+@Composable
+internal fun materialLabel(material: Material?): String =
+    material?.name ?: stringResource(Res.string.inventory_unknown_material)
 
 /** The keys come from `AttributeSchema`. Without a translation the key is better than nothing. */
 @Composable
